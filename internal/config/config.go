@@ -1,0 +1,74 @@
+// Package config binds the account and environment on the server.
+package config
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/netip"
+	"os"
+	"regexp"
+	"strconv"
+)
+
+type Mode string
+
+const Replay Mode = "replay"
+const Testnet Mode = "integration_testnet"
+
+func (m Mode) Venue() string {
+	switch m {
+	case Replay:
+		return "fixture_spot"
+	case Testnet:
+		return "binance_spot_testnet"
+	default:
+		return ""
+	}
+}
+
+var accountID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`)
+
+type Config struct {
+	Mode        Mode   `json:"mode"`
+	AccountID   string `json:"account_id"`
+	Listen      string `json:"listen"`
+	SnapshotDir string `json:"snapshot_dir"`
+}
+
+func Load(path string) (Config, error) {
+	var c Config
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return c, err
+	}
+	err = Decode(data, &c)
+	if err != nil {
+		return c, err
+	}
+	host, port, err := net.SplitHostPort(c.Listen)
+	ip, ipErr := netip.ParseAddr(host)
+	p, portErr := strconv.ParseUint(port, 10, 16)
+	if err != nil || ipErr != nil || !ip.IsLoopback() || portErr != nil || p == 0 {
+		return c, errors.New("listen must be a loopback IP and a nonzero port")
+	}
+	if c.Mode.Venue() == "" || !accountID.MatchString(c.AccountID) || c.SnapshotDir == "" {
+		return c, errors.New("invalid mode, account_id or snapshot_dir")
+	}
+	return c, nil
+}
+
+func Decode(data []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("invalid JSON: %w", err)
+	}
+	if err := dec.Decode(new(any)); err != io.EOF {
+		return errors.New("unexpected trailing JSON")
+	}
+	return nil
+}

@@ -1,0 +1,30 @@
+GO ?= go
+PG_IMAGE = postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
+.PHONY: prepare fmt fmt-check build test-unit test-offline probe-image check
+
+prepare:
+	$(GO) mod download all
+	docker pull $(PG_IMAGE)
+	sh scripts/prepare-image.sh
+
+fmt:
+	gofmt -w cmd internal integration migrations/migrations.go
+
+fmt-check:
+	@test -z "$$(gofmt -l cmd internal integration migrations/migrations.go)" || (gofmt -l cmd internal integration migrations/migrations.go && exit 1)
+
+build:
+	mkdir -p bin
+	$(GO) build -mod=readonly -o bin/ ./cmd/...
+
+test-unit:
+	GOPROXY=off GOTOOLCHAIN=local python3 scripts/go-tests.py ./...
+
+test-offline: build
+	sh scripts/test-offline.sh
+
+probe-image:
+	sh scripts/probe-image.sh
+
+check: fmt-check build test-unit
+	$(GO) vet -mod=readonly ./...

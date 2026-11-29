@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+/bin/
+/var/
+/.coverage/
+/sandbox-image/*.iid
+/sandbox-image/wheels/

@@ -1,0 +1,16 @@
+name: Offline checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+      - name: Prepare dependencies
+        run: make prepare
+      - name: Compile and run fixture tests
+        run: make check test-offline probe-image

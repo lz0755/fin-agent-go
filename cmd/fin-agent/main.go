@@ -1,0 +1,182 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/lz0755/fin-agent-go/internal/api"
+	"github.com/lz0755/fin-agent-go/internal/broker"
+	"github.com/lz0755/fin-agent-go/internal/config"
+	"github.com/lz0755/fin-agent-go/internal/evidence"
+	"github.com/lz0755/fin-agent-go/internal/store"
+)
+
+const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | capture-market | capture-account [--reconciled] | capture-news QUERY"
+
+func output(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
+
+func serve(ctx context.Context, c config.Config, s api.Server) error {
+	h, err := s.Handler(os.Getenv("FIN_API_TOKEN"))
+	if err != nil {
+		return err
+	}
+	server := &http.Server{Addr: c.Listen, Handler: h, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
+	done := make(chan error, 1)
+	go func() { done <- server.ListenAndServe() }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		grace, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return server.Shutdown(grace)
+	}
+}
+func loadFixture(path string) (store.Fixture, error) {
+	var f store.Fixture
+	file, err := os.Open(path)
+	if err != nil {
+		return f, err
+	}
+	defer file.Close()
+	b, err := io.ReadAll(io.LimitReader(file, evidence.MaxBytes+1))
+	if err != nil {
+		return f, err
+	}
+	if len(b) > evidence.MaxBytes {
+		return f, evidence.ErrInvalid
+	}
+	err = config.Decode(b, &f)
+	return f, err
+}
+
+func capture(ctx context.Context, c config.Config, a store.Archive, accounts store.Accounts, args []string) error {
+	if c.Mode != config.Testnet {
+		return errors.New("external capture requires integration_testnet mode")
+	}
+	switch {
+	case len(args) == 1 && args[0] == "capture-market":
+		client := broker.New("", "")
+		markets, err := client.Markets(ctx)
+		if err != nil {
+			return err
+		}
+		ids := map[string]string{}
+		asOf := time.Now().UnixMilli()
+		for _, market := range markets {
+			d, err := client.ClosedBars(ctx, market.Symbol, asOf, 48)
+			if err != nil {
+				return err
+			}
+			m, err := a.SaveDataset(ctx, d)
+			if err != nil {
+				return err
+			}
+			ids[market.Symbol] = m.ID
+		}
+		quotes, err := client.Quotes(ctx)
+		if err != nil {
+			return err
+		}
+		if err = a.SaveQuotes(ctx, quotes, time.Now().UnixMilli()); err != nil {
+			return err
+		}
+		return output(ids)
+	case args[0] == "capture-account" && (len(args) == 1 || len(args) == 2 && args[1] == "--reconciled"):
+		client := broker.New(os.Getenv("FIN_TESTNET_API_KEY"), os.Getenv("FIN_TESTNET_API_SECRET"))
+		s, err := client.Account(ctx, c.AccountID)
+		if err != nil {
+			return err
+		}
+		if err = accounts.Record(ctx, s, time.Now().UnixMilli(), len(args) == 2); err != nil {
+			return err
+		}
+		return output(map[string]any{"account_id": c.AccountID, "observed_at": s.ObservedAt})
+	case len(args) == 2 && args[0] == "capture-news":
+		n, err := evidence.CaptureNews(ctx, os.Getenv("FIN_TAVILY_KEY"), args[1])
+		if err != nil {
+			return err
+		}
+		m, err := a.SaveNews(ctx, n)
+		if err != nil {
+			return err
+		}
+		return output(m)
+	default:
+		return errors.New(usage)
+	}
+}
+
+func run() error {
+	path := flag.String("config", "deploy/replay.json", "server-owned configuration")
+	flag.Parse()
+	args := flag.Args()
+	if len(args) == 0 {
+		return errors.New(usage)
+	}
+	c, err := config.Load(*path)
+	if err != nil {
+		return err
+	}
+	root, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(root, 30*time.Second)
+	defer cancel()
+	pool, err := store.Open(ctx, os.Getenv("FIN_DATABASE_URL"), c.Mode == config.Replay)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	a := store.Archive{Pool: pool, Dir: c.SnapshotDir, Mode: c.Mode}
+	accounts := store.Accounts{Pool: pool, Mode: c.Mode, AccountID: c.AccountID}
+	switch {
+	case len(args) == 1 && args[0] == "migrate":
+		return store.Migrate(ctx, pool)
+	case len(args) == 1 && args[0] == "serve":
+		return serve(root, c, api.Server{Archive: a, Accounts: accounts, Logger: slog.New(slog.NewJSONHandler(os.Stderr, nil))})
+	case len(args) == 2 && args[0] == "import-fixture":
+		if c.Mode != config.Replay {
+			return evidence.ErrScope
+		}
+		f, err := loadFixture(args[1])
+		if err != nil {
+			return err
+		}
+		r, err := a.Import(ctx, accounts, f)
+		if err != nil {
+			return err
+		}
+		return output(r)
+	case len(args) == 1 && args[0] == "account":
+		r, err := accounts.Current(ctx)
+		if err != nil {
+			return err
+		}
+		if c.Mode == config.Testnet {
+			if _, err = r.Snapshot.Value(c.Mode, time.Now().UnixMilli()); err != nil {
+				return err
+			}
+		}
+		return output(r)
+	case args[0] == "capture-market" || args[0] == "capture-account" || args[0] == "capture-news":
+		return capture(ctx, c, a, accounts, args)
+	default:
+		return fmt.Errorf("unknown command or arguments; usage: %s", usage)
+	}
+}
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}

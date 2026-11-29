@@ -1,0 +1,58 @@
+# fin-agent-go
+
+单用户 Go 投研与现货模拟盘系统。当前分支交付 M0 框架能力样例和 M1 只读数据底座。导入一份离线夹具即可查看行情、新闻证据、余额、开放订单和 UTC 日初基线。阶段验收与外部联调状态见 [里程碑](docs/milestones.md)。
+
+## 从干净环境运行验收
+
+开发环境使用 Linux/amd64、Go 1.27.4、GNU Make、Python 3（含 pip）和支持 BuildKit 的 Docker Engine。运行演示数据库还需 Docker Compose v2。
+
+```sh
+make prepare
+make check test-offline probe-image
+```
+
+`prepare` 下载锁定的 Go 模块、PostgreSQL 镜像和按哈希校验的 Python wheels，再构建本机指标镜像。第二条命令编译两个程序，运行测试与 vet，在禁网 PostgreSQL 容器中验证事务，并在新进程恢复研究和账户。独立的十进制估值断言、指标金标准和测试数量会显示在终端。离线验收自行创建和回收临时数据库，日常开发数据库不参与。
+
+## 查看第一份回放
+
+在仓库根目录执行以下命令。示例随机生成本机数据库密码和 HTTP 读取令牌，同一开发数据库后续启动需沿用第一次生成的密码。长期运行可从本机密钥管理器注入这些环境变量。
+
+```sh
+export FIN_DB_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+export FIN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+export FIN_DATABASE_URL="postgres://finagent:${FIN_DB_PASSWORD}@127.0.0.1:5432/finagent?sslmode=disable"
+docker compose -f deploy/compose.yaml up -d --wait
+
+make build
+bin/fin-agent migrate
+bin/fin-agent import-fixture evals/fixtures/replay-v1.json
+bin/fin-agent account
+```
+
+导入命令返回 `dataset_id` 和 `news_id`。示例按 UTC 2026-11-20 10:00:01 回放，24 根小时 K 线均已收盘。BTC 的 free 与 locked 合计 0.5，ETH 合计 2，USDT 合计 1,000，受管净值为 35,000 USDT。BNB 在 `outside_scope` 单独展示。新闻正文是仓库自带的合成样本。
+
+启动 HTTP 服务后可从同一终端读取并关闭它。
+
+```sh
+bin/fin-agent serve &
+api_pid=$!
+curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/healthz
+curl -fsS -H "Authorization: Bearer $FIN_API_TOKEN" http://127.0.0.1:8080/api/account
+curl -fsS -H "Authorization: Bearer $FIN_API_TOKEN" http://127.0.0.1:8080/api/datasets
+kill "$api_pid"
+docker compose -f deploy/compose.yaml stop
+```
+
+`deploy/replay.json` 是默认配置。PostgreSQL 使用 Compose 命名卷，文件快照存于 `var/replay/snapshots`。备份需要同时保留两者和服务配置。手工恢复业务数据的隔离流程归属 M2、M7；本阶段仅开放读取。API 及采集命令参数见[数据契约](docs/data-contracts.md)。
+
+## 工程入口
+
+| 路径 | 用途 |
+| --- | --- |
+| `cmd/fin-agent` | 迁移、离线导入、只读服务与显式采集 |
+| `cmd/capability` | Eino Graph 与 ADK 的研究中断和恢复样例 |
+| `internal/evidence`、`internal/store`、`internal/ledger` | 时点与十进制校验、文件归档、PostgreSQL 索引和账户估值 |
+| `internal/broker` | Binance Spot Testnet 的固定只读 HTTP 协议 |
+| `integration`、`scripts`、`evals/fixtures` | PostgreSQL 断言、真实进程探针、可分发夹具 |
+
+架构和版本选择见[首阶段决策](docs/decisions/0001-foundation.md)。开发范围以[计划书](docs/project-plan.md)第十四节为准。继续开发参见[最近交接](docs/handoffs/latest.md)。
