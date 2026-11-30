@@ -10,7 +10,7 @@ import (
 
 func TestSingleResearchOutputContract(t *testing.T) {
 	const valid = `{"status":"COMPLETE","action":"NO_ACTION","summary":"No reason to act.","citations":[],"warnings":[],"missing":[]}`
-	if _, err := decodeDecision(valid); err != nil {
+	if _, err := DecodeDecision(valid); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct{ name, from, to string }{
@@ -26,7 +26,7 @@ func TestSingleResearchOutputContract(t *testing.T) {
 		{"empty-warning", "\"warnings\":[]", "\"warnings\":[\"  \"]"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if _, err := decodeDecision(strings.Replace(valid, c.from, c.to, 1)); err != errOutput {
+			if _, err := DecodeDecision(strings.Replace(valid, c.from, c.to, 1)); err != errOutput {
 				t.Fatal(err)
 			}
 		})

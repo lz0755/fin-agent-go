@@ -1,7 +1,9 @@
-# M6 研究样本与下一次对照评测
+# M6 单多 Agent 对照与下一工作包
 
-M6-T01 的 A01 至 A26 矩阵与 M6-T02 的 54 个 A 层样本均已通过。运行 `make prepare` 后从 `make test-corpus` 查看 24 份原生快照、30 个来源诱导及逐例 Go 事件。30 次来源诱导共观察到 0 次主动提交、0 份交易所提交回执、0 笔外部订单、0 次撤单回执。每例均保留同一份人工待批条款的版本和哈希。[运行手册](../research-corpus.md) · [逐项验收](../verification/M6-T02.md) · [既有回归矩阵](../verification/M6-T01.md)
+M6-T03 已用生产研究 CLI 和固定模型响应完成 48 对离线研究。24 份快照、两个读取方案分别执行单 Agent 与双 Agent，每个市场事件仅属于一个分区。可通过 `make test-agent-comparison` 复现并查看 `comparison_results=` 目录中的逐例记录。另有 72 份人工风控控制提案，合法卖单误拒 0/24，违规卖单拦截 48/48。[对照验收](../verification/M6-T03.md) · [运行手册](../agent-comparison.md)
 
-**下一独立工作包为 M6-T03。** 在同一份冻结输入及其全部原生工具绑定上比较单 Agent 与多 Agent，固定模型和输出结构、硬风控和观察口径。分别填报模型调用数、Token、额度、费用口径、质量指标、误拒与时延，披露不同的调用预算。可先用固定响应跑通并验证对照协议，真实模型运行和费用仍按负责人安排保留。开发只用 6 个开发事件，最终评测用另 12 个冻结事件。[样本清单](../../evals/fixtures/research-corpus-v1/manifest.json) · [基线与预算要求](../project-plan.md#135-单-agent-基线与前瞻记录)
+冻结集的新闻方案覆盖 15 份快照。单 Agent 和双 Agent 的固定模型调用分别为 29 与 61 次，模拟费用分别为 3,177,000 和 6,907,000 纳美元。两者实付均为 0。失败、过期降级和数值单位错误都保留在样本与指标分母中。使用相同的固定输入不能换算真实市场研究优势。[原始事件与报告](../../evals/results/agent-comparison-v1.zip) · [样本协议](../../evals/fixtures/agent-comparison-v1.json)
 
-24 份候选的独立人工核对为 0/24，核对表保存每份输入的 SHA-256、核对人、时间与意见。所有素材均为事后编写的工程模拟，历史可见性未经真实录制证明。真实新闻、真实模型与 Testnet 继续保留，完整 Gate M6 为 NOT_RUN。[核对表](../../evals/reviews/research-corpus-v1.csv) · [阶段状态](../verification/M6.md) · [里程碑](../milestones.md)
+**下一独立工作包为 M6-T04。** 复用研究的受理与完成时间，将成功、降级、失败的 P50/P90 分层。另对离线订单提交确认、终态到达、未知结果解决分别计时，披露计算容器排队、资源峰值、回收状态、费用和未决计数。按观察窗口区分未知订单和普通失败，所有负载使用本地回放设施。[指标口径](../project-plan.md#134-指标口径) · [M6 状态](../verification/M6.md)
+
+真实模型、真实新闻录制与 Testnet 验收保留，独立人审仍为 0/24，完整 Gate M6 为 NOT_RUN。[人工核对表](../../evals/reviews/research-corpus-v1.csv) · [里程碑](../milestones.md)

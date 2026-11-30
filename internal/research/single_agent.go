@@ -229,7 +229,8 @@ func (l *Lease) toolTurn(ctx context.Context, actor string, t *researchTools, c 
 	return schema.ToolMessage(string(obs.Result), c.ID), nil
 }
 
-func decodeDecision(content string) (Decision, error) {
+// DecodeDecision validates one model completion against the shared research output contract.
+func DecodeDecision(content string) (Decision, error) {
 	var d Decision
 	raw := jsontext.Value(content)
 	if len(raw) > 16<<10 || !raw.IsValid() || raw.Kind() != '{' || jsonv2.Unmarshal(raw, &d, jsonv2.RejectUnknownMembers(true)) != nil ||
@@ -358,7 +359,7 @@ func (l *Lease) runRole(ctx context.Context, a store.Archive, accounts store.Acc
 		if finish != "stop" {
 			return nil, errors.New("MODEL_INCOMPLETE_RESPONSE")
 		}
-		d, err := decodeDecision(msg.Content)
+		d, err := DecodeDecision(msg.Content)
 		if err == nil {
 			return l.conclude(ctx, actor, a, accounts, d, &facts)
 		}

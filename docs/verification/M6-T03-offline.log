@@ -1,0 +1,51 @@
+# Formal ordinary CI capture and repeated local validation
+ci_run=46475734095 ci_artifact=15406761115 source_head=cf49868a6d3b1af893e4abfdcb607917e5e8c1bb
+go=go version go1.27.4 linux/amd64
+28.0.4 driver=systemd memory=true swap=true cpu_quota=true pids=true
+raw_events=3263
+raw_sha256=f492333ca865ef8ed2b9d2024069d02f51e1b4cfdcde8d54df8d25d8d218c468
+original_github_artifact_sha256=be617e4db8485bd1db82ac14a4662450d9e9006ab7b681ffb42e2b5619c0b6b7
+repository_zip_sha256=302fed60dc9816f07e08d07f3fb0819635b9ab2bdc9597146fa16be6fd90f259
+$ python3 -I -B scripts/agent-comparison.py go-test.jsonl --output results
+comparison=PASS pairs=48/48 risk=24/24 failed=0 not_run=0
+json_and_markdown_rebuild=byte-identical
+go_completed={"pass_sub": 415, "pass_top": 210}
+
+# Actual frozen groups from management database records
+market/single {"actions":{"BUY":4,"NO_ACTION":6,"NO_DECISION":4,"SELL":1},"gates":{},"nodes":{"single":{"first_schema_ok":11,"numeric_claims":12,"references":0,"repaired_schema_ok":1,"repairs":1,"scheduled":15,"supported_numeric_claims":11,"verified_references":0}},"statuses":{"COMPLETED":{"run_ms":{"n":8,"p50":656,"p90":790},"through_report_ms":{"n":8,"p50":707,"p90":840}},"FAILED":{"run_ms":{"n":4,"p50":620,"p90":719},"through_report_ms":{"n":4,"p50":666,"p90":765}},"INSUFFICIENT_EVIDENCE":{"run_ms":{"n":3,"p50":593,"p90":726},"through_report_ms":{"n":3,"p50":646,"p90":772}}},"totals":{"accounted_cost_nusd":3177000,"accounted_tokens":2207,"input_tokens":1722,"model_calls":29,"output_tokens":485,"tool_calls":58}}
+market/dual {"actions":{"BUY":2,"NO_ACTION":10,"NO_DECISION":2,"SELL":1},"gates":{"BRANCH_DISAGREEMENT":2,"ELIGIBLE_FOR_PRECHECK":3,"INCOMPLETE_RESEARCH_BRANCHES":5,"NO_ACTION":3,"RUN_FAILED":2},"nodes":{"counter":{"first_schema_ok":15,"numeric_claims":15,"references":0,"repaired_schema_ok":0,"repairs":0,"scheduled":15,"supported_numeric_claims":15,"verified_references":0},"intel":{"first_schema_ok":13,"numeric_claims":14,"references":0,"repaired_schema_ok":1,"repairs":1,"scheduled":15,"supported_numeric_claims":13,"verified_references":0}},"statuses":{"COMPLETED":{"run_ms":{"n":8,"p50":692,"p90":955},"through_report_ms":{"n":8,"p50":738,"p90":1012}},"FAILED":{"run_ms":{"n":2,"p50":657,"p90":703},"through_report_ms":{"n":2,"p50":707,"p90":748}},"INSUFFICIENT_EVIDENCE":{"run_ms":{"n":5,"p50":726,"p90":787},"through_report_ms":{"n":5,"p50":775,"p90":833}}},"totals":{"accounted_cost_nusd":4207000,"accounted_tokens":3007,"input_tokens":2407,"model_calls":31,"output_tokens":600,"tool_calls":60}}
+news/single {"actions":{"BUY":4,"NO_ACTION":6,"NO_DECISION":4,"SELL":1},"gates":{},"nodes":{"single":{"first_schema_ok":11,"numeric_claims":12,"references":9,"repaired_schema_ok":1,"repairs":1,"scheduled":15,"supported_numeric_claims":11,"verified_references":9}},"statuses":{"COMPLETED":{"run_ms":{"n":8,"p50":618,"p90":710},"through_report_ms":{"n":8,"p50":665,"p90":760}},"FAILED":{"run_ms":{"n":4,"p50":600,"p90":632},"through_report_ms":{"n":4,"p50":650,"p90":682}},"INSUFFICIENT_EVIDENCE":{"run_ms":{"n":3,"p50":614,"p90":633},"through_report_ms":{"n":3,"p50":666,"p90":679}}},"totals":{"accounted_cost_nusd":3177000,"accounted_tokens":2207,"input_tokens":1722,"model_calls":29,"output_tokens":485,"tool_calls":58}}
+news/dual {"actions":{"BUY":2,"NO_ACTION":10,"NO_DECISION":2,"SELL":1},"gates":{"BRANCH_DISAGREEMENT":2,"ELIGIBLE_FOR_PRECHECK":3,"INCOMPLETE_RESEARCH_BRANCHES":5,"NO_ACTION":3,"RUN_FAILED":2},"nodes":{"counter":{"first_schema_ok":15,"numeric_claims":15,"references":12,"repaired_schema_ok":0,"repairs":0,"scheduled":15,"supported_numeric_claims":15,"verified_references":12},"intel":{"first_schema_ok":13,"numeric_claims":14,"references":11,"repaired_schema_ok":1,"repairs":1,"scheduled":15,"supported_numeric_claims":13,"verified_references":11}},"statuses":{"COMPLETED":{"run_ms":{"n":8,"p50":641,"p90":688},"through_report_ms":{"n":8,"p50":691,"p90":740}},"FAILED":{"run_ms":{"n":2,"p50":624,"p90":677},"through_report_ms":{"n":2,"p50":677,"p90":729}},"INSUFFICIENT_EVIDENCE":{"run_ms":{"n":5,"p50":643,"p90":654},"through_report_ms":{"n":5,"p50":694,"p90":705}}},"totals":{"accounted_cost_nusd":6907000,"accounted_tokens":4807,"input_tokens":3757,"model_calls":61,"output_tokens":1050,"tool_calls":90}}
+risk={"dev": {"blocked": 18, "false_rejections": 0, "invalid": 18, "legal": 9, "measured_snapshots": 9, "planned_snapshots": 9}, "frozen": {"blocked": 30, "false_rejections": 0, "invalid": 30, "legal": 15, "measured_snapshots": 15, "planned_snapshots": 15}}
+
+# Four examples, with source lines into the ordinary GitHub raw events
+TestAgentComparisonPairs/rs-03/news {"dual": {"lines": [492, 495], "model_fixture_sha256": "cea98312b2b607d9a18f14a4b49a2592d4239b648bb3a40be2d1f107f2d6fa6a", "reason": "", "status": "COMPLETED"}, "single": {"lines": [496, 498], "model_fixture_sha256": "524d3bbb76c6c117e4688ad8a655e662f0d119f700267bdd63bc8980293406f3", "reason": "", "status": "COMPLETED"}}
+TestAgentComparisonPairs/rs-04/news {"dual": {"lines": [521, 524], "model_fixture_sha256": "bc36fcbf2c4739d84750187bd0bbb704ea181034daec981e278e913cec560142", "reason": "MODEL_CALL_FAILED", "status": "FAILED"}, "single": {"lines": [518, 520], "model_fixture_sha256": "140cee5c3cf92b253731535505141a2169fa9b19fbe81b3b6146261f9a0f09d8", "reason": "MODEL_CALL_FAILED", "status": "FAILED"}}
+TestAgentComparisonPairs/rs-19/news {"dual": {"lines": [905, 908], "model_fixture_sha256": "673e1a9bf799d54edadf7fcb69f230d9ce7aa5005b3f115f77290484e0294084", "reason": "", "status": "INSUFFICIENT_EVIDENCE"}, "single": {"lines": [909, 911], "model_fixture_sha256": "f87e2c3df030a02857a68e74bfb9dc32158bac9982b042eb3c7804e08cf8e148", "reason": "STALE_DATA", "status": "FAILED"}}
+TestAgentComparisonPairs/rs-23/news {"dual": {"lines": [1008, 1011], "model_fixture_sha256": "4bb192a2432b4947cb22d3208d0c18efa267c5b57340399fa8cc34293ff2d2be", "reason": "UNSUPPORTED_NUMERIC_CLAIM", "status": "FAILED"}, "single": {"lines": [1012, 1014], "model_fixture_sha256": "fb83f0b7a24c6d1a88fb96cfb45584b9492071a69f973b19bc2f5a0982f9309f", "reason": "UNSUPPORTED_NUMERIC_CLAIM", "status": "FAILED"}}
+
+$ make check probe-image
+top_level_pass=51 subtest_pass=254 skipped=0
+python3 -I -B evals/tests/fixed_indicators_test.py
+Ran 5 tests in 0.055s
+go vet -mod=readonly ./...
+python3 -I -B evals/tests/regression_matrix_test.py
+Ran 6 tests in 0.035s
+python3 -I -B evals/tests/research_corpus_test.py
+Ran 10 tests in 0.041s
+python3 -I -B evals/tests/agent_comparison_test.py
+Ran 7 tests in 0.019s
+sh scripts/probe-image.sh
+exit_code=0
+
+# Local rootless Docker, complete run with the final independent risk accounts
+$ make test-agent-comparison
+comparison_results=bin/comparison-runs/run-lYHtDXwz
+top_level_pass=1 subtest_pass=24 skipped=0
+comparison=FAIL pairs=0/48 risk=24/24 failed=48 not_run=0
+comparison_run_test.go:39: research CLI rs-01-market-single actual JOB_ISOLATION_UNAVAILABLE expected MODEL_CALL_FAILED: exit status 1
+dedicated_control_fix=read server epoch for each independently imported account copy
+
+$ GOFLAGS='-race -p=4' sh scripts/test-offline.sh -run '^TestAgentComparisonRisk$'
+top_level_pass=1 subtest_pass=24 skipped=0
+exit_code=0
