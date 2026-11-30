@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 
 import { checkStudy } from './research-browser-check.mjs'
+import { checkControlledDemo } from './controlled-demo-check.mjs'
 
 const chunks = []
 for await (const chunk of process.stdin) chunks.push(chunk)
@@ -68,7 +69,9 @@ try {
   const [cookie] = await context.cookies()
   assert.equal(cookie.name, '__Host-fin_operator')
   assert.ok(cookie.httpOnly && cookie.secure && cookie.sameSite === 'Strict')
-  if (scenario.startsWith('study-')) {
+  if (scenario === 'study-demo-approve' || scenario === 'study-demo-reject') {
+    await checkControlledDemo({ page, scenario, btn, nav, clickReply, screenshot })
+  } else if (scenario.startsWith('study-')) {
     await checkStudy({ page, context, origin, scenario, btn, nav, clickReply, screenshot })
   } else if (scenario === 'drawdown') {
     await page.getByText('日内亏损已触发熔断，新增买入暂停。', { exact: false }).waitFor()
@@ -160,6 +163,7 @@ try {
     assert.equal(canceled.cancel.cancel_state, 'REQUESTED')
     await row.getByText('撤单已确认', { exact: true }).waitFor()
     assert.match(await row.innerText(), /已撤销/)
+    await row.getByText(/核对 #\d+ · 已释放 20\.02 USDT/).waitFor({ timeout: 15000 })
     await nav('账户概览')
     await btn('人工限价减仓').click()
     await page.getByLabel('卖出限价 (USDT)').fill('100')

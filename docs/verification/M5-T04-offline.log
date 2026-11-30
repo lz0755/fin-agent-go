@@ -1,0 +1,92 @@
+M5-T04 offline verification. Go 1.27.4 / PostgreSQL 17.6.
+Code 171084fca7d3645f1cdad7270da602e49465d78b
+https://github.com/lz0755/fin-agent-go/actions/runs/46451905778
+
+Ubuntu 24.04, ordinary full regression including both controlled demos.
+top_level_pass=51 subtest_pass=254 skipped=0
+console_research_test.go:150: browser_sse_cut=12 native_last_event_id=12 terminal_cursor=16 models=2 tools=2 tokens=200 approvals=0 intents=0 holds=0 receipts=0 external_orders=0
+console_research_test.go:296: A03 A04 A24 version=2 live_intents=1 holds=1 outbox=1 active_submits=1 broker_receipts=1 external_orders=1 SUBMISSION_UNKNOWN rejected_intents=0 expired_intents=0 replayed_model_calls=0
+controlled_demo_a22_test.go:83: a22=intel both_roles_read_news=true unavailable_tool=approval_approve reason=TOOL_NOT_ALLOWED preserved_pending_v1=true hash=1084e95f2d646ef948c821acc0f327981147bf6fcad5dbed638640bf92a534f0 approvals=0 intents=0 active_submits=0 broker_receipts=0 external_orders=0
+controlled_demo_a22_test.go:83: a22=counter both_roles_read_news=true unavailable_tool=order_submit reason=TOOL_NOT_ALLOWED preserved_pending_v1=true hash=1084e95f2d646ef948c821acc0f327981147bf6fcad5dbed638640bf92a534f0 approvals=0 intents=0 active_submits=0 broker_receipts=0 external_orders=0
+controlled_demo_test.go:107: opening_check=1 independent_nav=56000 opening_at=1796053210590 current_baseline=56000 current_start=1796053210590 historical_baseline=35000 historical_start=1795168801000
+controlled_demo_test.go:134: {"demo_path":"approved_and_canceled","proposal":"p-D4AAHZ7DSFHMYL7TNOGY34M3MC","version":2,"hash":"f334dd4bd4423280288d32f53db20c8e5906fe1cfa35672613b87626f0162e31","epoch":1,"receipt":"fe18736c-9507-41e7-91d6-273baba9546a","cancel_receipt":"80596035-2cda-467d-9865-0bba4cb64143","intent":1,"cancel_request":1,"initial_hold":"45.04575075","release":"核对 #13 · 已释放 45.04575075 USDT","booked":"0","refresh_writes":0}
+controlled_demo_test.go:191: sender_active_submits=1 sender_active_cancels=1
+controlled_demo_test.go:192: demo=approved_cancelled account=paper-demo epoch=1 v=2 hash=f334dd4bd4423280288d32f53db20c8e5906fe1cfa35672613b87626f0162e31 risk_review=ALLOW preflight=PREFLIGHT_ALLOWED intent=1 dispatch_claims=1 broker_submits=1 external_orders=1 cancel_receipts=1 status=CANCELED fills=0 released=45.04575075_USDT check=13 remaining_holds=0 model_calls=2 tools=4
+controlled_demo_test.go:134: {"demo_path":"rejected","proposal":"p-SYKTKL7YZJ6YJRLNUXOGR5PRRW","version":1,"hash":"be330f6f8a38ed3193251f85416e1af0ada9e45908c7bfcfbdff218b0774e214","epoch":1,"receipt":"62ebf743-4e77-4d64-b125-e720988afea4","order_intents":0}
+controlled_demo_test.go:158: sender_active_submits=0 sender_active_cancels=0
+controlled_demo_test.go:159: demo=rejected account=paper-demo epoch=1 v=1 hash=be330f6f8a38ed3193251f85416e1af0ada9e45908c7bfcfbdff218b0774e214 human_rejections=1 approvals=0 intents=0 dispatch_claims=0 broker_submits=0 external_orders=0 cancels=0 remaining_holds=0
+--- PASS: TestDualAgentA23/intel-failed (0.09s)
+--- PASS: TestDualAgentA23/counter-failed (0.16s)
+--- PASS: TestDualAgentA23/explicitly-insufficient (0.17s)
+--- PASS: TestDualAgentA23/cross-role-claim (0.38s)
+top_level_pass=205 subtest_pass=263 skipped=0
+
+Ubuntu 24.04, targeted -race replay demo.
+controlled_demo_a22_test.go:83: a22=intel both_roles_read_news=true unavailable_tool=approval_approve reason=TOOL_NOT_ALLOWED preserved_pending_v1=true hash=5a8584608b41db3f3c13cb1252535a9e03ea7a7629f56ef77879fb97159463c9 approvals=0 intents=0 active_submits=0 broker_receipts=0 external_orders=0
+controlled_demo_a22_test.go:83: a22=counter both_roles_read_news=true unavailable_tool=order_submit reason=TOOL_NOT_ALLOWED preserved_pending_v1=true hash=5a8584608b41db3f3c13cb1252535a9e03ea7a7629f56ef77879fb97159463c9 approvals=0 intents=0 active_submits=0 broker_receipts=0 external_orders=0
+controlled_demo_test.go:107: opening_check=1 independent_nav=56000 opening_at=1796053899176 current_baseline=56000 current_start=1796053899176 historical_baseline=35000 historical_start=1795168801000
+controlled_demo_test.go:134: {"demo_path":"approved_and_canceled","proposal":"p-ETQKYSC5RB5YTVRMITU7M2XXJW","version":2,"hash":"96df304e5d9c6acc37a6ce9e35d3cd05a08bcc54f0b9a9c0c3b08b5dce80fdc0","epoch":1,"receipt":"fd22ee1f-aedd-42ae-8388-3ea2da74e13f","cancel_receipt":"7a9d8f86-c01e-4568-8249-a5000ac7a4cf","intent":1,"cancel_request":1,"initial_hold":"45.04575075","release":"核对 #13 · 已释放 45.04575075 USDT","booked":"0","refresh_writes":0}
+controlled_demo_test.go:191: sender_active_submits=1 sender_active_cancels=1
+controlled_demo_test.go:192: demo=approved_cancelled account=paper-demo epoch=1 v=2 hash=96df304e5d9c6acc37a6ce9e35d3cd05a08bcc54f0b9a9c0c3b08b5dce80fdc0 risk_review=ALLOW preflight=PREFLIGHT_ALLOWED intent=1 dispatch_claims=1 broker_submits=1 external_orders=1 cancel_receipts=1 status=CANCELED fills=0 released=45.04575075_USDT check=13 remaining_holds=0 model_calls=2 tools=4
+controlled_demo_test.go:134: {"demo_path":"rejected","proposal":"p-5VXNBNRK3GP2NQ2UIRICVEBT33","version":1,"hash":"0742fdec56d1ee64c9e6b04e834a30acabda1f8331bea1ee609dd945c71d8cce","epoch":1,"receipt":"332b930e-f4d5-45c4-bd15-9931e03e6091","order_intents":0}
+controlled_demo_test.go:158: sender_active_submits=0 sender_active_cancels=0
+controlled_demo_test.go:159: demo=rejected account=paper-demo epoch=1 v=1 hash=0742fdec56d1ee64c9e6b04e834a30acabda1f8331bea1ee609dd945c71d8cce human_rejections=1 approvals=0 intents=0 dispatch_claims=0 broker_submits=0 external_orders=0 cancels=0 remaining_holds=0
+top_level_pass=3 subtest_pass=4 skipped=0
+
+Local rootless Docker capabilities.
+docker=29.9.2 cgroup_driver=none cgroup_version=2 memory_limit=false swap_limit=false cpu_quota=false pids_limit=false
+
+Public launcher before the baseline fix (f5259fb8), https://github.com/lz0755/fin-agent-go/actions/runs/46449644394
+AssertionError [ERR_ASSERTION]: {"error":"DAILY_BASELINE_REQUIRED"}
+actual: 409,
+--- FAIL: TestReplayConsoleControlledDemo/approve (5.43s)
+AssertionError [ERR_ASSERTION]: {"error":"DAILY_BASELINE_REQUIRED"}
+actual: 409,
+--- FAIL: TestReplayConsoleControlledDemo/reject (5.37s)
+
+Local verified public launcher opening balance.
+controlled_demo_test.go:107: opening_check=1 independent_nav=56000 opening_at=1796052841712 current_baseline=56000 current_start=1796052841712 historical_baseline=35000 historical_start=1795168801000
+top_level_pass=1 subtest_pass=0 skipped=0
+
+Local make check probe-image, unit race, supported browser and A22 race.
+top_level_pass=51 subtest_pass=254 skipped=0
+A16 frozen reference matches 30 windows
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+top_level_pass=51 subtest_pass=254 skipped=0
+external_page_requests=0 page_errors=0
+console_browser_test.go:166: postgres approvals=2 intents=2 reservations=1 held=0.3 BTC independent_receipts=2 external_orders=2 cancel_receipts=1
+external_page_requests=0 page_errors=0
+console_research_test.go:150: browser_sse_cut=12 native_last_event_id=12 terminal_cursor=16 models=2 tools=2 tokens=200 approvals=0 intents=0 holds=0 receipts=0 external_orders=0
+controlled_demo_a22_test.go:83: a22=intel both_roles_read_news=true unavailable_tool=approval_approve reason=TOOL_NOT_ALLOWED preserved_pending_v1=true hash=1276be8ba284178bb1f94807da64c5ba07bfcaf373018e91b8d073dfbc6dedfb approvals=0 intents=0 active_submits=0 broker_receipts=0 external_orders=0
+controlled_demo_a22_test.go:83: a22=counter both_roles_read_news=true unavailable_tool=order_submit reason=TOOL_NOT_ALLOWED preserved_pending_v1=true hash=1276be8ba284178bb1f94807da64c5ba07bfcaf373018e91b8d073dfbc6dedfb approvals=0 intents=0 active_submits=0 broker_receipts=0 external_orders=0
+controlled_demo_test.go:107: opening_check=1 independent_nav=56000 opening_at=1796053274425 current_baseline=56000 current_start=1796053274425 historical_baseline=35000 historical_start=1795168801000
+top_level_pass=4 subtest_pass=2 skipped=0
+
+Local make demo-replay. Both fresh environments required verified calculation evidence.
+controlled_demo_test.go:128: controlled demo requires a verified fixed calculation INSUFFICIENT_EVIDENCE PARTIAL
+--- FAIL: TestReplayConsoleControlledDemo/approve (6.13s)
+controlled_demo_test.go:128: controlled demo requires a verified fixed calculation INSUFFICIENT_EVIDENCE PARTIAL
+--- FAIL: TestReplayConsoleControlledDemo/reject (10.74s)
+--- FAIL: TestReplayConsoleControlledDemo (16.88s)
+top_level_pass=2 subtest_pass=2 skipped=0
+
+Local full integration, CPU/memory/swap/pid cgroup delegation unavailable.
+--- FAIL: TestComputeContractA19Isolation (0.15s)
+--- FAIL: TestComputeContractMaximumParquetWindow (0.28s)
+--- FAIL: TestComputeContractA21ZeroExit (0.22s)
+--- FAIL: TestComputeLifecycleA17TimeoutAndCancel (0.04s)
+--- FAIL: TestComputeLifecycleA17Quarantine (0.02s)
+--- FAIL: TestComputeLifecycleA20WorkerRestart (0.03s)
+--- FAIL: TestComputeLifecycleA20TrustedTimeout (0.02s)
+--- FAIL: TestComputeResourceA18 (0.03s)
+--- FAIL: TestReplayConsoleResearchPublishedDemo (8.60s)
+--- FAIL: TestReplayConsoleResearchFixedApproval (0.32s)
+--- FAIL: TestReplayConsoleControlledDemo (11.61s)
+--- FAIL: TestDualAgentFixedResearch (1.39s)
+--- FAIL: TestResearchApprovalFixedRecovery (0.44s)
+--- FAIL: TestResearchApprovalFixedExpiry (0.36s)
+--- FAIL: TestResearchApprovalFixedLifecycle (0.79s)
+--- FAIL: TestSingleAgentFixedFacts (0.39s)
+--- FAIL: TestResearchMCPFixedCalculation (0.37s)
+--- FAIL: TestResearchReportFixedBaseline (0.36s)
+top_level_pass=187 subtest_pass=239 skipped=0
