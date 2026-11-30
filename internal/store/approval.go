@@ -160,12 +160,8 @@ func (p Proposals) Confirm(ctx context.Context, b proposal.Binding, ref proposal
 			return err
 		}
 		// Quote-only snapshots can advance the observation time without changing the portfolio version.
-		var latestAccount int64
-		var protection risk.Drawdown
-		if err := tx.QueryRow(ctx, `SELECT s.observed_at,`+drawdownColumns+` FROM account_risk_observations s
-			WHERE s.mode=$1 AND s.account_id=$2 AND s.epoch=$3 ORDER BY s.observed_at DESC LIMIT 1`,
-			b.Environment, b.AccountID, b.Epoch).Scan(&latestAccount, &protection.BaselineAt, &protection.BaselineNAV,
-			&protection.HaltAt, &protection.HaltBaselineAt, &protection.HaltBaselineNAV, &protection.HaltNAV); err != nil {
+		latestAccount, protection, err := latestProtection(ctx, tx, b)
+		if err != nil {
 			return err
 		}
 		finalAt := p.nowMillis()

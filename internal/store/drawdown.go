@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
+	"github.com/lz0755/fin-agent-go/internal/proposal"
 	"github.com/lz0755/fin-agent-go/internal/risk"
 )
 
@@ -29,6 +30,16 @@ func (a Accounts) tripReplayDrawdown(ctx context.Context, tx pgx.Tx, epoch, obse
 
 // All fields belong to the same archived snapshot and its account epoch.
 const drawdownColumns = `s.baseline_at,s.baseline_nav,s.halt_at,s.halt_baseline_at,s.halt_baseline_nav,s.halt_nav`
+
+func latestProtection(ctx context.Context, db rowReader, b proposal.Binding) (int64, risk.Drawdown, error) {
+	var observed int64
+	var p risk.Drawdown
+	err := db.QueryRow(ctx, `SELECT s.observed_at,`+drawdownColumns+` FROM account_risk_observations s
+		WHERE s.mode=$1 AND s.account_id=$2 AND s.epoch=$3 ORDER BY s.observed_at DESC LIMIT 1`,
+		b.Environment, b.AccountID, b.Epoch).Scan(&observed, &p.BaselineAt, &p.BaselineNAV,
+		&p.HaltAt, &p.HaltBaselineAt, &p.HaltBaselineNAV, &p.HaltNAV)
+	return observed, p, err
+}
 
 func (r ReviewedRisk) applyReplayDrawdown(protection risk.Drawdown, side string, at int64) error {
 	if r.Binding.Environment != config.Replay {

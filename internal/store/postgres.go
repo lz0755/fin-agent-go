@@ -22,6 +22,18 @@ func localHost(host string) bool {
 	return err == nil && ip.IsLoopback()
 }
 
+func requireLocalDatabase(cfg *pgx.ConnConfig) error {
+	if !localHost(cfg.Host) {
+		return errors.New("replay requires local PostgreSQL")
+	}
+	for _, fallback := range cfg.Fallbacks {
+		if !localHost(fallback.Host) {
+			return errors.New("replay requires local PostgreSQL fallbacks")
+		}
+	}
+	return nil
+}
+
 func Open(ctx context.Context, dsn string, localOnly bool) (*pgxpool.Pool, error) {
 	if dsn == "" {
 		return nil, errors.New("FIN_DATABASE_URL required")
@@ -31,13 +43,8 @@ func Open(ctx context.Context, dsn string, localOnly bool) (*pgxpool.Pool, error
 		return nil, errors.New("invalid database configuration")
 	}
 	if localOnly {
-		if !localHost(cfg.ConnConfig.Host) {
-			return nil, errors.New("replay requires local PostgreSQL")
-		}
-		for _, fallback := range cfg.ConnConfig.Fallbacks {
-			if !localHost(fallback.Host) {
-				return nil, errors.New("replay requires local PostgreSQL fallbacks")
-			}
+		if err := requireLocalDatabase(cfg.ConnConfig); err != nil {
+			return nil, err
 		}
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)

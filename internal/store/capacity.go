@@ -23,6 +23,12 @@ func (p Proposals) ConfirmReplayCapacity(ctx context.Context, b proposal.Binding
 }
 
 func reviewReplayCapacity(ctx context.Context, db RiskReader, v proposal.Version, at int64) (ReviewedRisk, error) {
+	return reviewReplayOrder(ctx, db, v, at, 0)
+}
+
+// At dispatch the current order is evaluated once as a new effect. The caller has
+// separately verified its own complete READY reservation. Other holds still count.
+func reviewReplayOrder(ctx context.Context, db RiskReader, v proposal.Version, at, ownIntent int64) (ReviewedRisk, error) {
 	b := v.Payload.Binding
 	if b.Environment != config.Replay {
 		return ReviewedRisk{}, evidence.ErrScope
@@ -45,7 +51,7 @@ func reviewReplayCapacity(ctx context.Context, db RiskReader, v proposal.Version
 	if err := config.Decode(raw, &snapshot); err != nil || observed != snapshot.ObservedAt {
 		return ReviewedRisk{}, evidence.ErrCorrupt
 	}
-	holds, err := readRiskHolds(ctx, db, b)
+	holds, err := readRiskHolds(ctx, db, b, ownIntent)
 	if err != nil {
 		return ReviewedRisk{}, err
 	}
@@ -60,7 +66,7 @@ func reviewReplayCapacity(ctx context.Context, db RiskReader, v proposal.Version
 		AccountAsOf: observed, QuoteAsOf: d.QuoteAsOf, FeeBufferUSDT: d.Fee.String(), capacity: &d}, nil
 }
 
-func readRiskHolds(ctx context.Context, db RiskReader, b proposal.Binding) ([]risk.Hold, error) {
+func readRiskHolds(ctx context.Context, db RiskReader, b proposal.Binding, ownIntent int64) ([]risk.Hold, error) {
 	rows, err := db.Query(ctx, `SELECT i.state,h.owner_id,a.proposal_id,a.version,a.payload_hash,v.payload,
 		COALESCE(r.asset,''),COALESCE(r.amount::text,'0'),COALESCE(r.fee_buffer_usdt::text,'0'),
 		COALESCE(r.exposure_usdt::text,'0'),COALESCE(r.reflected,false),
@@ -70,9 +76,9 @@ func readRiskHolds(ctx context.Context, db RiskReader, b proposal.Binding) ([]ri
 		JOIN proposal_versions v ON (v.proposal_id,v.version,v.payload_hash)=(a.proposal_id,a.version,a.payload_hash)
 		JOIN order_intents i USING(approval_id)
 		LEFT JOIN reservations r USING(intent_id) LEFT JOIN intent_order_mappings m USING(intent_id)
-		WHERE h.mode=$1 AND h.account_id=$2 AND h.epoch=$3
+		WHERE h.mode=$1 AND h.account_id=$2 AND h.epoch=$3 AND i.intent_id<>$4
 		AND (r.intent_id IS NOT NULL OR i.state IN ('READY','DISPATCHING','SUBMISSION_UNKNOWN','ACKNOWLEDGED'))
-		ORDER BY i.intent_id`, b.Environment, b.AccountID, b.Epoch)
+		ORDER BY i.intent_id`, b.Environment, b.AccountID, b.Epoch, ownIntent)
 	if err != nil {
 		return nil, err
 	}
