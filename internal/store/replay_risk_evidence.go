@@ -46,11 +46,11 @@ func checkResumePrices(ctx context.Context, tx pgx.Tx, local ledger.Snapshot, at
 	return view, nil
 }
 
-func (r RiskResumer) inspect(ctx context.Context, tx pgx.Tx, b proposal.Binding, version int64) (ResumeReview, []byte, error) {
+func (r RiskResumer) inspect(ctx context.Context, tx pgx.Tx, b proposal.Binding, version int64, policy string) (ResumeReview, []byte, error) {
 	var result ResumeReview
 	f := &result.Facts
 	f.Scope = broker.Scope{Venue: b.Environment.Venue(), AccountID: b.AccountID, Epoch: b.Epoch}
-	f.Policy, f.Actor, f.Version = "replay-drawdown-resume/v1", r.Owner, version
+	f.Policy, f.Actor, f.Version = policy, r.Owner, version
 	var raw []byte
 	var breached bool
 	err := tx.QueryRow(ctx, `SELECT s.payload,s.observed_at,s.state_hash,s.managed_nav::text,`+drawdownColumns+`,
@@ -67,7 +67,17 @@ func (r RiskResumer) inspect(ctx context.Context, tx pgx.Tx, b proposal.Binding,
 	if f.Drawdown.HaltAt == 0 {
 		return result, nil, ResumeIssue("NO_ACTIVE_DRAWDOWN")
 	}
-	if f.Drawdown.BaselineAt == 0 {
+	if policy == lateBaselinePolicy {
+		if evidence.UTCDay(result.ObservedAt) != evidence.UTCDay(r.nowMillis()) {
+			return result, nil, ResumeIssue("ACCOUNT_NOT_FRESH")
+		}
+		if f.Drawdown.BaselineAt != 0 {
+			return result, nil, ResumeIssue("DAILY_BASELINE_ALREADY_ESTABLISHED")
+		}
+		if evidence.UTCDay(result.ObservedAt) == evidence.UTCDay(f.Drawdown.HaltAt) {
+			return result, nil, evidence.ErrCorrupt
+		}
+	} else if f.Drawdown.BaselineAt == 0 {
 		return result, nil, ResumeIssue("DAILY_BASELINE_REQUIRED")
 	}
 	if breached || result.ObservedAt <= f.Drawdown.HaltAt {
@@ -84,6 +94,9 @@ func (r RiskResumer) inspect(ctx context.Context, tx pgx.Tx, b proposal.Binding,
 	stored, err := decimal.NewFromString(f.NAV)
 	if err != nil || stored.String() != view.NAV || local.BusinessHash() != f.AccountHash {
 		return result, nil, evidence.ErrCorrupt
+	}
+	if !stored.IsPositive() {
+		return result, nil, ResumeIssue("POSITIVE_NAV_REQUIRED")
 	}
 	f.NAV = view.NAV
 	reader, err := r.Reader(f.Scope)

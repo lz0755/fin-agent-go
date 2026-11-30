@@ -153,6 +153,51 @@ func TestReplayRiskResumeOperatorHTTP(t *testing.T) {
 	f.check(t, f.rows(t), 0, 0, 0, 0)
 }
 
+func TestReplayRiskResumeLateBaselineCLI(t *testing.T) {
+	ctx := t.Context()
+	previous := time.Now().UTC().Truncate(24 * time.Hour).Add(-time.Hour).UnixMilli()
+	f := epochFixtureAt(t, fakebroker.Script{}, "900", "1", previous)
+	f.a.mark(t, previous+1, "50", false)
+	f.quotes(t, "100")
+	var observed store.AccountState
+	cliJSON(t, f.cmd(ctx, "observe-replay", f.socket), &observed, "")
+	if observed.Baseline != nil || observed.Drawdown.HaltAt != previous+1 {
+		t.Fatal(observed)
+	}
+	cliJSON(t, f.cmd(ctx, "review-risk-resume", f.socket, f.cfg.RuntimeDir), nil, "DAILY_BASELINE_REQUIRED")
+	if err := f.exchange.SetOpeningBalances(ctx, capacityBalances("899", "1")); err != nil {
+		t.Fatal(err)
+	}
+	cliJSON(t, f.cmd(ctx, "reconcile-risk-baseline", f.socket, f.cfg.RuntimeDir), nil, "ACCOUNT_DIFFERENCE")
+	if err := f.exchange.SetOpeningBalances(ctx, capacityBalances("900", "1")); err != nil {
+		t.Fatal(err)
+	}
+	var basis, dup, review store.ResumeReview
+	cliJSON(t, f.cmd(ctx, "reconcile-risk-baseline", f.socket, f.cfg.RuntimeDir), &basis, "")
+	cliJSON(t, f.cmd(ctx, "reconcile-risk-baseline", "/missing-replay.sock", f.cfg.RuntimeDir), &dup, "")
+	if basis.Hash != dup.Hash || basis.ObservedAt != observed.Snapshot.ObservedAt || basis.Facts.NAV != "1000" {
+		t.Fatal(basis, dup)
+	}
+	var current store.AccountState
+	cliJSON(t, f.cmd(ctx, "account"), &current, "")
+	if current.Baseline == nil || current.Baseline.Start != observed.Snapshot.ObservedAt || current.Version != observed.Version+1 || current.Drawdown.HaltAt != previous+1 {
+		t.Fatal(current)
+	}
+	rows := f.audit(t, current.Epoch, "baselines")
+	if len(rows) != 2 || rows[1]["late_review_hash"] != basis.Hash || rows[1]["baseline_actor"] != f.a.b.OwnerID || rows[0]["late_review_hash"] != nil {
+		t.Fatal(rows)
+	}
+	cliJSON(t, f.cmd(ctx, "resume-risk", f.socket, f.cfg.RuntimeDir, "late", basis.Hash), nil, "RESUME_REVIEW_REQUIRED")
+	cliJSON(t, f.cmd(ctx, "review-risk-resume", f.socket, f.cfg.RuntimeDir), &review, "")
+	var receipt store.ResumeReceipt
+	cliJSON(t, f.cmd(ctx, "resume-risk", f.socket, f.cfg.RuntimeDir, "late", review.Hash), &receipt, "")
+	if receipt.Epoch != current.Epoch || receipt.HaltAt != previous+1 || receipt.Version != current.Version+1 {
+		t.Fatal(receipt)
+	}
+	f.check(t, f.rows(t), 0, 0, 0, 0)
+	t.Log("missed UTC boundary: independently verified late baseline=1000 original halt preserved, separate explicit resume, submissions=0")
+}
+
 func TestReplayRiskResumeUpgrade015(t *testing.T) {
 	p := isolatedPool(t)
 	ctx := t.Context()

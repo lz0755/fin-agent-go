@@ -168,10 +168,37 @@ func resumeReviewHash(facts ResumeFacts, observed int64) (string, error) {
 	return evidence.Hash(body), nil
 }
 
+const (
+	resumePolicy       = "replay-drawdown-resume/v1"
+	lateBaselinePolicy = "replay-late-baseline/v1"
+)
+
 func (r RiskResumer) Review(ctx context.Context) (ResumeReview, error) {
+	return r.recordReview(ctx, resumePolicy)
+}
+
+// ReconcileBaseline records the first verified observation after a missed UTC boundary while halted.
+// It preserves the previous baseline, original trip and pause. A repeated request reads the same proof.
+func (r RiskResumer) ReconcileBaseline(ctx context.Context) (ResumeReview, error) {
+	return r.recordReview(ctx, lateBaselinePolicy)
+}
+
+func (r RiskResumer) recordReview(ctx context.Context, policy string) (ResumeReview, error) {
 	var out ResumeReview
 	err := r.withReview(ctx, func(tx pgx.Tx, b proposal.Binding, version int64, dir *os.File) error {
-		v, inventory, err := r.inspect(ctx, tx, b, version)
+		if policy == lateBaselinePolicy {
+			err := tx.QueryRow(ctx, `SELECT v.review_hash,v.observed_at,v.checked_at,v.facts FROM daily_baselines d
+                JOIN replay_risk_reviews v ON v.review_hash=d.late_review_hash
+                WHERE d.epoch=$1 AND d.utc_day=$2::text::date AND v.actor=$3`, b.Epoch, evidence.UTCDay(r.nowMillis()), r.Owner).
+				Scan(&out.Hash, &out.ObservedAt, &out.CheckedAt, &out.Facts)
+			if err == nil {
+				return nil
+			}
+			if !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+		}
+		v, inventory, err := r.inspect(ctx, tx, b, version, policy)
 		if err != nil {
 			return err
 		}
@@ -186,6 +213,20 @@ func (r RiskResumer) Review(ctx context.Context) (ResumeReview, error) {
 			v.Hash, b.Epoch, v.Facts.Drawdown.HaltAt, r.Owner, v.ObservedAt, v.CheckedAt, v.Facts, inventory, b.Environment, b.AccountID).Scan(&v.ObservedAt, &v.CheckedAt)
 		if err != nil {
 			return err
+		}
+		if policy == lateBaselinePolicy {
+			tag, err := tx.Exec(ctx, `INSERT INTO daily_baselines(mode,account_id,epoch,utc_day,start_at,nav,late_review_hash)
+                VALUES($1,$2,$3,$4::text::date,$5,$6::text::numeric,$7) ON CONFLICT DO NOTHING`, b.Environment, b.AccountID, b.Epoch,
+				evidence.UTCDay(v.ObservedAt), v.ObservedAt, v.Facts.NAV, v.Hash)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() != 1 {
+				return evidence.ErrConflict
+			}
+			if _, err = tx.Exec(ctx, "UPDATE account_epochs SET portfolio_version=portfolio_version+1 WHERE epoch=$1", b.Epoch); err != nil {
+				return err
+			}
 		}
 		if err = checkRuntimeDir(dir, ""); err != nil {
 			return err
@@ -224,14 +265,14 @@ func (r RiskResumer) Confirm(ctx context.Context, key, hash string) (ResumeRecei
 			return err
 		}
 		var halt, reviewObserved int64
-		err = tx.QueryRow(ctx, `SELECT halt_at,observed_at FROM replay_risk_reviews WHERE review_hash=$1 AND epoch=$2 AND actor=$3`, hash, b.Epoch, r.Owner).Scan(&halt, &reviewObserved)
+		err = tx.QueryRow(ctx, `SELECT halt_at,observed_at FROM replay_risk_reviews WHERE review_hash=$1 AND epoch=$2 AND actor=$3 AND facts->>'policy'=$4`, hash, b.Epoch, r.Owner, resumePolicy).Scan(&halt, &reviewObserved)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ResumeIssue("RESUME_REVIEW_REQUIRED")
 		}
 		if err != nil {
 			return err
 		}
-		v, _, err := r.inspect(ctx, tx, b, version)
+		v, _, err := r.inspect(ctx, tx, b, version, resumePolicy)
 		if err != nil {
 			return err
 		}

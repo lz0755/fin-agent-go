@@ -44,7 +44,8 @@ var epochAuditQueries = map[string]string{
 		JOIN order_intents i USING(intent_id) JOIN approvals a USING(approval_id) JOIN proposal_heads h USING(proposal_id)
 		WHERE f.epoch=$1 AND h.epoch=f.epoch AND h.owner_id=$2`,
 	"baselines": `SELECT b.start_at AS id,jsonb_build_object('utc_day',b.utc_day,'start_at',b.start_at,'nav',b.nav::text,
-		'halt_at',h.triggered_at,'halt_nav',s.managed_nav::text) AS body FROM daily_baselines b
+		'halt_at',h.triggered_at,'halt_nav',s.managed_nav::text,'late_review_hash',b.late_review_hash,'baseline_actor',v.actor) AS body FROM daily_baselines b
+        LEFT JOIN replay_risk_reviews v ON v.review_hash=b.late_review_hash
 		LEFT JOIN LATERAL (SELECT triggered_at FROM replay_drawdown_halts WHERE epoch=b.epoch AND utc_day=b.utc_day
 			ORDER BY triggered_at LIMIT 1) h ON true
 		LEFT JOIN account_snapshots s ON (s.epoch,s.observed_at)=(b.epoch,h.triggered_at)
