@@ -4,7 +4,7 @@
 
 ## 使用可执行包
 
-从交付 PR 的成功 CI 下载 `fin-agent-go-offline-v1-linux-amd64` 工件。解开 GitHub 的工件 ZIP 后，下面的命令操作其中同名的应用 ZIP。用普通本机用户在新目录中执行。
+从交付 PR 的成功 CI 下载 `fin-agent-go-offline-v1-linux-amd64` 工件。解开 GitHub 的工件 ZIP 后，下面的命令操作其中同名的应用 ZIP。同一运行的独立工件 `offline-candidate-verification` 内有 `result.json`。先用 `sha256sum fin-agent-go-offline-v1-linux-amd64.zip` 对照其中的 `archive_sha256`，然后用普通本机用户在新目录中执行。
 
 ```sh
 unzip -q fin-agent-go-offline-v1-linux-amd64.zip

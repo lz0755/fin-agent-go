@@ -101,6 +101,9 @@ def check_versions(src, versions):
     mod = (src / "go.mod").read_text()
     require("go " + versions["go_module"] in mod.splitlines() and
             "toolchain " + versions["go_toolchain"] in mod.splitlines(), "Go toolchain differs")
+    libraries = {"github.com/cloudwego/eino", "github.com/cloudwego/eino-ext/components/model/openai",
+                 "github.com/jackc/pgx/v5", "github.com/shopspring/decimal", "github.com/modelcontextprotocol/go-sdk"}
+    require(set(versions["go_libraries"]) == libraries, "incomplete Go dependency inventory")
     for name, ver in versions["go_libraries"].items():
         require(f"{name} {ver}" in {line.strip() for line in mod.splitlines()}, "Go dependency differs: " + name)
     wheels = dict(re.findall(r"^([\w-]+)==([^\s]+)", (src / "sandbox-image/requirements.lock").read_text(), re.M))
