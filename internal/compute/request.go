@@ -35,22 +35,10 @@ var (
 
 type Request analysis.JobRequest
 
-// Fixed v1 defaults may be restated, but cannot select a different calculation.
-var fixedParameters = map[string]string{
-	"rsi_period": "14", "bollinger_period": "20", "bollinger_multiplier": "2",
-	"bollinger_ddof": "0", "volatility_period": "20", "volatility_ddof": "1", "annualized": "false",
-}
-
 func (r Request) validate() error {
 	if !config.ValidIdentifier(r.JobID) || !evidence.DigestPattern.MatchString(r.DatasetID) || r.ToolID != ToolID ||
-		r.Deadline.IsZero() || r.Parameters == nil {
+		r.Deadline.IsZero() || !analysis.ValidParameters(r.Parameters) {
 		return ErrRequest
-	}
-	for key, raw := range r.Parameters {
-		want, ok := fixedParameters[key]
-		if !ok || string(raw) != want {
-			return ErrRequest
-		}
 	}
 	return nil
 }

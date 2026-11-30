@@ -18,6 +18,7 @@ const MaxBytes = 16 << 20
 
 var (
 	ErrInvalid    = errors.New("INVALID_DATA")
+	ErrTooLarge   = errors.New("TOOL_RESULT_TOO_LARGE")
 	ErrStale      = errors.New("STALE_DATA")
 	ErrMissing    = errors.New("SNAPSHOT_MISSING")
 	ErrCorrupt    = errors.New("SNAPSHOT_CORRUPT")
