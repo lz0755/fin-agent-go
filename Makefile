@@ -136,3 +136,4 @@ check: fmt-check build test-unit test-indicators probe-proposal
 	python3 -I -B evals/tests/research_corpus_test.py
 	python3 -I -B evals/tests/agent_comparison_test.py
 	python3 -I -B evals/tests/performance_test.py
+	python3 -I -B evals/tests/bounded_operations_test.py

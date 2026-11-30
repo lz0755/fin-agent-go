@@ -22,21 +22,40 @@ RECEIPTS = ("opened", "research", "research", "approved", "unknown", "disconnect
 
 def collect(raw):
     rows, actions, failures = [], {}, []
+    pending = ""
     if raw.is_file():
         with raw.open() as lines:
-            for line in lines:
-                event = json.loads(line)
+            for number, line in enumerate(lines, 1):
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    failures.append(f"unreadable Go event at line {number}")
+                    pending = ""
+                    continue
                 name, action = event.get("Test", ""), event["Action"]
                 if name and action in {"run", "pass", "skip", "fail"}:
                     actions.setdefault(name, []).append(action)
                 if name != WINDOW or action != "output":
                     continue
-                out = event["Output"].strip()
-                match = re.fullmatch(r"[\w.]+_test\.go:\d+: bounded_event=(\{.+\})", out)
-                if match:
-                    rows.append(json.loads(match[1]))
-                elif re.match(r"[\w.]+_test\.go:\d+: \S", out):
-                    failures.append(out)
+                # test2json can split one test log line across multiple Output events.
+                for part in event["Output"].splitlines(keepends=True):
+                    pending += part
+                    if not pending.endswith("\n"):
+                        continue
+                    out, pending = pending.strip(), ""
+                    match = re.fullmatch(r"[\w.]+_test\.go:\d+: bounded_event=(.+)", out)
+                    if match:
+                        try:
+                            receipt = json.loads(match[1])
+                            if not isinstance(receipt["data"], dict) or not isinstance(receipt["elapsed_ms"], int) or not isinstance(receipt["event"], str):
+                                raise ValueError("invalid receipt")
+                            rows.append(receipt)
+                        except (KeyError, ValueError, TypeError):
+                            failures.append(f"invalid operating receipt at Go event {number}")
+                    elif re.match(r"[\w.]+_test\.go:\d+: \S", out):
+                        failures.append(out)
+    if pending:
+        failures.append("incomplete operating output line")
     return rows, actions, failures
 
 
