@@ -21,27 +21,23 @@ import (
 )
 
 func listen(dir string) (*net.UnixListener, error) {
-	var err error
 	path := filepath.Join(dir, "executor.sock")
 	if info, statErr := os.Lstat(path); statErr == nil {
 		if info.Mode()&os.ModeSocket == 0 {
-			err = errors.New("occupied compute socket path")
-			return nil, err
+			return nil, errors.New("occupied compute socket path")
 		}
 		conn, dialErr := net.DialTimeout("unix", path, time.Second)
 		if conn != nil {
 			conn.Close()
 		}
 		if !errors.Is(dialErr, syscall.ECONNREFUSED) {
-			err = errors.New("occupied compute socket")
-			return nil, err
+			return nil, errors.New("occupied compute socket")
 		}
-		if err = os.Remove(path); err != nil {
+		if err := os.Remove(path); err != nil {
 			return nil, err
 		}
 	} else if !errors.Is(statErr, os.ErrNotExist) {
-		err = statErr
-		return nil, err
+		return nil, statErr
 	}
 	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {

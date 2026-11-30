@@ -123,9 +123,15 @@ func (s *Service) Run(parent context.Context, r Request) (Result, error) {
 	return Result{r.JobID, result}, nil
 }
 
-func (s *Service) execute(parent context.Context, a *attempt, r Request) (analysis.Indicators, error) {
+func (s *Service) execute(parent context.Context, a *attempt, r Request) (out analysis.Indicators, err error) {
 	ctx, cancel := context.WithTimeout(parent, RunTimeout)
 	defer cancel()
+	defer func() {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			out = analysis.Indicators{}
+			err = ErrDeadline
+		}
+	}()
 	if s.blocked.Load() {
 		return analysis.Indicators{}, ErrQuarantine
 	}
@@ -145,11 +151,7 @@ func (s *Service) execute(parent context.Context, a *attempt, r Request) (analys
 	if err != nil {
 		return analysis.Indicators{}, err
 	}
-	out, err := s.engine.calculate(ctx, r.JobID, data, a)
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return analysis.Indicators{}, ErrDeadline
-	}
-	return out, err
+	return s.engine.calculate(ctx, r.JobID, data, a)
 }
 
 func (e *Engine) calculate(ctx context.Context, job string, data snapshot, a *attempt) (result analysis.Indicators, err error) {

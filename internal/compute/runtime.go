@@ -21,18 +21,20 @@ type running struct {
 }
 
 type Service struct {
-	archive store.Archive
-	engine  *Engine
-	dir     string
-	owner   string
-	lock    *os.File
-	slots   chan struct{}
-	mu      sync.Mutex
-	active  map[string]running
-	sweep   sync.Mutex
-	blocked atomic.Bool
-	stop    context.CancelFunc
-	done    chan struct{}
+	archive   store.Archive
+	engine    *Engine
+	dir       string
+	owner     string
+	lock      *os.File
+	slots     chan struct{}
+	mu        sync.Mutex
+	active    map[string]running
+	closing   bool
+	jobs      sync.WaitGroup
+	closeOnce sync.Once
+	blocked   atomic.Bool
+	stop      context.CancelFunc
+	done      chan struct{}
 }
 
 // OpenService holds the runtime directory lock through recovery, serving and shutdown.
@@ -81,7 +83,9 @@ func OpenService(parent context.Context, a store.Archive, e *Engine, dir string)
 	// A missing migration is a startup error. Recoverable Docker failures keep the
 	// status and quarantine endpoints available while new work waits for a clean sweep.
 	var ready bool
-	if err = a.Pool.QueryRow(ctx, "SELECT to_regclass('public.calculation_jobs') IS NOT NULL").Scan(&ready); err != nil || !ready {
+	schema, stopSchema := context.WithTimeout(ctx, 5*time.Second)
+	defer stopSchema()
+	if err = a.Pool.QueryRow(schema, "SELECT to_regclass('public.calculation_jobs') IS NOT NULL").Scan(&ready); err != nil || !ready {
 		cancel()
 		lock.Close()
 		return nil, errors.Join(errors.New("compute journal requires database migration"), err)
@@ -103,17 +107,34 @@ func OpenService(parent context.Context, a store.Archive, e *Engine, dir string)
 	return s, nil
 }
 
-// Close is called after HTTP handlers drain. The directory stays locked until the reaper exits.
-func (s *Service) Close() { s.stop(); <-s.done; s.lock.Close() }
+// Retain the lease through cleanup even if HTTP shutdown exhausts its own deadline.
+func (s *Service) Close() {
+	s.closeOnce.Do(func() {
+		s.mu.Lock()
+		s.closing = true
+		for _, r := range s.active {
+			r.cancel(ErrCancelled)
+		}
+		s.mu.Unlock()
+		s.stop()
+		<-s.done
+		s.jobs.Wait()
+		s.lock.Close()
+	})
+}
 
 func (s *Service) register(job, run string, cancel context.CancelCauseFunc) (func(), error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.closing {
+		return nil, ErrQuarantine
+	}
 	if _, ok := s.active[job]; ok {
 		return nil, ErrDuplicate
 	}
 	s.active[job] = running{run, cancel}
-	return func() { s.mu.Lock(); delete(s.active, job); s.mu.Unlock() }, nil
+	s.jobs.Add(1)
+	return func() { s.mu.Lock(); delete(s.active, job); s.mu.Unlock(); s.jobs.Done() }, nil
 }
 func (s *Service) signal(job, run string) {
 	s.mu.Lock()
@@ -148,12 +169,12 @@ func (s *Service) reserve(ctx context.Context) (func(), error) {
 	}
 }
 func (s *Service) reap(ctx context.Context) {
-	s.sweep.Lock()
-	defer s.sweep.Unlock()
 	if ctx.Err() != nil {
 		return
 	}
-	err := s.recover(ctx)
+	pass, stop := context.WithTimeout(ctx, 20*time.Second)
+	err := s.recover(pass)
+	stop()
 	if ctx.Err() != nil {
 		return
 	}

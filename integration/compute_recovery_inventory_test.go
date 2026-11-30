@@ -102,3 +102,52 @@ func TestComputeLifecycleRecoveredInventory(t *testing.T) {
 	}
 	t.Log("real_created_orphan_removed=true orphan_directory_quarantined=true durable_reason_after_retry=UNEXPECTED_INPUT_ENTRY queued_job=FAILED pending_cancel=CANCELLED jobs_reexecuted=0")
 }
+
+func TestComputeLifecycleUnavailableDaemonRetainsInputs(t *testing.T) {
+	db, _ := recoveryDatabase(t)
+	a, _, _ := setupOn(t, db)
+	dir := computeRuntime(t)
+	owner := evidence.Hash([]byte("fin-agent/compute/v1:" + dir))
+	run := evidence.Hash([]byte(dir + "unindexed"))[:32]
+	input := filepath.Join(dir, "inputs", run)
+	if err := os.MkdirAll(input, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(input, "bars.parquet")
+	if err := os.WriteFile(path, []byte("synthetic input still owned by a possible container"), 0400); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("daemon unavailable", func(t *testing.T) {
+		t.Setenv("DOCKER_HOST", "unix://"+filepath.Join(dir, "missing.sock"))
+		engine := computeEngine(t, "fixed-indicators")
+		svc, err := compute.OpenService(t.Context(), a, engine, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer svc.Close()
+		var st, reason string
+		var absent bool
+		err = db.QueryRow(t.Context(), "SELECT cleanup_status,last_cleanup_error,container_absent FROM calculation_jobs WHERE worker_id=$1 AND run_id=$2", owner, run).Scan(&st, &reason, &absent)
+		if err != nil || st != "QUARANTINED" || reason != "CONTAINER_INSPECT_FAILED" || absent {
+			t.Fatal(st, reason, absent, err)
+		}
+		if _, err = os.Stat(path); err != nil {
+			t.Fatal("unconfirmed mount was discarded", err)
+		}
+	})
+	svc, err := compute.OpenService(t.Context(), a, computeEngine(t, "fixed-indicators"), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	var st, reason string
+	var absent bool
+	err = db.QueryRow(t.Context(), "SELECT cleanup_status,last_cleanup_error,container_absent FROM calculation_jobs WHERE worker_id=$1 AND run_id=$2", owner, run).Scan(&st, &reason, &absent)
+	if err != nil || st != "CLEAN" || reason != "CONTAINER_INSPECT_FAILED" || !absent {
+		t.Fatal(st, reason, absent, err)
+	}
+	if _, err = os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	t.Log("daemon_unavailable=QUARANTINED retained_possible_mount=true daemon_restored=CLEAN previous_failure_visible=true")
+}

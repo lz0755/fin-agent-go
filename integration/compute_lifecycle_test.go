@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,7 +22,8 @@ func TestComputeLifecycleA17TimeoutAndCancel(t *testing.T) {
 	db, dsn := recoveryDatabase(t)
 	a, _, fx := setupOn(t, db)
 	dir := computeRuntime(t)
-	p := launchCompute(t, dsn, recoveryConfig(t, "lifecycle", a.Dir), dir, installedFixture(t))
+	cfg, bin := recoveryConfig(t, "lifecycle", a.Dir), installedFixture(t)
+	p := launchCompute(t, dsn, cfg, dir, bin)
 	slow := archivedWindow(t, a, fx, 23)
 	fast := archivedWindow(t, a, fx, 24)
 	timed := computeRequest(slow)
@@ -83,13 +85,24 @@ func TestComputeLifecycleA17TimeoutAndCancel(t *testing.T) {
 		}
 		assertRemoved(t, dir, j)
 	}
+	shutdown := computeRequest(slow)
+	departing := requestJob(p.client, t.Context(), shutdown)
+	last := awaitJob(t, p.client, shutdown.JobID, "", "RUNNING", "PENDING")
+	p.stop(t, false)
+	wantReply(t, departing, 408, compute.ErrCancelled.Error())
+	p = launchCompute(t, dsn, cfg, dir, bin)
+	last = awaitJob(t, p.client, last.JobID, last.RunID, "CANCELLED", "CLEAN")
+	assertRemoved(t, dir, last)
+	if !last.KillSent || !last.ExitObserved {
+		t.Fatal(last)
+	}
 	healthy := computeRequest(fast)
 	wantReply(t, requestJob(p.client, t.Context(), healthy), 200, "")
 	j := awaitJob(t, p.client, healthy.JobID, "", "SUCCEEDED", "CLEAN")
 	if j.Indicators == nil || j.Indicators.DatasetID != fast {
 		t.Fatal(j)
 	}
-	t.Log("timeout_running=true explicit_cancel_running=true disconnect_running=true queue_cancel_before_start=true kill_wait_remove_confirmed=3 stale_cancel_changed_new_attempt=false remaining_containers=0 remaining_input_dirs=0 next_job=SUCCEEDED")
+	t.Log("timeout_running=true explicit_cancel_running=true disconnect_running=true queue_cancel_before_start=true graceful_shutdown=true kill_wait_remove_confirmed=4 stale_cancel_changed_new_attempt=false remaining_containers=0 remaining_input_dirs=0 next_job=SUCCEEDED")
 }
 
 func TestComputeLifecycleA17Quarantine(t *testing.T) {
@@ -226,8 +239,11 @@ func TestComputeLifecycleA20TrustedTimeout(t *testing.T) {
 	if v := <-ch; v.err == nil {
 		t.Fatal(v)
 	}
-	if code := string(dockerContract(t, "wait", id)); code != "124" {
-		t.Fatal("trusted timeout exit", code)
+	wait, stop := context.WithTimeout(t.Context(), 37*time.Second)
+	defer stop()
+	output, err := exec.CommandContext(wait, "docker", "wait", id).Output()
+	if err != nil || strings.TrimSpace(string(output)) != "124" {
+		t.Fatal("trusted timeout exit", string(output), err)
 	}
 	elapsed := time.Since(start)
 	if elapsed > 37*time.Second || elapsed < 22*time.Second {

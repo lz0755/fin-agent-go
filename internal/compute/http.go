@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/lz0755/fin-agent-go/internal/config"
 	"mime"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/lz0755/fin-agent-go/internal/analysis"
+	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 )
 
@@ -26,21 +27,23 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path != "/v1/jobs" {
+		access, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
 		path := strings.Split(strings.TrimPrefix(r.URL.Path, "/"), "/")
 		var data any
 		var err error
 		switch {
 		case r.URL.Path == "/v1/quarantine" && r.Method == http.MethodGet:
-			data, err = s.quarantine(r.Context())
+			data, err = s.quarantine(access)
 		case len(path) >= 3 && path[0] == "v1" && path[1] == "jobs" && config.ValidIdentifier(path[2]):
 			job := path[2]
 			switch {
 			case len(path) == 3 && r.Method == http.MethodGet:
-				data, err = s.status(r.Context(), job, "")
+				data, err = s.status(access, job, "")
 			case len(path) == 5 && path[3] == "attempts" && runPattern.MatchString(path[4]) && r.Method == http.MethodGet:
-				data, err = s.status(r.Context(), job, path[4])
+				data, err = s.status(access, job, path[4])
 			case len(path) == 6 && path[3] == "attempts" && runPattern.MatchString(path[4]) && path[5] == "cancel" && r.Method == http.MethodPost:
-				data, err = s.cancelJob(r.Context(), job, path[4])
+				data, err = s.cancelJob(access, job, path[4])
 			default:
 				fail(404, "NOT_FOUND")
 				return

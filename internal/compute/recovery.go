@@ -203,7 +203,7 @@ func (s *Service) discover(ctx context.Context) error {
 			}
 		}
 		_, err := s.archive.Pool.Exec(ctx, `INSERT INTO calculation_jobs(worker_id,run_id,state,error_code,finished_at,container_id,docker_planned)
-            VALUES($1,$2,'FAILED','JOB_ORPHANED_RESOURCE',clock_timestamp(),$3,$3<>'')
+            VALUES($1,$2,'FAILED','JOB_ORPHANED_RESOURCE',clock_timestamp(),$3,true)
             ON CONFLICT(worker_id,run_id) DO UPDATE SET
             cleanup_status=CASE WHEN calculation_jobs.cleanup_status='CLEAN' THEN 'PENDING' ELSE calculation_jobs.cleanup_status END,
             container_id=CASE WHEN calculation_jobs.container_id='' THEN excluded.container_id ELSE calculation_jobs.container_id END,
