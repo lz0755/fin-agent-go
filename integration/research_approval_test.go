@@ -262,7 +262,11 @@ func TestResearchApprovalFixedLifecycle(t *testing.T) {
 	}
 	c, stop = f.console(t)
 	defer stop()
-	c.check(t, "POST", url+"/approve", approval, 200, nil)
+	var repeated store.ConsoleReceipt
+	c.check(t, "POST", url+"/approve", approval, 200, &repeated)
+	if !reflect.DeepEqual(repeated, receipt) {
+		t.Fatal(repeated, receipt)
+	}
 	got := f.cli(t, "", prepare...)
 	if !reflect.DeepEqual(got, resumed) {
 		t.Fatal(got, resumed)
@@ -272,5 +276,10 @@ func TestResearchApprovalFixedLifecycle(t *testing.T) {
 		t.Fatal(stats, err)
 	}
 	f.counts(t, [7]int{1, 1, 1, 1, 1, 1, 1})
+	usage := fetchReport(t, f.researchFixture, id).Totals
+	if usage.Models != 2 || usage.Tools != 4 || usage.Tokens != 200 || usage.Cost != 280000 || usage.Unreported != 0 {
+		t.Fatal(usage)
+	}
+	t.Logf("after_wakes_model_calls=%d tool_calls=%d tokens=%d synthetic_nusd=%d original_receipt_replayed=true", usage.Models, usage.Tools, usage.Tokens, usage.Cost)
 	t.Logf("concurrent_prepares=6 side=BUY current_ask=60051 v2_quantity=0.00075 v2_gross_usdt=45.03825 proposal_versions=2 workflow_checkpoints=1 concurrent_resumes=6 state=%s intent=%s active_submits=%d receipts=%d external_orders=%d intents=1 reservations=1", resumed.Resolution, resumed.Intent.State, f.venue.submits.Load(), stats.SubmitReceipts, stats.ExternalOrders)
 }

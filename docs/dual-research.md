@@ -35,6 +35,8 @@ rm -f "$dual_scope"
 
 在共同证据完备时，`intel` 给出 `BUY`，引用一篇标记为 `RECONSTRUCTED` 的归档新闻和末根收盘价。`counter` 给出 `NO_ACTION`，记录卖一价及缺少独立确认的理由。汇总报告为 `COMPLETED / VERIFIED / NO_ACTION`，`synthesis.eligibility_reason` 为 `BRANCH_DISAGREEMENT`。两路合计 4 次固定模型调用和 6 次工具调用，其中 4 次为共享读取、2 次为分支补查。夹具用量为 320 个输入和 80 个输出 Token，演示成本为 560,000 纳美元，外部模型费用为 0。重复提交完全相同的绑定、预算和模型文件可以查回原记录。[单 Agent 对照样本](verification/M4-T04.md)
 
+若两路给出相同买卖方向且报告允许预检，可以输入拟议金额，用 `prepare-research-approval` 生成业务确认卡。手册提供同向的冻结响应、有效报价要求以及按提案版本恢复研究的命令。[研究审批运行手册](research-approvals.md)
+
 ## 阅读报告
 
 | 字段 | 含义 |
