@@ -28,7 +28,7 @@
 | `/api/datasets/{id}` | 经哈希和元数据验证的历史行情 |
 | `/api/evidence/{id}` | 原始响应、来源和逐版本证据项 |
 | `/api/quotes/{symbol}` | 白名单标的的最新已录制买卖价、数量、来源与接收时间 |
-| `/api/account` | epoch 和版本、原快照、受管估值、范围外余额、基线和日内变化 |
+| `/api/account` | epoch 和版本、原快照、受管估值、范围外余额、基线和日内变化。回放环境另含首次熔断观察和触发日基线。[字段定义](replay-drawdown.md) |
 
 领域错误返回 JSON 的 `error` 字段。未授权返回 401，格式或数据非法返回 400 `INVALID_DATA`，不存在的历史文件返回 404 `SNAPSHOT_MISSING`，哈希或索引损坏返回 409 `SNAPSHOT_CORRUPT`，过期报价或账户返回 409 `STALE_DATA`。命令行采集及写入可报告 `SCOPE_MISMATCH` 或 `OBSERVATION_CONFLICT`。路由和方法不匹配遵循 Go HTTP 的 404 和 405。
 
