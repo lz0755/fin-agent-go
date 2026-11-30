@@ -23,4 +23,4 @@
 | 真实新闻与 Testnet 保留 | 新闻需要有首次观察时间、来源、哈希和许可范围的真实录制。Testnet 需要指定账户的只读核验，再按单独授权的范围验收受理、查单、成交或撤单。回放账户与外部账户分别记账。[数据状态](../verification/M1.md) · [交易状态](../verification/M2.md) |
 | 独立研究评阅 0/24 | 24 份候选输入及自动重放均已归档，逐份独立人工签核仍为空。复核人可按原快照和评阅表复查时点、支持证据与处置意见。[原始评阅表](../../evals/reviews/research-corpus-v1.csv) · [语料验收](../verification/M6-T02.md) |
 | 主机缺少容器限额 | 在缺少有效 cgroup 委派的环境，固定计算返回 `JOB_ISOLATION_UNAVAILABLE`，完整研究可能为证据不足。需要可实际强制 CPU、内存、swap 和 PID 限额的 Docker。归档同时保留受控主机的通过记录与 rootless 主机的失败记录。[计算约束](../compute-jobs.md) · [有界运行失败记录](../verification/M7-T02.md) |
-| 版本归档和完整 Gate M7 待核对 | 下一包 M7-T04 核对版本、快照、问题与各项证据。真实模型质量、市场收益及长期稳定性仍缺少相应的观测。[当前里程碑](../milestones.md) |
+| 离线版已归档，完整 Gate M7 为 BLOCKED | `offline-v1` 固定源码、历史升级基线、快照目录和五项原生 CI 工件。真实模型质量、市场收益及长期稳定性仍缺少相应观测。[离线交付版](../../releases/offline-v1/README.md) · [最终决定](../../releases/offline-v1/GATES.md) |

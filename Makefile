@@ -1,6 +1,6 @@
 GO ?= go
 PG_IMAGE = postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
-.PHONY: test-bounded-run test-install-recovery prepare fmt fmt-check build test-unit test-offline test-matrix test-corpus test-agent-comparison test-performance probe-image probe-proposal probe-capacity probe-drawdown probe-sender probe-reconciliation probe-fills probe-cancels probe-stream probe-restore probe-epochs probe-resume probe-indicators test-indicators test-job-contract test-job-lifecycle test-sandbox test-research-tools test-evidence-replay test-single-agent test-research-reports test-dual-agent test-research-approval test-research-console web-build web-check demo-console demo-research-console demo-replay check
+.PHONY: verify-offline-candidate package-offline-candidate test-offline-candidate test-bounded-run test-install-recovery prepare fmt fmt-check build test-unit test-offline test-matrix test-corpus test-agent-comparison test-performance probe-image probe-proposal probe-capacity probe-drawdown probe-sender probe-reconciliation probe-fills probe-cancels probe-stream probe-restore probe-epochs probe-resume probe-indicators test-indicators test-job-contract test-job-lifecycle test-sandbox test-research-tools test-evidence-replay test-single-agent test-research-reports test-dual-agent test-research-approval test-research-console web-build web-check demo-console demo-research-console demo-replay check
 
 prepare:
 	npm --prefix web ci --ignore-scripts --no-audit --no-fund
@@ -39,6 +39,15 @@ build: web-build
 
 test-unit:
 	GOPROXY=off GOTOOLCHAIN=local python3 scripts/go-tests.py ./...
+
+verify-offline-candidate:
+	python3 -I -B scripts/candidate_evidence.py
+
+package-offline-candidate:
+	python3 -I -B scripts/package-candidate.py
+
+test-offline-candidate:
+	python3 -I -B scripts/package-candidate.py --demo
 
 test-bounded-run: build
 	python3 -I -B scripts/bounded-operations.py
@@ -138,3 +147,4 @@ check: fmt-check build test-unit test-indicators probe-proposal
 	python3 -I -B evals/tests/performance_test.py
 	python3 -I -B evals/tests/bounded_operations_test.py
 	python3 -I -B evals/tests/replay_env_test.py
+	python3 -I -B evals/tests/offline_candidate_test.py

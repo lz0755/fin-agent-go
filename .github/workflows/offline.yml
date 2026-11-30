@@ -96,3 +96,22 @@ jobs:
           name: offline-bounded-operations
           path: bin/bounded-runs/
           if-no-files-found: warn
+      - name: Build the pinned offline kit and exercise the extracted programs
+        run: make test-offline-candidate
+      - name: Save the qualified Linux amd64 kit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fin-agent-go-offline-v1-linux-amd64
+          path: bin/offline-candidate-runs/*/fin-agent-go-offline-v1-linux-amd64.zip
+          if-no-files-found: error
+          compression-level: 0
+      - name: Save packaging receipts and original demo events
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-candidate-verification
+          path: |
+            bin/offline-candidate-runs/*/*.json
+            bin/offline-candidate-runs/*/*.jsonl
+            bin/offline-candidate-runs/*/*.log
+          if-no-files-found: warn

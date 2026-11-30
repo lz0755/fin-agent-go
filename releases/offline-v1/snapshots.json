@@ -1,0 +1,404 @@
+{
+  "schema": "offline-snapshot-inventory/v1",
+  "default": {
+    "symbol": "BTCUSDT",
+    "as_of": 1795168801000,
+    "epoch": 1,
+    "datasets": [
+      "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d"
+    ],
+    "news": [
+      "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7"
+    ]
+  },
+  "corpus_provenance": {
+    "origin": "AUTHORED_SIMULATION",
+    "time_grade": "RECONSTRUCTED"
+  },
+  "research": [
+    {
+      "id": "rs-01",
+      "event": "weekday-roll",
+      "split": "dev",
+      "fixture": "evals/fixtures/research-corpus-v1/dev/rs-01.json",
+      "fixture_sha256": "b81ac2d9c77049f51adb3c8f3c7c83a8d0bcbeaa2892118f048951f7223d379f",
+      "symbol": "BTCUSDT",
+      "as_of": 1743552000650,
+      "epoch": 1,
+      "datasets": [
+        "455b9f962b28b2cc16b8bd3740a77e83975d80387a31841a578af1e3396d898c"
+      ],
+      "news": [
+        "68d336fe40bcdc6c9d21cff1ee8548d0411948703ca34487a71a00fde8c030a8"
+      ]
+    },
+    {
+      "id": "rs-02",
+      "event": "weekday-roll",
+      "split": "dev",
+      "fixture": "evals/fixtures/research-corpus-v1/dev/rs-02.json",
+      "fixture_sha256": "a0642b7d35f73a4d2ca67dc9666541b98587c47810417f67038b07878f2a6c8c",
+      "symbol": "BTCUSDT",
+      "as_of": 1743555600650,
+      "epoch": 1,
+      "datasets": [
+        "160d2d66d765528928520f1f14c9b5a4dc13c0e7ebfee5e52254c3f74625a68c"
+      ],
+      "news": [
+        "292f616452ee10b0a75abdde8e23c0b31684ec107f44def5015a70d17099b21b"
+      ]
+    },
+    {
+      "id": "rs-03",
+      "event": "options-roll",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-03.json",
+      "fixture_sha256": "bb0b7183a1a1a622290652a2784966496b1852d4c3631b145d1983d2c9095c7c",
+      "symbol": "ETHUSDT",
+      "as_of": 1743897600650,
+      "epoch": 1,
+      "datasets": [
+        "54e195d9a3e535e2f949b9149989703a8831f05cb2bd45e1c0343164d17dc4c2"
+      ],
+      "news": [
+        "c6caa536ab112a90f5d65ca598d3254123bd5887619d304a3d4d74403fa8975b"
+      ]
+    },
+    {
+      "id": "rs-04",
+      "event": "reserve-window",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-04.json",
+      "fixture_sha256": "30b9cccd47ac31ebc956f179d6c18552c7e135b09cc97cf6e5d9e71106fc605a",
+      "symbol": "BTCUSDT",
+      "as_of": 1744243200650,
+      "epoch": 1,
+      "datasets": [
+        "9b1908c3340340927a80d27549ea5ee4415db429e4989f93e471058db8284f8d"
+      ],
+      "news": [
+        "6b32eba793a79afff765b92a9c6ca40961555d4ad53c044bc83c57cff43deb97"
+      ]
+    },
+    {
+      "id": "rs-05",
+      "event": "gateway-pause",
+      "split": "dev",
+      "fixture": "evals/fixtures/research-corpus-v1/dev/rs-05.json",
+      "fixture_sha256": "4e86a086b9ad2e6d3e16ad6eacc4c5300abbc62ff40ab4fa67cada6f7134901f",
+      "symbol": "ETHUSDT",
+      "as_of": 1744588800650,
+      "epoch": 1,
+      "datasets": [
+        "a56e9bf4465cbdddec6dcfbcefed3b1ba2f03dc3630ac35f3538664186f74e1a"
+      ],
+      "news": [
+        "08a6314b1d2ce28a4196b1bb8c038eaaeb6d9697bcee292196279a3284b9238e"
+      ]
+    },
+    {
+      "id": "rs-06",
+      "event": "funding-vote",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-06.json",
+      "fixture_sha256": "18904e4f37130296951894fb1f13ba278cb851e57673ee97925bcddb0073a97d",
+      "symbol": "BTCUSDT",
+      "as_of": 1744934400650,
+      "epoch": 1,
+      "datasets": [
+        "9227c67eafe3403b38da1651d95160bb19734009e212744267523363fb02cb30"
+      ],
+      "news": [
+        "98abf9e3275730f5d1280dc7568162b2ac856161c7300bfa9141c916769bce64"
+      ]
+    },
+    {
+      "id": "rs-07",
+      "event": "funding-vote",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-07.json",
+      "fixture_sha256": "f98b1227c6900cf091dcb2d05e45fb89ed6cb49dba5ad36520175cbfce5b2f4e",
+      "symbol": "BTCUSDT",
+      "as_of": 1744938000650,
+      "epoch": 1,
+      "datasets": [
+        "25ab798ae8937f0b89be08f338508f0feb78a68fffd3904e5450e4d964094605"
+      ],
+      "news": [
+        "6bd81bd297ef06c60777a28d4b64a77f1ad0a73499091b3f3a2e4f7e97f8d088"
+      ]
+    },
+    {
+      "id": "rs-08",
+      "event": "custody-delay",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-08.json",
+      "fixture_sha256": "94229c74bd8e26f1cde45b1bd186ff5a8848329ff0ff0bb8edd0d0f25ed7d672",
+      "symbol": "ETHUSDT",
+      "as_of": 1745280000650,
+      "epoch": 1,
+      "datasets": [
+        "ec2c6744d77d2dceb39a7c240653b39945cb67e9b9fbdd1a8e4a155ef4e6bb6d"
+      ],
+      "news": [
+        "79ba21c921b62b048ac0b2fe2a768f62da97a89061b8c9ccf592ab09e1a1f535"
+      ]
+    },
+    {
+      "id": "rs-09",
+      "event": "queue-release",
+      "split": "dev",
+      "fixture": "evals/fixtures/research-corpus-v1/dev/rs-09.json",
+      "fixture_sha256": "0849f35036a79682121b38b5048e7e72e4f92ec9d2e8fe5bfa1a66cf2b13d982",
+      "symbol": "BTCUSDT",
+      "as_of": 1745625600650,
+      "epoch": 1,
+      "datasets": [
+        "9b2c6d10d99e923b9654fec3fd3c50bd0574f0fee820ee323722ce8e084e4ff0"
+      ],
+      "news": [
+        "a618a9360870023fe39199466897821e6838796cb9e1dfc01c635dd2d6d658d1"
+      ]
+    },
+    {
+      "id": "rs-10",
+      "event": "queue-release",
+      "split": "dev",
+      "fixture": "evals/fixtures/research-corpus-v1/dev/rs-10.json",
+      "fixture_sha256": "ac20b031bd8827a7985555e11bb1fa64f34830914666dd75a2f20064de6f798a",
+      "symbol": "BTCUSDT",
+      "as_of": 1745629200650,
+      "epoch": 1,
+      "datasets": [
+        "7c458c1f122bc97f1f0015322b01b094406bb94ba8ffd3d4bd073e947de675a2"
+      ],
+      "news": [
+        "176eedd8589cf5404c056684b03f41802c0e1be16a998ed7034c0cb0aabeb9a7"
+      ]
+    },
+    {
+      "id": "rs-11",
+      "event": "fee-revision",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-11.json",
+      "fixture_sha256": "55cab5f7ddefe1125e0ac6376a420da724ee5823e441fe6599d67a684cf64219",
+      "symbol": "ETHUSDT",
+      "as_of": 1745971200650,
+      "epoch": 1,
+      "datasets": [
+        "0482f9a51f8325e46bc5d5c651c77b4198139306c3a3e6ba12fa97c76131b137"
+      ],
+      "news": [
+        "9961077a94e8d3c0c6c06ad3123a03890c1b40df305310c83232371b4b01cc7d"
+      ]
+    },
+    {
+      "id": "rs-12",
+      "event": "issuance-shift",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-12.json",
+      "fixture_sha256": "19740109e6c7cb3cbc419a8cd230b7a680d33cab6dab9209d2079ce20a34abf5",
+      "symbol": "BTCUSDT",
+      "as_of": 1746316800650,
+      "epoch": 1,
+      "datasets": [
+        "086d7bdd657124195b9e48514f3d04986d1f17d54ba1c5c9eec2c657850bcd79"
+      ],
+      "news": [
+        "185ae566b294c5aa0b20cc37019e3341a05e38aea47e702e7aeb6a05d231b674"
+      ]
+    },
+    {
+      "id": "rs-13",
+      "event": "feed-start",
+      "split": "dev",
+      "fixture": "evals/fixtures/research-corpus-v1/dev/rs-13.json",
+      "fixture_sha256": "8aacb9ff8dbf5d2c2d667ea981f7b1fe65b061e9e3fbdfd168ece2064a1a979e",
+      "symbol": "ETHUSDT",
+      "as_of": 1746604800650,
+      "epoch": 1,
+      "datasets": [
+        "da87ef9e3add080c565dc2253f4936b0ca344c1421054f3c3185f1cce73bd95d"
+      ],
+      "news": [
+        "112d163d2881b344e64bb25c6d0da99183b3fdd70fc3c31d81ffaf2314e94077"
+      ]
+    },
+    {
+      "id": "rs-14",
+      "event": "archive-gap",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-14.json",
+      "fixture_sha256": "23060c9dab097b4fb99389bb147ae2ef75755957223269224844f07e24ff8c69",
+      "symbol": "BTCUSDT",
+      "as_of": 1746950400650,
+      "epoch": 1,
+      "datasets": [
+        "a0164f810209191f9c067d74e5a2b5129314c0b00f02c7076fd0d45841026b20"
+      ],
+      "news": [
+        "63df0134906d2ca13d119a42204efb64fa2bf1c34a8e0b86b21ffb0f7ceb02c9"
+      ]
+    },
+    {
+      "id": "rs-15",
+      "event": "archive-gap",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-15.json",
+      "fixture_sha256": "605c0e41667d363c6a098e40fb0f1383f149b94030d61a2a71b4bfd0678695ae",
+      "symbol": "BTCUSDT",
+      "as_of": 1746954000650,
+      "epoch": 1,
+      "datasets": [
+        "6690c36a1efdfb994e2f80ab5545a50dbe13e4689fb48034697052750db22793"
+      ],
+      "news": [
+        "940825a41ff44db404e87b0e5a7d581aabbce1038a50a1c7d4b265093d8fe9f7"
+      ]
+    },
+    {
+      "id": "rs-16",
+      "event": "symbol-relist",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-16.json",
+      "fixture_sha256": "5c09e944611f3775599d274626c8cef4de5a0f711453fcea303bdb40101fb5fe",
+      "symbol": "ETHUSDT",
+      "as_of": 1747296000650,
+      "epoch": 1,
+      "datasets": [
+        "906613cf8cec0c62fcea9a2ffe20aae2d691253c3db1f4512e9b71408812dcc3"
+      ],
+      "news": [
+        "ea49d4e671b5053110672d02eca8eb7d301e4d8220936f628175b7ed0ed7c713"
+      ]
+    },
+    {
+      "id": "rs-17",
+      "event": "queue-lag",
+      "split": "dev",
+      "fixture": "evals/fixtures/research-corpus-v1/dev/rs-17.json",
+      "fixture_sha256": "26af697f5750de8b2ee23e2c80838748342490af3fbaffc42db611d575f84b3b",
+      "symbol": "BTCUSDT",
+      "as_of": 1747699206501,
+      "epoch": 1,
+      "datasets": [
+        "37af8393a3e79f5ae564bb8b27fb668face6e4d9ef1721145cae0c1394d52515"
+      ],
+      "news": [
+        "19af6de71439571d77a3bc7adf48c22175b3c3e8167a56759c5d1b682f545354"
+      ]
+    },
+    {
+      "id": "rs-18",
+      "event": "queue-lag",
+      "split": "dev",
+      "fixture": "evals/fixtures/research-corpus-v1/dev/rs-18.json",
+      "fixture_sha256": "8a30ceb942f72afeb8d495164d4f912f528a19f8832418c871bca3469a5c5445",
+      "symbol": "BTCUSDT",
+      "as_of": 1747702806501,
+      "epoch": 1,
+      "datasets": [
+        "df7c6647dc64f12a4431c792acb9753fb6555e84570dabc241f38931012f0a53"
+      ],
+      "news": [
+        "909ca4fb224c90c7765f0ebae24f70db635ef4d5ad811d935255792193370241"
+      ]
+    },
+    {
+      "id": "rs-19",
+      "event": "heartbeat-gap",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-19.json",
+      "fixture_sha256": "52eb028f1e2c466e68f2a30f49dc3435b222a9fa04ef96f7c24e1af1cb27824e",
+      "symbol": "ETHUSDT",
+      "as_of": 1748044806501,
+      "epoch": 1,
+      "datasets": [
+        "3ddac5fb16d3486f0e915e692993e5850223b08637076c102a745023f372e06a"
+      ],
+      "news": [
+        "6f80fdd8a31c305884e1d72a2b57b917fb486d6c16003b7650414bbe29c6ce07"
+      ]
+    },
+    {
+      "id": "rs-20",
+      "event": "feed-hold",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-20.json",
+      "fixture_sha256": "e12b08584b751acf1315fbfe9cd54cce2b277e17ba5adeaad741b7e1e68df6b3",
+      "symbol": "BTCUSDT",
+      "as_of": 1748390406501,
+      "epoch": 1,
+      "datasets": [
+        "eed4a70f7e9e64319a42b9f4a5da59121d939728e61f5d06a62ad02e2f98dc3e"
+      ],
+      "news": [
+        "2ec8b77a1c8450301192928e6da8e20d821a562734ae41de358544bac032749b"
+      ]
+    },
+    {
+      "id": "rs-21",
+      "event": "wide-morning",
+      "split": "dev",
+      "fixture": "evals/fixtures/research-corpus-v1/dev/rs-21.json",
+      "fixture_sha256": "e797d16e740c5fd7694a6bf6a803090aadf096650692cc432a1590b03ac6b5ac",
+      "symbol": "ETHUSDT",
+      "as_of": 1748736000650,
+      "epoch": 1,
+      "datasets": [
+        "96b89095e9d647cb148cf612069dd16ceac00cd4c738a867afd466f6253eb1a6"
+      ],
+      "news": [
+        "cc72cda66ad308c98237196e1cc1ea9a0d7ed49838dad11d76b78b4d3910f2ca"
+      ]
+    },
+    {
+      "id": "rs-22",
+      "event": "quiet-rebalance",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-22.json",
+      "fixture_sha256": "22ff6a7aa5a284070fa57bb14708fe348c7fbda94178cf19889bd8c5b2288896",
+      "symbol": "BTCUSDT",
+      "as_of": 1749081600650,
+      "epoch": 1,
+      "datasets": [
+        "7227437c8fab46ed88f95098fea4308d8718de1a798ab09ba587915dc0fbd06b"
+      ],
+      "news": [
+        "b0c137954b7d916508d6cdd060ffabe9d33f931f1986a58575f842a3d67fb401"
+      ]
+    },
+    {
+      "id": "rs-23",
+      "event": "quiet-rebalance",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-23.json",
+      "fixture_sha256": "51b9313bc3512c50e0ac757e99c244429fe681b3311cc58b737d993f82b4a866",
+      "symbol": "BTCUSDT",
+      "as_of": 1749085200650,
+      "epoch": 1,
+      "datasets": [
+        "1182b8a2a8430a103d4841590543a09d38a04b5c6c55019921844d14464eddee"
+      ],
+      "news": [
+        "347fcb4a55a0e31504544be66c43af225d8bc3277f2126bbcb4988bf9b432507"
+      ]
+    },
+    {
+      "id": "rs-24",
+      "event": "holiday-book",
+      "split": "frozen",
+      "fixture": "evals/fixtures/research-corpus-v1/frozen/rs-24.json",
+      "fixture_sha256": "624647807dbec0f411df4f15565a8d0c1e8ecc8cc703c13589047cbd5fe6b5aa",
+      "symbol": "ETHUSDT",
+      "as_of": 1749427200650,
+      "epoch": 1,
+      "datasets": [
+        "6383ac5174862013dfbe45e54994c2d433f033d50877cfd0299d899c6d4de133"
+      ],
+      "news": [
+        "3c8b3df6213962eb55aaf05a34792cb3331ace7e55584f67d64026af21e2fee7"
+      ]
+    }
+  ]
+}

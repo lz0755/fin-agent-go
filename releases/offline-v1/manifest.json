@@ -1,0 +1,160 @@
+{
+  "format": "fin-agent-go-offline-candidate/v1",
+  "edition": "offline-v1",
+  "platform": "linux/amd64",
+  "decision": {
+    "offline_engineering": "PASS",
+    "full_project_gate": "BLOCKED",
+    "public_release_eligible": false,
+    "external_model": "BLOCKED",
+    "external_news": "BLOCKED",
+    "testnet": "BLOCKED",
+    "independent_reviews": {
+      "signed": 0,
+      "total": 24
+    }
+  },
+  "source": {
+    "commit": "ecd9395be308a43eaf82712dce9d929d9c0233a4",
+    "tree": "8a3d0c929d9281444dc5808631dd70eb276389f7",
+    "branch_in_bundle": "offline-v1",
+    "reachable_commits": 107,
+    "upgrade_from": {
+      "commit": "03da2b108506e00d5a49540ddb8d36d5e3bd7341",
+      "tree": "43b488cf8f32acd6a2a54b4b0c92aa48fa39eabc"
+    },
+    "bundle": "source.bundle",
+    "bundle_sha256": "53dbe0c87b8ffd84ef13f44d1cf83ecac4f311cb9e735bcda3417896c5298b98",
+    "file_inventory": "source-files.sha256",
+    "inventory_sha256": "154a0d5a6a67c3e6ee0120af8a939502be3a6f86e23e6a88d4d021eae2c9d476",
+    "tracked_files": 538
+  },
+  "versions": {
+    "go_module": "1.27.0",
+    "go_toolchain": "go1.27.4",
+    "ci_tools": {
+      "go": "go1.27.4",
+      "node": "v24.11.1",
+      "npm": "11.6.2",
+      "docker": "28.0.4",
+      "cgroup_driver": "systemd"
+    },
+    "go_libraries": {
+      "github.com/cloudwego/eino": "v0.9.23",
+      "github.com/cloudwego/eino-ext/components/model/openai": "v0.1.13",
+      "github.com/jackc/pgx/v5": "v5.7.6",
+      "github.com/modelcontextprotocol/go-sdk": "v1.8.0",
+      "github.com/shopspring/decimal": "v1.4.0"
+    },
+    "postgres": "postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3",
+    "python_base": "python:3.13.7-slim-bookworm@sha256:adafcc17694d715c905b4c7bebd96907a1fd5cf183395f0ebc4d3428bd22d92d",
+    "python_wheels": {
+      "numpy": "2.3.3",
+      "pandas": "2.3.2",
+      "pyarrow": "21.0.0",
+      "python-dateutil": "2.9.0.post0",
+      "six": "1.17.0",
+      "pytz": "2025.2",
+      "tzdata": "2025.2"
+    },
+    "ci_local_image_ids": {
+      "indicator": "sha256:4f9963eeba45bb79ac4f99fd944970463fbe3e63b93e9b67948cbeb42efeb886",
+      "fixed-indicators": "sha256:9f1fc5c9b48494c6bb957de78351a0027dacf778b52b345fe3319bb7a5ac2c66",
+      "contract-isolation": "sha256:310ce398f411cc6a44b2153616997cb3dc00c1c1bd25649d728c93c0c1c54d6d",
+      "contract-invalid": "sha256:6f1052b893d7912178b2a7356d0d42c5cc5cc40377ca2ac6e5aa2f7dfa44bd6b",
+      "lifecycle-fixture": "sha256:a1f31c11be2e4d8ae56db69dcbdb759b3bf8332a64d74802c377dd7405304c9b",
+      "resource-fixture": "sha256:a5fdc630791dc0fdfcd5f0c45061c4279d089a60c37b5f01825e482e87545707",
+      "postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3": "sha256:567d5d704a3e5a4864393b623a0d50eb1b5a4ad134cdac7cf19555cb2d8ffe9e"
+    },
+    "migrations": [
+      "001_checkpoint.sql",
+      "002_data.sql",
+      "003_quotes.sql",
+      "004_news_versions.sql",
+      "005_epoch_history.sql",
+      "006_proposal_transactions.sql",
+      "007_replay_capacity.sql",
+      "008_replay_drawdown.sql",
+      "009_replay_dispatch.sql",
+      "010_replay_reconciliation.sql",
+      "011_replay_fills.sql",
+      "012_replay_cancels.sql",
+      "013_replay_stream.sql",
+      "014_replay_restore.sql",
+      "015_replay_epoch_reset.sql",
+      "016_replay_risk_resume.sql",
+      "017_replay_late_baseline.sql",
+      "018_replay_console.sql",
+      "019_calculation_jobs.sql",
+      "020_calculation_resources.sql",
+      "021_news_observation_times.sql",
+      "022_single_agent_runs.sql",
+      "023_research_events.sql",
+      "024_dual_research.sql",
+      "025_research_approval.sql"
+    ],
+    "model_replay": {
+      "provider": "eino-openai-replay",
+      "prices": "internal/research/fixture-prices-v1.json",
+      "single_prompts": [
+        "single-research/v1",
+        "single-research/v2"
+      ],
+      "dual_prompt": "dual-research/v1",
+      "prompt_sources": [
+        "internal/research/single_agent.go",
+        "internal/research/dual_agent.go",
+        "internal/research/run_types.go"
+      ],
+      "budget": "deploy/research-budget.json",
+      "model": "fixture-model-v1"
+    }
+  },
+  "inventory": {
+    "snapshots.json": "e0bfa83b53830691b9bb426977866af011de4d00eb08eb4f82e2a6cdbdbffec1",
+    "work-packages.tsv": "61276433988e156fd855cf3ba80da23ca4fa0e7bf7f1e80ec907e43c834cd33b",
+    "ci-merge.commit.b64": "236ebd68a9f2703979212a836f7a378ff8856a1eb31aad34eb84f4e0ea907beb"
+  },
+  "qualification": {
+    "repository": "lz0755/fin-agent-go",
+    "workflow": "Offline checks",
+    "run_id": 46512642060,
+    "head": "ecd9395be308a43eaf82712dce9d929d9c0233a4",
+    "tested_merge": "fe64a2add4e8ebefda8770ccc62bc3a501010881",
+    "tested_tree": "8a3d0c929d9281444dc5808631dd70eb276389f7",
+    "completed_utc": "2026-11-30T21:28:55Z",
+    "conclusion": "success",
+    "artifacts": [
+      {
+        "id": 15423743290,
+        "file": "evidence/offline-bounded-operations.zip",
+        "bytes": 14516,
+        "sha256": "b5c59ed1ab23a588b82c1b612910481cdd4075424e462740575e70ac3402e06b"
+      },
+      {
+        "id": 15424223637,
+        "file": "evidence/offline-bounded-operations-race.zip",
+        "bytes": 14599,
+        "sha256": "aeba9494cdd5c8734f49c7ef72e629a3d68bc7a2fef8152aacb1b2bbeb7c52ac"
+      },
+      {
+        "id": 15421949439,
+        "file": "evidence/offline-install-recovery.zip",
+        "bytes": 8097,
+        "sha256": "c80e27f40d8138ffbcfb879d0150f937ea1bb9c68c34d906b50cb18459efedcb"
+      },
+      {
+        "id": 15424689013,
+        "file": "evidence/offline-performance-race.zip",
+        "bytes": 110654,
+        "sha256": "ac91f6a8acdfa0ea63afd29c31ff15dd4dedb6fef9d7108c22e6c1cde3b66a90"
+      },
+      {
+        "id": 15424470827,
+        "file": "evidence/offline-regression-matrix.zip",
+        "bytes": 336347,
+        "sha256": "b2ec09d9137e5293aedd46239ea0ee365e5c6d0d9c1dae276c1ed4c7c79c8542"
+      }
+    ]
+  }
+}

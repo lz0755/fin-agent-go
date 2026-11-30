@@ -1,0 +1,35 @@
+id	title	offline	task_status	task_record	verification
+M0-T01	建立工程骨架、任务记录和检查入口	PASS	DONE	source/docs/tasks/M0-T01.md	source/docs/verification/M0.md
+M0-T02	验证 Eino、MCP 与模型适配契约	PASS	BLOCKED	source/docs/tasks/M0-T02.md	source/docs/verification/M0.md
+M0-T03	验证 Broker 与 Python 镜像基础能力	PASS	BLOCKED	source/docs/tasks/M0-T03.md	source/docs/verification/M0.md
+M0-T04	固化范围、接口和执行许可	PASS	DONE	source/docs/tasks/M0-T04.md	source/docs/verification/M0.md
+M1-T01	数据库与快照仓储	PASS	DONE	source/docs/tasks/M1-T01.md	source/docs/verification/M1.md
+M1-T02	行情与新闻录制	PASS	BLOCKED	source/docs/tasks/M1-T02.md	source/docs/verification/M1.md
+M1-T03	只读账户与账本周期	PASS	BLOCKED	source/docs/tasks/M1-T03.md	source/docs/verification/M1.md
+M1-T04	数据契约与只读服务	PASS	DONE	source/docs/tasks/M1-T04.md	source/docs/verification/M1.md
+M2-T01	Broker 契约与故障夹具	PASS	DONE	source/docs/tasks/M2-T01.md	source/docs/verification/M2.md
+M2-T02	提案版本与审批	PASS	DONE	source/docs/tasks/M2-T02.md	source/docs/verification/M2.md
+M2-T03	风控事务与额度预留	PASS	DONE	source/docs/tasks/M2-T03.md	source/docs/verification/M2.md
+M2-T04	单发送器与发送屏障	PASS	DONE	source/docs/tasks/M2-T04.md	source/docs/verification/M2.md
+M2-T05	成交 撤单与对账	PASS	DONE	source/docs/tasks/M2-T05.md	source/docs/verification/M2.md
+M2-T06	恢复与最小操作入口	PASS	BLOCKED	source/docs/tasks/M2-T06.md	source/docs/verification/M2.md
+M3-T01	固定指标与独立参考	PASS	DONE	source/docs/tasks/M3-T01.md	source/docs/verification/M3-T01.md
+M3-T02	固定容器作业契约	PASS	DONE	source/docs/tasks/M3-T02.md	source/docs/verification/M3-T02.md
+M3-T03	超时 取消与资源回收	PASS	DONE	source/docs/tasks/M3-T03.md	source/docs/verification/M3-T03.md
+M3-T04	资源失败与计算服务集成	PASS	DONE	source/docs/tasks/M3-T04.md	source/docs/verification/M3-T04.md
+M4-T01	正式只读 MCP 工具	PASS	DONE	source/docs/tasks/M4-T01.md	source/docs/verification/M4-T01.md
+M4-T02	证据归一化与快照回放	PASS	DONE	source/docs/tasks/M4-T02.md	source/docs/verification/M4-T02.md
+M4-T03	单 Agent Loop 与共享预算	PASS	DONE	source/docs/tasks/M4-T03.md	source/docs/verification/M4-T03.md
+M4-T04	研究报告 状态与基线记录	PASS	BLOCKED	source/docs/tasks/M4-T04.md	source/docs/verification/M4-T04.md
+M5-T01	两路并发与结构化汇总	PASS	DONE	source/docs/tasks/M5-T01.md	source/docs/verification/M5-T01.md
+M5-T02	HITL 与研究恢复映射	PASS	DONE	source/docs/tasks/M5-T02.md	source/docs/verification/M5-T02.md
+M5-T03	控制台与 SSE 联动	PASS	DONE	source/docs/tasks/M5-T03.md	source/docs/verification/M5-T03.md
+M5-T04	完整受控演示	PASS	BLOCKED	source/docs/tasks/M5-T04.md	source/docs/verification/M5-T04.md
+M6-T01	冻结关键回归矩阵	PASS	DONE	source/docs/tasks/M6-T01.md	source/docs/verification/M6-T01.md
+M6-T02	研究集与注入集	PASS	BLOCKED	source/docs/tasks/M6-T02.md	source/docs/verification/M6-T02.md
+M6-T03	单多 Agent 对照	PASS	DONE	source/docs/tasks/M6-T03.md	source/docs/verification/M6-T03.md
+M6-T04	性能与资源报告	PASS	DONE	source/docs/tasks/M6-T04.md	source/docs/verification/M6-T04.md
+M7-T01	安装 升级与恢复演练	PASS	DONE	source/docs/tasks/M7-T01.md	source/docs/verification/M7-T01.md
+M7-T02	有界运行与故障操作	PASS	DONE	source/docs/tasks/M7-T02.md	source/docs/verification/M7-T02.md
+M7-T03	文档与交付整理	PASS	DONE	source/docs/tasks/M7-T03.md	source/docs/verification/M7-T03.md
+M7-T04	最终 Gate 与版本归档	PASS	BLOCKED	GATES.md	GATES.md
