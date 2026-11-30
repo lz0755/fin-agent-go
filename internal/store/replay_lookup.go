@@ -52,11 +52,19 @@ func (s *ReplaySender) RunReconciliation(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		handledCancel := false
+		if s.canceler != nil {
+			_, err := s.NextCancel(ctx)
+			handledCancel = err == nil
+			if err != nil && !errors.Is(err, ErrNoCancelDue) {
+				return err
+			}
+		}
 		read, err := s.SyncDeliveries(ctx)
 		if err != nil {
 			return err
 		}
-		if !errors.Is(step.outcome, ErrLookupNotDue) || read == 100 {
+		if handledCancel || !errors.Is(step.outcome, ErrLookupNotDue) || read == 100 {
 			continue
 		}
 		// Cap idle polling so that newly enqueued intents are discovered within one second.

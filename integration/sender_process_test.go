@@ -60,7 +60,7 @@ func senderChild(t *testing.T, role string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	counter := &countedVenue{ReplayOrderClient: client}
+	counter := &countedVenue{Client: client}
 	var venue store.ReplayOrderClient = counter
 	notice := os.NewFile(3, "boundary")
 	defer notice.Close()

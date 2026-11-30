@@ -24,7 +24,7 @@ type StartupCheck struct {
 
 func (r StartupCheck) allows(side string, accountAsOf int64) bool {
 	return r.Result == "CONSISTENT" || (r.SnapshotAt == accountAsOf &&
-		(r.Result == "FILLS_RECONCILED" || (side == "SELL" && r.Result == "FEE_RECONCILIATION_REQUIRED")))
+		(r.Result == "FILLS_RECONCILED" || r.Result == "ORDERS_RECONCILED" || (side == "SELL" && r.Result == "FEE_RECONCILIATION_REQUIRED")))
 }
 
 // ReconcileStartup compares two independent ledgers before enabling new sends.

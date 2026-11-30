@@ -85,7 +85,7 @@ func TestReplaySenderReadsOlderOutbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	client, _, _ := listenBook(t, exchange, scope)
-	venue := &countedVenue{ReplayOrderClient: client}
+	venue := &countedVenue{Client: client}
 	cfg := store.ReplaySenderConfig{Accounts: accounts, RuntimeDir: t.TempDir(), Now: replayClock(capacityAt + 1), Rules: replayRules(a.rules)}
 	s, err := store.OpenReplaySender(ctx, cfg, venue)
 	if err != nil {

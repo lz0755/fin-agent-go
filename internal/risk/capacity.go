@@ -11,7 +11,7 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-const PolicyVersion = "replay-spot-capacity/v4"
+const PolicyVersion = "replay-spot-capacity/v5"
 
 type Reason string
 

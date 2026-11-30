@@ -93,7 +93,8 @@ func readRiskHolds(ctx context.Context, db RiskReader, b proposal.Binding, ownIn
 		WHERE h.mode=$1 AND h.account_id=$2 AND h.epoch=$3 AND i.intent_id<>$4
 		AND (r.intent_id IS NOT NULL OR i.state IN ('READY','DISPATCHING','SUBMISSION_UNKNOWN') OR
 		    (i.state='ACKNOWLEDGED' AND NOT EXISTS (SELECT 1 FROM replay_fill_settlements f
-		        WHERE f.intent_id=i.intent_id AND f.settled_quantity=f.original_quantity)))
+		        WHERE f.intent_id=i.intent_id AND f.settled_quantity=f.original_quantity)
+		        AND NOT EXISTS(SELECT 1 FROM replay_terminal_releases z WHERE z.intent_id=i.intent_id AND z.epoch=h.epoch)))
 		ORDER BY i.intent_id`, b.Environment, b.AccountID, b.Epoch, ownIntent)
 	if err != nil {
 		return nil, err

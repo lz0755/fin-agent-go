@@ -38,6 +38,7 @@ func ValidIdentifier(s string) bool { return identifier.MatchString(s) }
 type Config struct {
 	Mode        Mode   `json:"mode"`
 	AccountID   string `json:"account_id"`
+	OwnerID     string `json:"owner_id,omitempty"`
 	Listen      string `json:"listen"`
 	SnapshotDir string `json:"snapshot_dir"`
 }
@@ -57,6 +58,9 @@ func Load(path string) (Config, error) {
 	p, portErr := strconv.ParseUint(port, 10, 16)
 	if err != nil || ipErr != nil || !ip.IsLoopback() || portErr != nil || p == 0 {
 		return c, errors.New("listen must be a loopback IP and a nonzero port")
+	}
+	if c.OwnerID != "" && !ValidIdentifier(c.OwnerID) {
+		return c, errors.New("invalid owner_id")
 	}
 	if c.Mode.Venue() == "" || !ValidIdentifier(c.AccountID) || c.SnapshotDir == "" {
 		return c, errors.New("invalid mode, account_id or snapshot_dir")

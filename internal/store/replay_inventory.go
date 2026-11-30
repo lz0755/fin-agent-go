@@ -16,6 +16,7 @@ import (
 type mappedReplayOrder struct {
 	broker.ExternalOrder
 	intentID, approvedAt int64
+	terminalSeenAt       int64
 }
 
 func finalOrder(status string) bool {
@@ -64,7 +65,7 @@ func (s *ReplaySender) inventoryOrders(ctx context.Context, tx pgx.Tx, v broker.
 			if c.intent.State != "ACKNOWLEDGED" || !matchesDispatch(s.scope, c.order, o) {
 				return nil, "ORDER_EVIDENCE_CONFLICT", nil
 			}
-			result[key] = mappedReplayOrder{o, c.intent.ID, c.approvedAt}
+			result[key] = mappedReplayOrder{ExternalOrder: o, intentID: c.intent.ID, approvedAt: c.approvedAt}
 		}
 	}
 	return result, "", nil
@@ -131,14 +132,27 @@ func (s *ReplaySender) compareInventory(ctx context.Context, tx pgx.Tx, local le
 	if problem, err = s.checkReceipts(ctx, tx, orders); problem != "" || err != nil {
 		return problem, err
 	}
+	if problem, err = s.checkTerminals(ctx, tx, orders); problem != "" || err != nil {
+		return problem, err
+	}
 	changed, problem, err := s.bookFills(ctx, tx, fills, orders, at)
 	if problem != "" || err != nil {
 		return problem, err
 	}
 
+	latestClosure, err := recordReplayTerminals(ctx, tx, orders, at, checkID)
+	if err != nil {
+		return "", err
+	}
 	result := settlementIssue(local, remote, fills, orders, at)
+	if result == "" && local.ObservedAt <= latestClosure {
+		result = "ACCOUNT_PREDATES_TERMINAL"
+	}
 	if result == "" {
 		result = "CONSISTENT"
+		if latestClosure > 0 {
+			result = "ORDERS_RECONCILED"
+		}
 		if len(fills) > 0 {
 			result = "FILLS_RECONCILED"
 		}
@@ -152,8 +166,13 @@ func (s *ReplaySender) compareInventory(ctx context.Context, tx pgx.Tx, local le
 					return "", err
 				}
 				changed = changed || updated
+			case "CANCELED", "EXPIRED", "EXPIRED_IN_MATCH":
+				updated, err := releaseReplayTerminal(ctx, tx, o, checkID, local.ObservedAt)
+				if err != nil {
+					return "", err
+				}
+				changed = changed || updated
 			default:
-				// Cancellations and expirations retain their outstanding local reservation.
 				result = "CANCEL_RECONCILIATION_REQUIRED"
 			}
 		}

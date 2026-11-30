@@ -62,7 +62,7 @@ func TestReplayReconciliationUpgradeAndQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	client, _, _ := listenBook(t, book, scope)
-	venue := &countedVenue{ReplayOrderClient: client}
+	venue := &countedVenue{Client: client}
 	s, err := store.OpenReplaySender(ctx, store.ReplaySenderConfig{Accounts: a.accounts, RuntimeDir: t.TempDir(), Rules: replayRules(a.rules), Now: replayClock(capacityAt + 90000)}, venue)
 	if err != nil {
 		t.Fatal(err)
