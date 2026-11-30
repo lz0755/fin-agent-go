@@ -23,7 +23,7 @@ make demo-console
 
 运行 `make test-agent-comparison` 可在同一批快照上对照单 Agent 与双 Agent，查看每例的实际调用、费用、证据支持率、终态耗时和独立风控误拒。[评测协议](docs/agent-comparison.md) · [对照结果](docs/verification/M6-T03.md)
 
-运行 `make test-performance` 可测量研究时延、订单提交与未知结果恢复时间，并按作业查阅排队、内存及容器回收记录。[测量口径与复现命令](docs/performance.md)
+运行 `make test-performance` 可测量研究时延、订单提交与未知结果恢复时间，并按作业查阅排队、内存及容器回收记录。[测量口径与复现命令](docs/performance.md) · [实测报告](docs/verification/M6-T04.md)
 
 ## 调用只读研究工具
 

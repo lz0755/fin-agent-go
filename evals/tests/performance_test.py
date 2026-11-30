@@ -4,6 +4,7 @@ import json
 import runpy
 import tempfile
 import unittest
+from zipfile import ZipFile
 
 M = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/performance.py"))
 P = M["protocol"]()
@@ -35,6 +36,23 @@ class PerformanceReport(unittest.TestCase):
         for change in ({"started_at":now+"00Z"}, {"memory_peak_bytes":0}, {"cleanup_status":"QUARANTINED"}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 M["check_job"](raw|{"job":j|change})
+
+    def test_shipped_ci_and_development_evidence(self):
+        archive = M["ROOT"] / "evals/results/performance-v1.zip"
+        with ZipFile(archive) as bundle, tempfile.TemporaryDirectory() as target:
+            path = Path(target) / "go-test.jsonl"
+            for prefix, status, job_count in (("", "PASS", 121), ("rootless/", "FAIL", 0)):
+                path.write_bytes(bundle.read(prefix+"go-test.jsonl"))
+                rebuilt = M["build"](path)
+                original = bundle.read(prefix+"performance.json")
+                self.assertEqual((json.dumps(rebuilt, indent=2, ensure_ascii=False)+"\n").encode(), original)
+                self.assertEqual(M["markdown"](rebuilt).encode(), bundle.read(prefix+"performance.md"))
+                self.assertEqual((rebuilt["status"], rebuilt["job_summary"]["all"]["n"], len(rebuilt["orders"])), (status, job_count, 15))
+            source = json.loads(bundle.read("source.json"))
+            self.assertEqual(source["raw_sha256"], json.loads(bundle.read("performance.json"))["raw_sha256"])
+            before = [json.loads(line) for line in bundle.read("before-fix/burst-go-test.jsonl").splitlines()]
+            self.assertTrue(any(e["Action"] == "fail" for e in before))
+            self.assertTrue(any("JOB_RECOVERY_PENDING" in e.get("Output","") for e in before))
 
     def test_fragment_binding_duplicate_and_missing_events(self):
         key, name = "burst-1","TestPerformanceComputeBurst"
