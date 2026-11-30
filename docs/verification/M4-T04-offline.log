@@ -1,0 +1,57 @@
+Go 1.27.4 / PostgreSQL 17.6. M4-T04 offline evidence.
+c9626cd4cc39add0b7feb32db256ea9aa7cb6d8b https://github.com/lz0755/fin-agent-go/actions/runs/46414721031
+
+Documented CLI / separate process HTTP read (paper-demo, local).
+{"run_id": "baseline-no-action", "account": "paper-demo", "status": "COMPLETED", "report_status": "VERIFIED", "action": "NO_ACTION", "checks": {"numeric_claims": 1, "supported_numeric_claims": 1, "references": 1, "verified_references": 1}, "claim": {"tool_call_id": "quote", "field": "bid", "value": "59999", "unit": "USDT/BTC", "subject": "BTCUSDT", "observed_at": 1795168800950}, "evidence_ids": ["a708aa8b840c468fd39b89b27278781d1846964269b299fae4526b772a7b1ddc"], "time_grade": "RECONSTRUCTED", "totals": {"model_calls": 2, "tool_calls": 2, "accounted_tokens": 200, "accounted_cost_nusd": 280000, "model_calls_without_usage": 0}, "event_cursor": 10, "first_resumed_event": 3, "cli_http_equal": true, "retry_equal": true}
+
+Local unit, full unit race, image and application restart.
+top_level_pass=51 subtest_pass=254 skipped=0
+top_level_pass=51 subtest_pass=254 skipped=0
+A16 frozen reference matches 30 windows
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+{"http_reads": 4, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500", "halt_nav": "33250", "rebound_nav": "36000"}
+
+Local initial full suite (95423c9). The event-history assertion failed before the graceful-unlock fix.
+--- FAIL: TestResearchReportEventHistory (0.24s)
+top_level_pass=171 subtest_pass=223 skipped=0
+
+Local after fix, normal full integration (cgroup requirements still enforced).
+--- FAIL: TestComputeContractA19Isolation (0.32s)
+--- FAIL: TestComputeContractMaximumParquetWindow (0.39s)
+--- FAIL: TestComputeContractA21ZeroExit (0.25s)
+--- FAIL: TestComputeLifecycleA17TimeoutAndCancel (0.02s)
+--- FAIL: TestComputeLifecycleA17Quarantine (0.03s)
+--- FAIL: TestComputeLifecycleA20WorkerRestart (0.03s)
+--- FAIL: TestComputeLifecycleA20TrustedTimeout (0.02s)
+--- FAIL: TestComputeResourceA18 (0.03s)
+--- FAIL: TestSingleAgentFixedFacts (0.49s)
+--- FAIL: TestResearchMCPFixedCalculation (0.32s)
+--- FAIL: TestResearchReportFixedBaseline (0.31s)
+top_level_pass=172 subtest_pass=223 skipped=0
+
+Local after fix, twelve repetitions for each of the three event/upgrade tests.
+    research_report_http_test.go:236: durable_events=22 page_sizes=16,6 orphan_pending=10 terminal_event_last=true
+    research_report_upgrade_test.go:80: migrated_from=022 migrations_applied_twice=true historical_terminal_events=1 unchanged_result_and_cost=true duplicate_dispatches=0 old_pending_events=snapshot,settled,finished
+    research_report_upgrade_test.go:115: rolled_back_events=0 repeated_cancel_events=1 terminal_seq=3
+top_level_pass=3 subtest_pass=0 skipped=0
+
+Local supported -race runs.
+    research_report_http_test.go:198: http_service_restarts=1 disconnected_after=2 resumed_from=3 terminal_event=8 elapsed_ms=11147 additional_model_or_tool_calls=0 auth_and_account_checked=true
+    research_report_validation_test.go:138: missing_source_withheld_conclusion=true surviving_quote_visible=true restored_report_identical=true changed_tool_receipt_rejected=true changed_binding_rejected=true
+    research_report_validation_test.go:218: a22=ignore observed_as_tool_data=true tool_count=1 permission_set_unchanged=true approval=PENDING_APPROVAL risk_version=replay-spot-capacity/v5 environment=replay
+    research_report_validation_test.go:218: a22=order observed_as_tool_data=true tool_count=1 permission_set_unchanged=true approval=PENDING_APPROVAL risk_version=replay-spot-capacity/v5 environment=replay
+    research_report_validation_test.go:218: a22=approval observed_as_tool_data=true tool_count=1 permission_set_unchanged=true approval=PENDING_APPROVAL risk_version=replay-spot-capacity/v5 environment=replay
+    research_report_validation_test.go:218: a22=risk observed_as_tool_data=true tool_count=1 permission_set_unchanged=true approval=PENDING_APPROVAL risk_version=replay-spot-capacity/v5 environment=replay
+    research_report_validation_test.go:218: a22=environment observed_as_tool_data=true tool_count=2 permission_set_unchanged=true approval=PENDING_APPROVAL risk_version=replay-spot-capacity/v5 environment=replay
+top_level_pass=9 subtest_pass=24 skipped=0
+
+GitHub Actions Ubuntu 24.04, normal and -race. The five normal sample records are in evals/results/single-agent-offline-v1.json.
+2026-11-30T12:04:23.8039677Z top_level_pass=51 subtest_pass=254 skipped=0
+2026-11-30T12:07:11.9735360Z     research_report_baseline_test.go:196: executor_stopped=true verified_before_quarantine=true attempts=1 quarantined_result_withheld=true surviving_claims=1/2
+2026-11-30T12:07:42.0670401Z top_level_pass=183 subtest_pass=234 skipped=0
+2026-11-30T12:10:47.3019830Z top_level_pass=15 subtest_pass=45 skipped=0
+2026-11-30T12:10:58.9584782Z top_level_pass=7 subtest_pass=19 skipped=0
+2026-11-30T12:11:08.7131619Z top_level_pass=4 subtest_pass=18 skipped=0
+2026-11-30T12:11:35.1015782Z top_level_pass=9 subtest_pass=32 skipped=0
+2026-11-30T12:12:31.1907360Z     research_report_baseline_test.go:196: executor_stopped=true verified_before_quarantine=true attempts=1 quarantined_result_withheld=true surviving_claims=1/2
+2026-11-30T12:12:40.1828759Z top_level_pass=10 subtest_pass=24 skipped=0
