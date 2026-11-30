@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -107,6 +108,17 @@ func TestResearchEvidenceReceiptReplay(t *testing.T) {
 	if !reflect.DeepEqual(once, replayed) || replayed.Items[0].FirstSeen != at {
 		t.Fatal("out-of-order import changed prior receipt")
 	}
+	t.Run("caller mutation cannot change running scope", func(t *testing.T) {
+		copy := f
+		copy.scope.Tools = slices.Clone(f.scope.Tools)
+		session := copy.memory(t, "")
+		copy.scope.Tools[0] = tools.Account
+		var stable tools.NewsResult
+		mcpCall(t, session, tools.Search, once.Receipt.Request, &stable, "")
+		if stable.Receipt.ID != once.Receipt.ID {
+			t.Fatal("running scope changed after construction")
+		}
+	})
 	var minSeen int64
 	if err := f.archive.Pool.QueryRow(ctx, "SELECT first_seen_at FROM evidence_versions WHERE venue=$1 AND evidence_id=$2", f.archive.Mode.Venue(), once.Items[0].ID).Scan(&minSeen); err != nil || minSeen != at-9000 {
 		t.Fatal(minSeen, err)
@@ -165,6 +177,24 @@ func TestResearchEvidenceReceiptReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	cliJSON(t, recoveryCommand(ctx, f.dsn, f.cfg, "verify-news-citations", scopePath, receiptPath, refPath), nil, "SNAPSHOT_CORRUPT")
+	t.Run("conflicting version index rolls back publication", func(t *testing.T) {
+		n := evidence.News{Schema: "news/v1", Class: "fixture", Source: "tavily", Venue: f.archive.Mode.Venue(), FirstSeen: at + 10, FetchedAt: at + 10}
+		var err error
+		n.Raw, err = json.Marshal(map[string]any{"query": q, "results": []evidence.Article{first, newsArticle("fresh", "new version")}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = f.archive.SaveNews(ctx, n); !errors.Is(err, evidence.ErrCorrupt) {
+			t.Fatal("publication accepted conflicting index", err)
+		}
+		if _, _, err = f.archive.Read(ctx, "news", evidence.Hash(raw)); !errors.Is(err, evidence.ErrMissing) {
+			t.Fatal("uncommitted artifact visible", err)
+		}
+	})
 	if _, err := f.archive.Pool.Exec(ctx, "UPDATE evidence_versions SET content_hash=$1 WHERE evidence_id=$2", once.Items[0].Hash, refs[0].EvidenceID); err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +202,7 @@ func TestResearchEvidenceReceiptReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	cliJSON(t, recoveryCommand(ctx, f.dsn, f.cfg, "verify-news-citations", scopePath, receiptPath, refPath), nil, "SNAPSHOT_MISSING")
-	t.Log("duplicate_articles=1 selected=2 same_URL_new_body=new_ID excerpt_runes=512 out_of_order_replay=identical fresh_cli=VERIFIED bad_index=SNAPSHOT_CORRUPT missing_original=SNAPSHOT_MISSING newer_edition_substitutions=0")
+	t.Log("duplicate_articles=1 selected=2 same_URL_new_body=new_ID excerpt_runes=512 out_of_order_replay=identical fresh_cli=VERIFIED bad_index=SNAPSHOT_CORRUPT publication_rolled_back=true scope_frozen=true missing_original=SNAPSHOT_MISSING newer_edition_substitutions=0")
 }
 
 func importSyntheticRecording(t *testing.T, ctx context.Context, f researchFixture, dsn, cfg, id string) string {
@@ -199,6 +229,8 @@ func TestResearchEvidenceTimeGrades(t *testing.T) {
 	cfg := evidenceFile(t, config.Config{Mode: config.Testnet, AccountID: "test-only", Listen: "127.0.0.1:8080", SnapshotDir: source.Dir})
 	const q = "original source proof"
 	a, b, c := newsArticle("proof-a", "first exact version"), newsArticle("proof-b", "second exact version"), newsArticle("late", "later-only")
+	// An engineering fixture must not backdate a genuine recording of identical text.
+	fixture := saveSearch(t, f.archive, at-2000, q, a, b)
 	earlier := saveSearch(t, source, at-1000, q, a, b)
 	laterA := a
 	laterA.PublishedAt = "2020-01-01"
@@ -213,7 +245,7 @@ func TestResearchEvidenceTimeGrades(t *testing.T) {
 		t.Fatal(foreign, err)
 	}
 	live := evidenceSearch(t, boundSearch(f, q, proof, "", tools.PointInTime), 5, "")
-	if live.Grade != "RECORDED_AT_TIME" || live.AvailableAt == nil || *live.AvailableAt != at-1000 || live.BasisRecordingID != earlier || len(live.Items) != 2 {
+	if live.Grade != "RECORDED_AT_TIME" || live.AvailableAt == nil || *live.AvailableAt != at-1000 || live.BasisRecordingID != earlier || len(live.Items) != 2 || live.Items[0].FirstSeen != at-1000 {
 		t.Fatal(live.NewsBasis)
 	}
 	historical := boundSearch(f, q, main, proof, tools.Historical)
@@ -229,7 +261,6 @@ func TestResearchEvidenceTimeGrades(t *testing.T) {
 	if retrospective.Grade != "RECONSTRUCTED" || retrospective.AvailableAt != nil || len(retrospective.Items) != 2 {
 		t.Fatal(retrospective.NewsBasis, retrospective.Items)
 	}
-	fixture := saveSearch(t, f.archive, at-2000, q, a, b)
 	for _, x := range []struct{ name, main, prior, use, code string }{
 		{"later raw in default replay", main, "", "", "SCOPE_MISMATCH"},
 		{"later raw in strict use", main, "", tools.PointInTime, "SCOPE_MISMATCH"},

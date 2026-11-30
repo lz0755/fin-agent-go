@@ -47,6 +47,7 @@ func NewServer(archive store.Archive, accounts store.Accounts, scope Scope, sock
 		(slices.Contains(scope.Tools, Indicators) && !filepath.IsAbs(socket)) {
 		return nil, evidence.ErrScope
 	}
+	scope.Tools = slices.Clone(scope.Tools)
 	scope.Bars = slices.Clone(scope.Bars)
 	scope.News = slices.Clone(scope.News)
 	s := &sources{scope: scope, archive: archive, accounts: accounts, socket: socket, slots: make(chan struct{}, ConcurrentCalls)}

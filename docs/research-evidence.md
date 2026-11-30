@@ -36,7 +36,7 @@ bin/fin-agent -config deploy/replay.json verify-news-citations \
 
 ## 研究用途和时点
 
-`news_use` 是研究绑定文件的可选字段。它由研究服务设置。每份搜索绑定可选填 `archive_snapshot_id`，用于指定一份独立、较早且有记录来源的原始响应。时间均为 UTC Unix 毫秒。
+`news_use` 是研究绑定文件的可选字段。它由研究服务设置。旧响应若没有回显查询词，使用服务端明确保存的查询绑定。每份搜索绑定可选填 `archive_snapshot_id`，用于指定一份独立、较早且有记录来源的原始响应。时间均为 UTC Unix 毫秒。
 
 | `time_grade` | 可核对的依据 | 适用用途 |
 | --- | --- | --- |

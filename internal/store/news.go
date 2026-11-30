@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 
@@ -20,20 +21,28 @@ func indexNews(ctx context.Context, tx pgx.Tx, m Meta, items []evidence.Item, cr
 		if i > 0 && items[i-1].ID == item.ID {
 			continue
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO evidence_versions(venue,evidence_id,source,source_url,content_hash,first_seen_at)
-		VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT (venue,evidence_id) DO UPDATE SET
-		first_seen_at=LEAST(evidence_versions.first_seen_at,EXCLUDED.first_seen_at)
-		WHERE evidence_versions.first_seen_at>EXCLUDED.first_seen_at`, m.Venue, item.ID, item.Source, item.URL, item.Hash, item.FirstSeen)
+		var first int64
+		err := tx.QueryRow(ctx, `INSERT INTO evidence_versions(venue,evidence_id,source,source_url,content_hash,first_seen_at)
+        VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT (venue,evidence_id) DO UPDATE SET
+        first_seen_at=LEAST(evidence_versions.first_seen_at,EXCLUDED.first_seen_at)
+        WHERE (evidence_versions.source,evidence_versions.source_url,evidence_versions.content_hash)=
+              (EXCLUDED.source,EXCLUDED.source_url,EXCLUDED.content_hash)
+        RETURNING first_seen_at`, m.Venue, item.ID, item.Source, item.URL, item.Hash, item.FirstSeen).Scan(&first)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return evidence.ErrCorrupt
+		}
 		if err != nil {
 			return err
 		}
 		if !created {
 			continue
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO news_observation_times(snapshot_id,evidence_id,first_seen_at)
-		SELECT a.id,v.evidence_id,CASE WHEN a.schema_version='news/v2' THEN $3 ELSE v.first_seen_at END FROM artifacts a JOIN evidence_versions v ON v.venue=a.venue
-		WHERE a.id=$1 AND a.news_times_pinned AND v.evidence_id=$2
-		ON CONFLICT(snapshot_id,evidence_id) DO NOTHING`, m.ID, item.ID, item.FirstSeen)
+		if m.Schema == "news/v2" {
+			// A copy retains the trusted capture's observation time. Replay fixtures
+			// with identical text cannot make the recorded evidence appear earlier.
+			first = item.FirstSeen
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO news_observation_times(snapshot_id,evidence_id,first_seen_at) VALUES($1,$2,$3)`, m.ID, item.ID, first)
 		if err != nil {
 			return err
 		}
