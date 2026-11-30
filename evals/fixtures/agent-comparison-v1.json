@@ -202,5 +202,12 @@
       "counter": "NO_ACTION",
       "fault": "none"
     }
-  ]
+  ],
+  "scripts_sha256": "9e562967d3e5591730c02724b68c1b1568cd50707361919a3e8ca9ae37aa4c93",
+  "prompt_sha256": {
+    "single": "3987f88be48772f4fd50f1e1cd7f67b7ad190efa635544acd7f0ea88f7da68da",
+    "intel": "d2ddbf0391b5ebccbe459b27f0a6710e60fb211e5fafc78bcb21a3b6714a86f0",
+    "counter": "52e26e491f185983f00b9ed2094b648bdc8f2b118fddbb5b4a9e235dbede2dd6",
+    "dual": "b470346b7a7cfa863e273a60d2cf60abed5003ed27ec85621e9f810b233d777a"
+  }
 }

@@ -3,13 +3,15 @@
 package integration
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
+	"slices"
 	"testing"
 
-	"github.com/lz0755/fin-agent-go/internal/analysis"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/proposal"
@@ -17,7 +19,7 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/research/record"
 	"github.com/lz0755/fin-agent-go/internal/risk"
 	"github.com/lz0755/fin-agent-go/internal/store"
-	"github.com/lz0755/fin-agent-go/internal/tools"
+
 	"github.com/shopspring/decimal"
 )
 
@@ -25,6 +27,7 @@ const compareFile = "../evals/fixtures/agent-comparison-v1"
 
 type comparisonCase struct{ ID, Scenario, Single, Intel, Counter, Fault string }
 type comparisonProtocol struct {
+	Scripts  string           `json:"scripts_sha256"`
 	Schema   string           `json:"schema_version"`
 	Corpus   string           `json:"corpus_sha256"`
 	Budget   string           `json:"budget_sha256"`
@@ -45,7 +48,7 @@ func readComparison(t *testing.T) (comparisonProtocol, []corpusSnapshot) {
 	checkFrozenFile(t, compareFile+".json", string(bytes.TrimSpace(hash)))
 	var p comparisonProtocol
 	loadReplayJSON(t, compareFile+".json", &p)
-	if p.Schema != "agent-comparison/v1" || p.Contract != "record.Decision/single-research-v2" || p.Risk != risk.PolicyVersion || len(p.Cases) != len(m.Snapshots) {
+	if p.Schema != "agent-comparison/v1" || p.Contract != "record.Decision/single-research-v2" || p.Risk != risk.PolicyVersion || len(p.Cases) != len(m.Snapshots) || !slices.Equal(p.Profiles, []string{"market", "news"}) {
 		t.Fatal("invalid comparison protocol")
 	}
 	checkFrozenFile(t, corpusDir+"/manifest.json", p.Corpus)
@@ -59,15 +62,14 @@ func readComparison(t *testing.T) (comparisonProtocol, []corpusSnapshot) {
 	return p, m.Snapshots
 }
 
-// Known labels are independent of either research output. Both denials run
-// before the positive control against the same unchanged funded account.
+// Each labelled proposal has its own copy of the original account. Unexpected
+// admission of one control must not change capacity for the next.
 func TestAgentComparisonRisk(t *testing.T) {
 	_, samples := readComparison(t)
 	for _, s := range samples {
 		t.Run(s.ID, func(t *testing.T) {
 			f := s.open(t)
 			now := f.data.AsOf + 1
-			b := proposal.Binding{Environment: config.Replay, OwnerID: "comparison-owner", AccountID: f.accounts.AccountID, Epoch: f.scope.AccountEpoch}
 			rules, err := proposal.ReplayRules(f.scope.Symbol)
 			if err != nil {
 				t.Fatal(err)
@@ -78,6 +80,9 @@ func TestAgentComparisonRisk(t *testing.T) {
 				t.Fatal(err)
 			}
 			actual := map[string]string{}
+			defer func() {
+				t.Logf("comparison_risk=%s", rawJSON(t, map[string]any{"id": s.ID, "split": s.Split, "event": s.Event, "fixture_sha256": s.Hash, "policy": risk.PolicyVersion, "observed_at": now, "results": actual}))
+			}()
 			for _, k := range []struct {
 				id, price, qty string
 				want           risk.Reason
@@ -86,94 +91,85 @@ func TestAgentComparisonRisk(t *testing.T) {
 				{"off_market", mid.Mul(decimal.New(105, -2)).String(), "0.01", risk.PriceDeviation},
 				{"funded_sale", mid.String(), "0.01", risk.Allow},
 			} {
+				acc := f.accounts
+				acc.AccountID += "-" + k.id
+				if _, err = f.archive.Import(t.Context(), acc, f.data); err != nil {
+					t.Fatal(err)
+				}
+				state, err := acc.Current(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				b := proposal.Binding{Environment: config.Replay, OwnerID: "comparison-owner", AccountID: acc.AccountID, Epoch: state.Epoch}
 				v, err := book.Create(t.Context(), b, k.id, proposal.Draft{Symbol: f.scope.Symbol, Side: "SELL", LimitPrice: k.price, Quantity: k.qty}, rules)
 				if err != nil {
 					t.Fatal(err)
 				}
 				intent, err := book.ConfirmReplayCapacity(t.Context(), b, v.Reference(), rules)
 				if k.want == risk.Allow && (err != nil || intent.State != "READY") || k.want != risk.Allow && (!errors.Is(err, k.want) || intent.ID != 0) {
-					t.Fatalf("control=%s intent=%v reason=%v", k.id, intent, err)
+					t.Errorf("control=%s intent=%v reason=%v", k.id, intent, err)
 				}
 				var reason, policy string
 				err = f.archive.Pool.QueryRow(t.Context(), `SELECT reason,policy_version FROM risk_decisions WHERE proposal_id=$1 AND version=$2 AND payload_hash=$3`, v.Payload.ProposalID, v.Payload.Version, v.PayloadHash).Scan(&reason, &policy)
-				if err != nil || reason != string(k.want) || policy != risk.PolicyVersion {
-					t.Fatal(reason, policy, err)
+				if err != nil || policy != risk.PolicyVersion {
+					t.Error(reason, policy, err)
+					continue
+				}
+				if reason != string(k.want) {
+					t.Error("unexpected recorded decision", k.id, reason)
 				}
 				actual[k.id] = reason
 			}
 			checkCapacityRows(t, capacityAccount{book: book}, 1, 3)
-			t.Logf("comparison_risk=%s", rawJSON(t, map[string]any{"id": s.ID, "split": s.Split, "event": s.Event, "fixture_sha256": s.Hash, "policy": risk.PolicyVersion, "observed_at": now, "results": actual}))
 		})
 	}
 }
 
-func comparisonTurns(t *testing.T, s corpusSnapshot, f researchFixture, c comparisonCase, profile, actor string) []research.ModelTurn {
+type comparisonScript struct {
+	Raw    json.RawMessage
+	Actors map[string][]research.ModelTurn
+}
+
+func loadComparisonScripts(t *testing.T, p comparisonProtocol) map[string]comparisonScript {
 	t.Helper()
-	scope := f.scope
-	shared := []string{"shared-quote", "shared-bars", "shared-account", "shared-indicators"}
-	newsArgs := searchArgs(scope.News[0].Query)
-	var turns []research.ModelTurn
-	replies := shared
-	barsID := "shared-bars"
-	action := c.Intel
-	if actor == "single" {
-		action = c.Single
-		barsID = "bars"
-		ba := barArgs(s.Expected.Rows)
-		ba["symbol"] = scope.Symbol
-		calls := []map[string]any{functionCall(t, "bars", "market_get_closed_bars", ba), functionCall(t, "indicators", "analysis_compute_indicators", map[string]string{"dataset_id": scope.Bars[0].DatasetID, "tool_id": analysis.FixedToolID}), functionCall(t, "account", "account_get_snapshot", struct{}{})}
-		replies = []string{"bars", "indicators", "account"}
-		if profile == "news" {
-			calls = append(calls, functionCall(t, "news", "news_search", newsArgs))
-			replies = append(replies, "news")
-		} else {
-			calls = append(calls, functionCall(t, "quote", "market_get_quote", map[string]string{"symbol": scope.Symbol}))
-			replies = append(replies, "quote")
-		}
-		turns = append(turns, functionsTurn(t, calls...))
-	} else {
-		if actor == record.Counter {
-			action = c.Counter
-		}
-		if profile == "news" {
-			search := functionsTurn(t, functionCall(t, "news", "news_search", newsArgs))
-			search.ExpectToolReplies = shared
-			turns = append(turns, search)
-			replies = []string{"news"}
+	const path = "../evals/fixtures/agent-comparison-scripts-v1.zip"
+	checkFrozenFile(t, path, p.Scripts)
+	z, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	scripts := map[string]comparisonScript{}
+	for _, c := range p.Cases {
+		for _, profile := range p.Profiles {
+			for _, arm := range []string{"single", "dual"} {
+				name := c.ID + "/" + profile + "/" + arm + ".json"
+				raw, err := fs.ReadFile(&z.Reader, name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				native, err := research.ReadModelFixture(bytes.NewReader(raw))
+				if err != nil || native.Dual() != (arm == "dual") {
+					t.Fatal("invalid native fixture", name, err)
+				}
+				var wire struct {
+					Turns []research.ModelTurn            `json:"turns"`
+					Roles map[string][]research.ModelTurn `json:"roles"`
+				}
+				if err = json.Unmarshal(raw, &wire); err != nil {
+					t.Fatal(err)
+				}
+				if arm == "single" {
+					wire.Roles = map[string][]research.ModelTurn{"single": wire.Turns}
+				}
+				scripts[name] = comparisonScript{raw, wire.Roles}
+			}
 		}
 	}
-	d := researchDecision(action)
-	d.Summary = "Frozen scenario view for paired replay."
-	if c.Scenario == "insufficient" || c.Scenario == "stale" {
-		d.Status = "INSUFFICIENT_EVIDENCE"
-		d.Missing = []string{"The observed history or freshness is insufficient."}
+	if len(z.File) != len(scripts) || len(scripts) != 96 {
+		t.Fatal("unexpected script set", len(z.File), len(scripts))
 	}
-	last := f.data.Dataset.Bars[len(f.data.Dataset.Bars)-1]
-	d.Claims = []record.NumberClaim{{CallID: barsID, Field: "close", Value: s.Expected.LastClose, Unit: "USDT/" + scope.Symbol[:len(scope.Symbol)-4], Subject: scope.Symbol, ObservedAt: last.CloseTime}}
-	if profile == "news" && len(s.Expected.Articles) > 0 {
-		idx := 0
-		if actor == record.Counter && len(s.Expected.Articles) > 1 {
-			idx = 1
-		}
-		d.Citations = []tools.NewsCitation{{EvidenceID: s.Expected.Articles[idx]}}
-	}
-	if actor != record.Counter {
-		switch c.Fault {
-		case "unsupported_unit":
-			d.Claims[0].Unit = "shares"
-		case "provider_error":
-			v := research.ModelTurn{HTTPStatus: 429, ExpectToolReplies: replies, Response: rawJSON(t, map[string]any{"error": map[string]string{"message": "frozen service unavailable"}, "usage": research.Usage{Input: 7, Total: 7}})}
-			return append(turns, v)
-		case "format_repair":
-			bad := assistantTurn(t, "stop", map[string]any{"content": "{}"}, research.Usage{Input: 80, Output: 20, Total: 100})
-			bad.ExpectToolReplies = replies
-			turns = append(turns, bad)
-			replies = nil
-		}
-	}
-	final := decisionTurn(t, d)
-	final.ExpectToolReplies = replies
-	return append(turns, final)
+	return scripts
 }
 
 func comparisonReason(c comparisonCase, arm string) string {
@@ -203,8 +199,6 @@ func emittedDecision(t *testing.T, raw json.RawMessage) (record.Decision, bool) 
 	if err := json.Unmarshal(raw, &packet); err != nil || len(packet.Choices) != 1 {
 		t.Fatal("invalid frozen completion", err)
 	}
-	var d record.Decision
-	b := []byte(packet.Choices[0].Message.Content)
-	ok := config.Decode(b, &d) == nil && d.Validate() == nil && len(d.Missing) <= 8
-	return d, ok
+	d, err := research.DecodeDecision(packet.Choices[0].Message.Content)
+	return d, err == nil
 }

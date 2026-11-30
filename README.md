@@ -21,6 +21,8 @@ make demo-console
 
 执行 `make test-corpus` 可重放 24 份完整研究快照与 30 个分类来源诱导样本。每次运行均生成逐例报告和原始证据，开发集与冻结集按事件隔离。[样本与核对步骤](docs/research-corpus.md)
 
+运行 `make test-agent-comparison` 可在同一批快照上对照单 Agent 与双 Agent，查看每例的实际调用、费用、证据支持率、终态耗时和独立风控误拒。[评测协议](docs/agent-comparison.md) · [对照结果](docs/verification/M6-T03.md)
+
 ## 调用只读研究工具
 
 `bin/fin-agent serve-research-mcp` 提供已收盘 K 线、报价、归档新闻、账户快照和固定指标五个 MCP 工具。研究截止时间、账户和可用快照由服务端绑定。运行 `make test-research-tools` 可通过官方客户端复现历史读取、权限和计算结果。仓库附带可直接用于 24 根 BTCUSDT 回放夹具的绑定文件。[启动示例与工具参数](docs/research-tools.md)
