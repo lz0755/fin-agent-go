@@ -78,15 +78,18 @@ func (f *replayTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, errors.New("INVALID_FIXTURE_REQUEST")
 	}
 	var input struct {
-		Model    string `json:"model"`
-		Max      int    `json:"max_completion_tokens"`
+		Model  string `json:"model"`
+		Max    int    `json:"max_completion_tokens"`
+		Format struct {
+			Type string `json:"type"`
+		} `json:"response_format"`
 		Messages []struct {
 			Role    string
 			Content json.RawMessage
 			CallID  string `json:"tool_call_id"`
 		} `json:"messages"`
 	}
-	if json.Unmarshal(data, &input) != nil || input.Model != singleModel || input.Max < 1 || input.Max > 30000 {
+	if json.Unmarshal(data, &input) != nil || input.Model != singleModel || input.Format.Type != singleFormat || input.Max < 1 || input.Max > 30000 {
 		return nil, errors.New("INVALID_FIXTURE_REQUEST")
 	}
 	f.mu.Lock()
@@ -153,7 +156,7 @@ func fixtureChat(ctx context.Context, f ModelFixture, p Policy, definitions []*s
 	transport := &replayTransport{turns: f.turns}
 	m, err := openai.NewChatModel(ctx, &openai.ChatModelConfig{Model: singleModel, BaseURL: "https://research-fixture.invalid/v1", APIKey: "offline-fixture",
 		HTTPClient:          &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		MaxCompletionTokens: new(int(p.OutputCap)), ResponseFormat: &openai.ChatCompletionResponseFormat{Type: openai.ChatCompletionResponseFormatTypeJSONObject}})
+		MaxCompletionTokens: new(int(p.OutputCap)), ResponseFormat: &openai.ChatCompletionResponseFormat{Type: singleFormat}})
 	if err != nil {
 		return nil, err
 	}

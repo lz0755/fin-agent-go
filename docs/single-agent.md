@@ -26,7 +26,7 @@ bin/fin-agent -config deploy/replay.json research-run research-demo
 | 日、月预算 | 两个研究任务及其分支共同使用部署的 UTC 自然日、自然月账本，归属日取自调用预留时刻。离线配置的演示上限为每日 1 美元、每月 10 美元。 |
 | 演示单价 | 输入 1,000 纳美元/Token，输出 3,000 纳美元/Token，本地归档工具每次 0 纳美元。价格版本、日期、合成标记与运行输入一起冻结。 |
 
-调用记录先保存估算和最大输出。收到有效用量后，`actual_input_tokens`、`actual_output_tokens`、`usage_basis=PROVIDER` 给出夹具模拟的服务端回执；即使请求失败或实际用量越过限额，也保存这笔用量。缺失或无效回执按原预留保守核算，`usage_basis=ESTIMATED`，实际 Token 字段为空。`totals.model_calls_without_usage` 指出仍按预留量核算的模型调用数。超限时可读取此前取得的观察和费用。[预算配置](../deploy/research-budget.json) · [离线价格表](../internal/research/fixture-prices-v1.json)
+每次运行保存适配器名称、模型 ID、响应格式、系统提示词版本与 SHA-256、绑定及价格表。调用记录先保存估算和最大输出。收到有效用量后，`actual_input_tokens`、`actual_output_tokens`、`usage_basis=PROVIDER` 给出夹具模拟的服务端回执；即使请求失败或实际用量越过限额，也保存这笔用量。缺失或无效回执按原预留保守核算，`usage_basis=ESTIMATED`，实际 Token 字段为空。`totals.model_calls_without_usage` 指出仍按预留量核算的模型调用数。超限时可读取此前取得的观察和费用。[预算配置](../deploy/research-budget.json) · [离线价格表](../internal/research/fixture-prices-v1.json)
 
 ## 结果、取消与重启
 

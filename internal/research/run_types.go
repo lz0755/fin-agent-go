@@ -10,11 +10,14 @@ import (
 	"time"
 
 	"github.com/lz0755/fin-agent-go/internal/config"
+	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/tools"
 )
 
 const (
 	singleModel    = "fixture-model-v1"
+	singleProvider = "eino-openai-replay"
+	singleFormat   = "json_object"
 	singleWorkflow = "single-agent/v1"
 	promptVersion  = "single-research/v1"
 	singleActor    = "single"
@@ -74,14 +77,17 @@ type Prices struct {
 var fixtureRates []byte
 
 type Spec struct {
-	Layer       string      `json:"layer"`
-	Model       string      `json:"model"`
-	Workflow    string      `json:"workflow_version"`
-	Prompt      string      `json:"prompt_version"`
-	FixtureHash string      `json:"model_fixture_sha256"`
-	Scope       tools.Scope `json:"bindings"`
-	Policy      Policy      `json:"budget"`
-	Prices      Prices      `json:"prices"`
+	Layer          string      `json:"layer"`
+	Provider       string      `json:"provider"`
+	Model          string      `json:"model"`
+	ResponseFormat string      `json:"response_format"`
+	Workflow       string      `json:"workflow_version"`
+	Prompt         string      `json:"prompt_version"`
+	PromptHash     string      `json:"system_prompt_sha256"`
+	FixtureHash    string      `json:"model_fixture_sha256"`
+	Scope          tools.Scope `json:"bindings"`
+	Policy         Policy      `json:"budget"`
+	Prices         Prices      `json:"prices"`
 }
 
 func newSpec(scope tools.Scope, p Policy, fixtureHash string) (Spec, error) {
@@ -89,7 +95,8 @@ func newSpec(scope tools.Scope, p Policy, fixtureHash string) (Spec, error) {
 	if err := config.Decode(fixtureRates, &prices); err != nil {
 		return Spec{}, err
 	}
-	return Spec{Layer: "A", Model: singleModel, Workflow: singleWorkflow, Prompt: promptVersion,
+	return Spec{Layer: "A", Provider: singleProvider, Model: singleModel, ResponseFormat: singleFormat, Workflow: singleWorkflow, Prompt: promptVersion,
+		PromptHash:  evidence.Hash([]byte(singlePrompt)),
 		FixtureHash: fixtureHash, Scope: scope, Policy: p, Prices: prices}, p.validate()
 }
 

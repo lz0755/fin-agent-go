@@ -108,7 +108,7 @@ func TestSingleAgentRecordedLoop(t *testing.T) {
 		t.Fatalf("run=%s totals=%+v outcome=%+v calls=%d", r.Status, r.Totals, r.Result, len(r.Calls))
 	}
 	if len(r.Result.EvidenceIDs) != 1 || !slices.Equal(r.Result.EvidenceIDs, []string{"a708aa8b840c468fd39b89b27278781d1846964269b299fae4526b772a7b1ddc"}) ||
-		r.Calls[1].Name != tools.Quote || r.Calls[2].Name != tools.Search || r.Spec.Prices.Version != "fixture-prices/v1" || !r.Spec.Prices.Synthetic || len(r.Spec.FixtureHash) != 64 {
+		r.Calls[1].Name != tools.Quote || r.Calls[2].Name != tools.Search || r.Spec.Provider != "eino-openai-replay" || r.Spec.ResponseFormat != "json_object" || len(r.Spec.PromptHash) != 64 || r.Spec.Prices.Version != "fixture-prices/v1" || !r.Spec.Prices.Synthetic || len(r.Spec.FixtureHash) != 64 {
 		t.Fatal(r.Result, r.Spec)
 	}
 	var search struct {
