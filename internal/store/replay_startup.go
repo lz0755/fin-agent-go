@@ -7,12 +7,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/lz0755/fin-agent-go/internal/broker"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/ledger"
 	"github.com/lz0755/fin-agent-go/internal/proposal"
-	"github.com/shopspring/decimal"
 )
 
 var ErrStartupReconciliation = errors.New("STARTUP_RECONCILIATION_REQUIRED")
@@ -25,7 +23,8 @@ type StartupCheck struct {
 }
 
 func (r StartupCheck) allows(side string, accountAsOf int64) bool {
-	return r.Result == "CONSISTENT" || (side == "SELL" && r.Result == "TRADES_AWAITING_LEDGER" && r.SnapshotAt == accountAsOf)
+	return r.Result == "CONSISTENT" || (r.SnapshotAt == accountAsOf &&
+		(r.Result == "FILLS_RECONCILED" || (side == "SELL" && r.Result == "FEE_RECONCILIATION_REQUIRED")))
 }
 
 // ReconcileStartup compares two independent ledgers before enabling new sends.
@@ -87,7 +86,7 @@ func (s *ReplaySender) reconcileStartup(ctx context.Context) (StartupCheck, erro
 			if _, err = local.Value(config.Replay, local.ObservedAt); err != nil {
 				return evidence.ErrCorrupt
 			}
-			report.Result, err = s.compareInventory(ctx, tx, local, external, report.CheckedAt)
+			report.Result, err = s.compareInventory(ctx, tx, local, external, report.CheckedAt, checkID)
 			if err != nil {
 				return err
 			}
@@ -112,137 +111,4 @@ func (s *ReplaySender) reconcileStartup(ctx context.Context) (StartupCheck, erro
 type inventoryOrderKey struct {
 	symbol string
 	id     int64
-}
-
-func (s *ReplaySender) compareInventory(ctx context.Context, tx pgx.Tx, local ledger.Snapshot, v broker.ReplayInventory, at int64) (string, error) {
-	if v.OpenOrders == nil || v.Fills == nil || len(v.Balances) == 0 {
-		return "INVALID_INVENTORY", nil
-	}
-	remote := local
-	remote.Balances = v.Balances
-	remote.OpenOrders = make([]ledger.Order, 0, len(v.OpenOrders))
-	open := make(map[inventoryOrderKey]broker.ExternalOrder, len(v.OpenOrders))
-	for _, o := range v.OpenOrders {
-		if o.Scope != s.scope {
-			return "INVENTORY_SCOPE_MISMATCH", nil
-		}
-		var eventID int64
-		err := tx.QueryRow(ctx, `SELECT x.event_id FROM intent_order_mappings m JOIN outbox x USING(intent_id)
-            WHERE m.mode=$1 AND m.account_id=$2 AND m.epoch=$3 AND m.symbol=$4 AND m.external_order_id=$5`,
-			s.binding.Environment, s.scope.AccountID, s.scope.Epoch, o.Symbol, o.ID).Scan(&eventID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "UNMAPPED_OPEN_ORDER", nil
-		}
-		if err != nil {
-			return "", err
-		}
-		c, err := s.selection(ctx, tx, eventID)
-		if err != nil {
-			return "", err
-		}
-		if c.intent.State != "ACKNOWLEDGED" || !matchesDispatch(s.scope, c.order, o) {
-			return "ORDER_EVIDENCE_CONFLICT", nil
-		}
-		open[inventoryOrderKey{o.Symbol, o.ID}] = o
-		remote.OpenOrders = append(remote.OpenOrders, o.Order)
-	}
-	if _, err := remote.Value(config.Replay, local.ObservedAt); err != nil {
-		return "INVALID_INVENTORY", nil
-	}
-	totals, problem := inventoryTradeTotals(s.scope, v.Fills, open)
-	if problem != "" {
-		return problem, nil
-	}
-	if problem, err := s.checkStoredOrders(ctx, tx, open, totals); err != nil || problem != "" {
-		return problem, err
-	}
-	if remote.BusinessHash() != local.BusinessHash() {
-		return "ACCOUNT_DIFFERENCE", nil
-	}
-	if _, err := local.Value(config.Replay, at); err != nil {
-		return "ACCOUNT_NOT_FRESH", nil
-	}
-	// Matched balances and order quantities support a verified reduction. Increasing
-	// exposure still needs per-trade settlement rather than a cumulative receipt.
-	if len(v.Fills) > 0 {
-		return "TRADES_AWAITING_LEDGER", nil
-	}
-	return "CONSISTENT", nil
-}
-
-func inventoryTradeTotals(scope broker.Scope, fills []broker.Fill, open map[inventoryOrderKey]broker.ExternalOrder) (map[inventoryOrderKey]decimal.Decimal, string) {
-	totals := make(map[inventoryOrderKey]decimal.Decimal)
-	seenTrades := make(map[inventoryOrderKey]bool)
-	for _, f := range fills {
-		_, ep := evidence.ParseAmount(f.Price, false)
-		quantity, eq := evidence.ParseAmount(f.Quantity, false)
-		_, ec := evidence.ParseAmount(f.Commission, true)
-		key, trade := inventoryOrderKey{f.Symbol, f.OrderID}, inventoryOrderKey{f.Symbol, f.TradeID}
-		if f.Scope != scope || !evidence.Symbol(f.Symbol) || f.OrderID < 1 || f.TradeID < 1 || f.CommissionAsset == "" || ep != nil || eq != nil || ec != nil || seenTrades[trade] {
-			return nil, "INVALID_INVENTORY"
-		}
-		seenTrades[trade] = true
-		totals[key] = totals[key].Add(quantity)
-	}
-	for key, o := range open {
-		done, _ := evidence.ParseAmount(o.Executed, true) // validated by matchesDispatch
-		if !done.Equal(totals[key]) {
-			return nil, "MISSING_TRADE_EVIDENCE"
-		}
-	}
-	return totals, ""
-}
-
-func (s *ReplaySender) checkStoredOrders(ctx context.Context, tx pgx.Tx, open map[inventoryOrderKey]broker.ExternalOrder, totals map[inventoryOrderKey]decimal.Decimal) (string, error) {
-	rows, err := tx.Query(ctx, `SELECT m.symbol,m.external_order_id,e.facts FROM approvals a JOIN proposal_heads h USING(proposal_id)
-        JOIN order_intents i USING(approval_id) LEFT JOIN intent_order_mappings m ON m.intent_id=i.intent_id
-        AND (m.mode,m.account_id,m.epoch)=(h.mode,h.account_id,h.epoch)
-        LEFT JOIN replay_dispatch_events e ON e.intent_id=i.intent_id AND e.to_state='ACKNOWLEDGED'
-        WHERE h.epoch=$1 AND i.state='ACKNOWLEDGED'`, s.scope.Epoch)
-	if err != nil {
-		return "", err
-	}
-	defer rows.Close()
-	known := make(map[inventoryOrderKey]bool)
-	for rows.Next() {
-		var symbol *string
-		var id *int64
-		var raw []byte
-		if err = rows.Scan(&symbol, &id, &raw); err != nil {
-			return "", err
-		}
-		var previous broker.ExternalOrder
-		if symbol == nil || id == nil || config.Decode(raw, &previous) != nil || previous.Scope != s.scope || previous.Symbol != *symbol || previous.ID != *id {
-			return "LOCAL_ORDER_UNCONFIRMED", nil
-		}
-		key := inventoryOrderKey{*symbol, *id}
-		known[key] = true
-		done, err := evidence.ParseAmount(previous.Executed, true)
-		if err != nil {
-			return "", evidence.ErrCorrupt
-		}
-		if done.GreaterThan(totals[key]) {
-			return "MISSING_TRADE_EVIDENCE", nil
-		}
-		_, live := open[key]
-		switch previous.Status {
-		case "FILLED", "CANCELED", "EXPIRED", "EXPIRED_IN_MATCH":
-			if live || !done.Equal(totals[key]) {
-				return "ORDER_EVIDENCE_CONFLICT", nil
-			}
-		default:
-			if !live && totals[key].IsZero() {
-				return "LOCAL_ORDER_UNCONFIRMED", nil
-			}
-		}
-	}
-	if err = rows.Err(); err != nil {
-		return "", err
-	}
-	for key := range totals {
-		if !known[key] {
-			return "UNMAPPED_TRADE", nil
-		}
-	}
-	return "", nil
 }

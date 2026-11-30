@@ -1,0 +1,19 @@
+[
+  {
+    "side":"BUY",
+    "trades":[
+      {"quantity":"0.2","price":"99","commission":"0.0198","asset":"USDT","booked":"0.2","hold":"40.04","free_cash":"0.2402","locked_cash":"40","free_btc":"0.2","locked_btc":"0","cash_delta":"-19.8198","btc_delta":"0.2"},
+      {"quantity":"0.2","price":"98","commission":"0.0002","asset":"BTC","booked":"0.4","hold":"20.02","free_cash":"0.6402","locked_cash":"20","free_btc":"0.3998","locked_btc":"0","cash_delta":"-39.4198","btc_delta":"0.3998"},
+      {"quantity":"0.2","price":"100","commission":"0.02","asset":"USDT","booked":"0.6","hold":"0","free_cash":"0.6202","locked_cash":"0","free_btc":"0.5998","locked_btc":"0","cash_delta":"-59.4398","btc_delta":"0.5998"}
+    ],
+    "final_nav":"1000.5402","final_pnl":"0.5402"
+  },
+  {
+    "side":"SELL",
+    "trades":[
+      {"quantity":"0.4","price":"101","commission":"0.0404","asset":"USDT","booked":"0.4","hold":"0.6","free_cash":"940.3596","locked_cash":"0","free_btc":"0","locked_btc":"0.6","cash_delta":"40.3596","btc_delta":"-0.4"},
+      {"quantity":"0.6","price":"102","commission":"0.0612","asset":"USDT","booked":"1","hold":"0","free_cash":"1001.4984","locked_cash":"0","free_btc":"0","locked_btc":"0","cash_delta":"101.4984","btc_delta":"-1"}
+    ],
+    "final_nav":"1001.4984","final_pnl":"1.4984"
+  }
+]

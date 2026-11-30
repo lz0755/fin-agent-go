@@ -181,28 +181,28 @@ func TestReplayReconciliationMappedAndFilled(t *testing.T) {
 		t.Fatal(v)
 	}
 	r, err := s.ReconcileStartup(ctx)
-	if err != nil || r.Result != "TRADES_AWAITING_LEDGER" {
+	if err != nil || r.Result != "FILLS_RECONCILED" {
 		t.Fatal(r, err)
 	}
-	f.check(t, senderRows{"ACKNOWLEDGED", 1, 1, 1, 1, "60.06"}, 1, 1, 1, 0)
+	f.check(t, senderRows{"ACKNOWLEDGED", 1, 1, 1, 1, "40.04"}, 1, 1, 1, 0)
 	// Current independent balances and the outstanding buy are both verified. A
-	// manual reduction may sell 0.1 of the observed 0.2 BTC while settlement is pending.
+	// manual reduction may sell 0.1 of the observed 0.2 BTC after the fill has settled.
 	f.a.book.Now = f.cfg.Now
 	sell := f.a.expectDecision(t, f.a.create(t, "verified-reduction", atPar("SELL", "0.1")), risk.Allow)
-	// Even a newer local observation needs its own proof before use during pending settlement.
+	// Even a newer local observation needs its own proof before using the settled balance.
 	observeInventory(t, &f)
 	if _, err = s.NextReady(ctx); !errors.Is(err, store.ErrStartupReconciliation) {
 		t.Fatal("used obsolete balance proof", err)
 	}
 	r, err = s.ReconcileStartup(ctx)
-	if err != nil || r.Result != "TRADES_AWAITING_LEDGER" {
+	if err != nil || r.Result != "FILLS_RECONCILED" {
 		t.Fatal(r, err)
 	}
 	sent, err := s.NextReady(ctx)
 	if err != nil || sent.ID != sell.ID || sent.State != "ACKNOWLEDGED" {
 		t.Fatal(sent, err)
 	}
-	t.Log("inventory_open=1 mapped=true fill_qty=0.2 fill_price=99 actual_free_usdt=0.26 actual_locked_usdt=40 base_btc=0.2 trade_evidence_preserved=true local_hold=60.06")
+	t.Log("inventory_open=1 mapped=true fill_qty=0.2 fill_price=99 actual_free_usdt=0.26 actual_locked_usdt=40 base_btc=0.2 local_trade_booked=true local_hold=40.04")
 }
 
 func TestReplayReconciliationResolvedNeedsAccountProof(t *testing.T) {

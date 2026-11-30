@@ -47,6 +47,8 @@ type View struct {
 
 var assetPattern = regexp.MustCompile(`^[A-Z0-9]{1,32}$`)
 
+func ValidAsset(asset string) bool { return assetPattern.MatchString(asset) }
+
 func (s Snapshot) Value(mode config.Mode, asOf int64) (View, error) {
 	v := View{Managed: []Position{}, Outside: []Balance{}}
 	if mode.Venue() == "" || s.Venue != mode.Venue() {
@@ -76,7 +78,7 @@ func (s Snapshot) Value(mode config.Mode, asOf int64) (View, error) {
 	seen := map[string]bool{}
 	nav := decimal.Zero
 	for _, b := range s.Balances {
-		if !assetPattern.MatchString(b.Asset) || seen[b.Asset] {
+		if !ValidAsset(b.Asset) || seen[b.Asset] {
 			return v, evidence.ErrInvalid
 		}
 		seen[b.Asset] = true

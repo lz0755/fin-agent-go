@@ -52,7 +52,11 @@ func (s *ReplaySender) RunReconciliation(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if !errors.Is(step.outcome, ErrLookupNotDue) {
+		read, err := s.SyncDeliveries(ctx)
+		if err != nil {
+			return err
+		}
+		if !errors.Is(step.outcome, ErrLookupNotDue) || read == 100 {
 			continue
 		}
 		// Cap idle polling so that newly enqueued intents are discovered within one second.
@@ -74,7 +78,22 @@ func (s *ReplaySender) RunReconciliation(ctx context.Context) error {
 func (s *ReplaySender) refreshBlockedAccount(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.startup.Result == "CONSISTENT" || s.now().UnixMilli()-s.startup.CheckedAt < 30000 {
+	if s.startup.Result == "EVENT_EVIDENCE_CONFLICT" || s.startup.Result == "EVENT_READ_UNAVAILABLE" {
+		return nil
+	}
+	if s.startup.Result != "CONSISTENT" {
+		var current int64
+		if err := s.withAccount(ctx, func(ctx context.Context, tx pgx.Tx, _ int64) error {
+			return tx.QueryRow(ctx, "SELECT max(observed_at) FROM account_snapshots WHERE epoch=$1", s.scope.Epoch).Scan(&current)
+		}); err != nil {
+			return err
+		}
+		if current != s.startup.SnapshotAt {
+			_, err := s.reconcileStartup(ctx)
+			return err
+		}
+	}
+	if s.now().UnixMilli()-s.startup.CheckedAt < 30000 {
 		return nil
 	}
 	_, err := s.reconcileStartup(ctx)

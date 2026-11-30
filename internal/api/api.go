@@ -110,6 +110,14 @@ func (s Server) Handler(token string) (http.Handler, error) {
 		}
 		respond(w, 200, state)
 	})
+	mux.HandleFunc("GET /api/fills", func(w http.ResponseWriter, r *http.Request) {
+		report, err := s.Accounts.Fills(r.Context())
+		if err != nil {
+			problem(w, err)
+			return
+		}
+		respond(w, http.StatusOK, report)
+	})
 	mux.HandleFunc("GET /api/reconciliation", func(w http.ResponseWriter, r *http.Request) {
 		report, err := s.Accounts.Reconciliation(r.Context())
 		if err != nil {
