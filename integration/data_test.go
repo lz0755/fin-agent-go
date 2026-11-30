@@ -184,6 +184,26 @@ func TestA26PortfolioAndBaseline(t *testing.T) {
 	if err != nil || next.Baseline.NAV != "34400" || next.Epoch != initial.Epoch || next.Baseline.Start != s.ObservedAt {
 		t.Fatal(next, err)
 	}
+	// Model an already confirmed epoch transition in the test database. The
+	// service has no operator reset command in M1. An archived baseline must
+	// remain auditable and must never surface as the current account.
+	if _, err = accounts.Pool.Exec(ctx, "UPDATE account_epochs SET active=false WHERE epoch=$1", initial.Epoch); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = accounts.Current(ctx); !errors.Is(err, evidence.ErrMissing) {
+		t.Fatal("returned archived account", err)
+	}
+	if err = accounts.Record(ctx, s, s.ObservedAt, false); err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := accounts.Current(ctx)
+	if err != nil || fresh.Epoch == initial.Epoch || fresh.Version != 1 || fresh.Baseline.Start != s.ObservedAt {
+		t.Fatal(fresh, err)
+	}
+	var retained string
+	if err = accounts.Pool.QueryRow(ctx, "SELECT nav::text FROM daily_baselines WHERE epoch=$1 AND start_at=$2", initial.Epoch, initial.Baseline.Start).Scan(&retained); err != nil || retained != "35000" {
+		t.Fatal("archived baseline lost", err)
+	}
 	t.Logf("epoch=%d nav=%s outside=%s initial_btc=%s pnl=%s next_day_start=%d", initial.Epoch, initial.Valuation.NAV, initial.Valuation.Outside[0].Asset, initial.Valuation.Managed[1].Value, *after.DayPnL, next.Baseline.Start)
 }
 func TestReadAPIAndNewsReplay(t *testing.T) {

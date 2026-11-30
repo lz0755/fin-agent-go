@@ -50,7 +50,7 @@ func (a Accounts) Record(ctx context.Context, s ledger.Snapshot, asOf int64, rec
 			return err
 		}
 		var epoch int64
-		if err := tx.QueryRow(ctx, "SELECT epoch FROM account_epochs WHERE mode=$1 AND account_id=$2 FOR UPDATE", a.Mode, a.AccountID).Scan(&epoch); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT epoch FROM account_epochs WHERE mode=$1 AND account_id=$2 AND active FOR UPDATE", a.Mode, a.AccountID).Scan(&epoch); err != nil {
 			return err
 		}
 		var latest, version int64
@@ -103,7 +103,7 @@ func (a Accounts) Current(ctx context.Context) (AccountState, error) {
 	FROM account_epochs e JOIN account_snapshots s USING(mode,account_id,epoch)
 	LEFT JOIN daily_baselines b ON b.mode=s.mode AND b.account_id=s.account_id AND b.epoch=s.epoch
 	AND b.utc_day=(to_timestamp(s.observed_at/1000.0) AT TIME ZONE 'UTC')::date
-	WHERE e.mode=$1 AND e.account_id=$2 ORDER BY s.observed_at DESC LIMIT 1`, a.Mode, a.AccountID).Scan(&r.Epoch, &r.Version, &raw, &start, &baselineNAV)
+	WHERE e.mode=$1 AND e.account_id=$2 AND e.active ORDER BY s.observed_at DESC LIMIT 1`, a.Mode, a.AccountID).Scan(&r.Epoch, &r.Version, &raw, &start, &baselineNAV)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, evidence.ErrMissing
 	}
