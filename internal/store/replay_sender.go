@@ -22,11 +22,16 @@ var (
 	ErrRecoveryRequired = errors.New("RECOVERY_REQUIRED")
 )
 
-// ReplayOrderClient exposes only the two venue capabilities needed by this worker.
-type ReplayOrderClient interface {
+// ReplayReadClient exposes only fixture observations for a server-bound account and epoch.
+type ReplayReadClient interface {
 	Scope() broker.Scope
-	Submit(context.Context, broker.LimitOrder) (broker.ExternalOrder, error)
 	Lookup(context.Context, broker.OrderRef) (broker.ExternalOrder, error)
+	Inventory(context.Context) (broker.ReplayInventory, error)
+}
+
+type ReplayOrderClient interface {
+	ReplayReadClient
+	Submit(context.Context, broker.LimitOrder) (broker.ExternalOrder, error)
 }
 
 type ReplaySenderConfig struct {
@@ -43,16 +48,35 @@ type ReplaySender struct {
 	mu      sync.Mutex
 	conn    *pgx.Conn
 	dir     *os.File
-	venue   ReplayOrderClient
+	venue   ReplayReadClient
+	submit  func(context.Context, broker.LimitOrder) (broker.ExternalOrder, error)
 	scope   broker.Scope
 	binding proposal.Binding
 	rules   func(string) (proposal.RuleSnapshot, error)
 	now     func() time.Time
+	startup StartupCheck
 }
 
 func OpenReplaySender(ctx context.Context, cfg ReplaySenderConfig, venue ReplayOrderClient) (*ReplaySender, error) {
+	if venue == nil || cfg.Rules == nil {
+		return nil, evidence.ErrScope
+	}
+	return openReplayWorker(ctx, cfg, venue, venue.Submit)
+}
+
+// RunReplayReads operates the same single-host owner as the dispatcher with only read capabilities.
+func RunReplayReads(ctx context.Context, accounts Accounts, dir string, client ReplayReadClient) error {
+	s, err := openReplayWorker(ctx, ReplaySenderConfig{Accounts: accounts, RuntimeDir: dir}, client, nil)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	return s.RunReconciliation(ctx)
+}
+
+func openReplayWorker(ctx context.Context, cfg ReplaySenderConfig, venue ReplayReadClient, submit func(context.Context, broker.LimitOrder) (broker.ExternalOrder, error)) (*ReplaySender, error) {
 	a := cfg.Accounts
-	if venue == nil || a.Mode != config.Replay || a.Pool == nil || !config.ValidIdentifier(a.AccountID) || cfg.Rules == nil || !filepath.IsAbs(cfg.RuntimeDir) {
+	if venue == nil || a.Mode != config.Replay || a.Pool == nil || !config.ValidIdentifier(a.AccountID) || !filepath.IsAbs(cfg.RuntimeDir) {
 		return nil, evidence.ErrScope
 	}
 	if err := requireLocalDatabase(a.Pool.Config().ConnConfig); err != nil {
@@ -66,7 +90,7 @@ func OpenReplaySender(ctx context.Context, cfg ReplaySenderConfig, venue ReplayO
 	if err != nil {
 		return nil, err
 	}
-	s := &ReplaySender{dir: dir, venue: venue, scope: scope, binding: proposal.Binding{AccountID: a.AccountID, Epoch: scope.Epoch, Environment: a.Mode}, rules: cfg.Rules, now: cfg.Now}
+	s := &ReplaySender{dir: dir, venue: venue, submit: submit, scope: scope, binding: proposal.Binding{AccountID: a.AccountID, Epoch: scope.Epoch, Environment: a.Mode}, rules: cfg.Rules, now: cfg.Now}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -100,7 +124,7 @@ func OpenReplaySender(ctx context.Context, cfg ReplaySenderConfig, venue ReplayO
 		err = ErrSenderOwned
 		return nil, err
 	}
-	if err = s.withRecoveredAccount(ctx, nil); err != nil {
+	if _, err = s.ReconcileStartup(ctx); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -111,6 +135,11 @@ func (s *ReplaySender) Close() {
 	defer s.mu.Unlock()
 	if s.conn != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		// A client-side close can return before PostgreSQL processes the disconnect.
+		// Confirm unlock on this dedicated session while the host directory is still locked.
+		if !s.conn.IsClosed() {
+			_, _ = s.conn.Exec(ctx, "SELECT pg_advisory_unlock_all()")
+		}
 		_ = s.conn.Close(ctx)
 		cancel()
 		s.conn = nil
@@ -202,9 +231,16 @@ func (s *ReplaySender) recoverAbandoned(ctx context.Context, tx pgx.Tx, version 
 		INSERT INTO replay_dispatch_events(intent_id,from_state,to_state,reason,recorded_at,portfolio_version)
 		SELECT intent_id,'DISPATCHING','SUBMISSION_UNKNOWN','ABANDONED_DISPATCH',$4,$5 FROM recovered`,
 		s.binding.Environment, s.scope.AccountID, s.scope.Epoch, at, version)
-	if err != nil || tag.RowsAffected() == 0 {
+	if err != nil {
 		return version, err
 	}
-	_, err = tx.Exec(ctx, "UPDATE account_epochs SET portfolio_version=portfolio_version+1 WHERE epoch=$1", s.scope.Epoch)
-	return version + 1, err
+	if tag.RowsAffected() > 0 {
+		if _, err = tx.Exec(ctx, "UPDATE account_epochs SET portfolio_version=portfolio_version+1 WHERE epoch=$1", s.scope.Epoch); err != nil {
+			return version, err
+		}
+		version++
+	}
+	_, err = tx.Exec(ctx, `UPDATE replay_unknown_schedule SET escalated_at=$2
+	    WHERE epoch=$1 AND resolved_at IS NULL AND escalated_at IS NULL AND unknown_since<$2::bigint-60000`, s.scope.Epoch, at)
+	return version, err
 }

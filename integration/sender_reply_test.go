@@ -62,12 +62,14 @@ func TestReplaySenderAmbiguousRepliesKeepReserve(t *testing.T) {
 			if !errors.Is(err, broker.ErrOutcomeUnknown) || i.State != "SUBMISSION_UNKNOWN" {
 				t.Fatal(i, err)
 			}
+			f.clock.Add(1000)
 			i, err = s.LookupUnknown(t.Context(), f.event)
 			if !errors.Is(err, evidence.ErrConflict) || i.State != "SUBMISSION_UNKNOWN" {
 				t.Fatal(i, err)
 			}
 			f.check(t, senderRows{"SUBMISSION_UNKNOWN", 1, 1, 1, 0, "60.06"}, 1, 1, 1, 1)
 			v.afterLookup = nil
+			f.clock.Add(2000)
 			i, err = s.LookupUnknown(t.Context(), f.event)
 			if err != nil || i.State != "ACKNOWLEDGED" {
 				t.Fatal(i, err)
@@ -121,6 +123,7 @@ func TestReplaySenderChecksExistingMapping(t *testing.T) {
 				if err != nil || i.State != "SUBMISSION_UNKNOWN" {
 					t.Fatal(i, err)
 				}
+				f.clock.Add(1000)
 				if _, err = s.LookupUnknown(t.Context(), f.event); !errors.Is(err, evidence.ErrConflict) {
 					t.Fatal(err)
 				}

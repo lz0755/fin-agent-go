@@ -52,9 +52,8 @@ func (c discardReplyConn) Read(b []byte) (int, error) {
 	return n, err
 }
 
-func TestReplaySenderLostCommitReply(t *testing.T) {
-	f := newSenderFixture(t, "BUY", fakebroker.Script{})
-	var fault commitReplyLoss
+func commitFaultPool(t *testing.T, f senderFixture, fault *commitReplyLoss) *pgxpool.Pool {
+	t.Helper()
 	cfg := f.a.book.Pool.Config()
 	cfg.MinConns, cfg.MaxConns = 0, 1
 	dial := cfg.ConnConfig.DialFunc
@@ -63,14 +62,21 @@ func TestReplaySenderLostCommitReply(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		return discardReplyConn{c, &fault}, nil
+		return discardReplyConn{c, fault}, nil
 	}
-	cfg.ConnConfig.Tracer = &fault
+	cfg.ConnConfig.Tracer = fault
 	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
+	return pool
+}
+
+func TestReplaySenderLostCommitReply(t *testing.T) {
+	f := newSenderFixture(t, "BUY", fakebroker.Script{})
+	var fault commitReplyLoss
+	pool := commitFaultPool(t, f, &fault)
 	f.cfg.Accounts.Pool = pool
 	first := f.open(t)
 	fault.armed.Store(true)
@@ -89,6 +95,7 @@ func TestReplaySenderLostCommitReply(t *testing.T) {
 	if err != nil || i.State != "SUBMISSION_UNKNOWN" {
 		t.Fatal(i, err)
 	}
+	f.clock.Add(1000)
 	i, err = recovered.LookupUnknown(t.Context(), f.event)
 	if !errors.Is(err, broker.ErrOrderNotFound) || i.State != "SUBMISSION_UNKNOWN" {
 		t.Fatal(i, err)
@@ -129,6 +136,9 @@ func TestReplaySenderPriorOutcomeFailure(t *testing.T) {
 	snapshot.Balances[0].Free = "500"
 	snapshot.ObservedAt++
 	if err := f.a.accounts.Record(t.Context(), snapshot, snapshot.ObservedAt, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.exchange.SetOpeningBalances(t.Context(), snapshot.Balances); err != nil {
 		t.Fatal(err)
 	}
 	f.a.book.Now = replayClock(snapshot.ObservedAt)

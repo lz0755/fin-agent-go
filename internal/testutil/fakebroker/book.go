@@ -62,13 +62,14 @@ type entry struct {
 }
 
 type state struct {
-	SubmitReceipts int                 `json:"submit_receipts"`
-	CancelReceipts int                 `json:"cancel_receipts"`
-	Lookups        int                 `json:"lookups"`
-	TradeCount     int64               `json:"trade_count"`
-	Orders         []entry             `json:"orders"`
-	Events         []broker.OrderEvent `json:"events"`
-	Deliveries     []int64             `json:"deliveries"` // ordered list of immutable event IDs
+	OpeningBalances []ledger.Balance    `json:"opening_balances,omitempty"`
+	SubmitReceipts  int                 `json:"submit_receipts"`
+	CancelReceipts  int                 `json:"cancel_receipts"`
+	Lookups         int                 `json:"lookups"`
+	TradeCount      int64               `json:"trade_count"`
+	Orders          []entry             `json:"orders"`
+	Events          []broker.OrderEvent `json:"events"`
+	Deliveries      []int64             `json:"deliveries"` // ordered list of immutable event IDs
 }
 
 const key = "venue=$1 AND account_id=$2 AND account_epoch=$3"

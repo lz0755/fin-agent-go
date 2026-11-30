@@ -65,6 +65,11 @@ func (s *ReplaySender) deliver(ctx context.Context, eventID int64) (Intent, erro
 		if err != nil && !abortReason(err) {
 			return err
 		}
+		if err == nil && !s.startup.allows(c.order.Side, pre.risk.AccountAsOf) {
+			// Leave this intent READY, but commit unrelated recovery and overdue alerts.
+			denial = ErrStartupReconciliation
+			return nil
+		}
 		next, reason := "DISPATCHING", "PREFLIGHT_ALLOWED"
 		if err != nil {
 			denial = err
@@ -96,7 +101,7 @@ func (s *ReplaySender) deliver(ctx context.Context, eventID int64) (Intent, erro
 		return c.intent, err
 	}
 	writeCtx, cancel := context.WithTimeout(ctx, window)
-	answer, writeErr := s.venue.Submit(writeCtx, c.order)
+	answer, writeErr := s.submit(writeCtx, c.order)
 	cancel()
 	if writeErr == broker.ErrRejected && answer == (broker.ExternalOrder{}) {
 		return s.finish(ctx, c, "REJECTED", "BROKER_REJECTED", nil, broker.ErrRejected)
@@ -155,33 +160,6 @@ func (s *ReplaySender) sendWindow(ctx context.Context, c dispatchSelection, pre 
 	}
 	deadline := min(c.terms.Payload.ExpiresAt, r.AccountAsOf+evidence.FreshMillis+1, r.QuoteAsOf+evidence.FreshMillis+1)
 	return time.Duration(deadline-at) * time.Millisecond, nil
-}
-
-// LookupUnknown performs exactly one read for an unresolved intent. Redelivery of
-// the outbox event itself never polls or issues a replacement order.
-func (s *ReplaySender) LookupUnknown(ctx context.Context, eventID int64) (Intent, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var c dispatchSelection
-	err := s.withRecoveredAccount(ctx, func(ctx context.Context, tx pgx.Tx, _ int64) error {
-		var err error
-		c, err = s.selection(ctx, tx, eventID)
-		return err
-	})
-	if err != nil {
-		return Intent{}, err
-	}
-	if c.intent.State != "SUBMISSION_UNKNOWN" {
-		return c.intent, nil
-	}
-	answer, err := s.venue.Lookup(ctx, broker.OrderRef{Symbol: c.order.Symbol, ClientOrderID: c.order.ClientOrderID})
-	if err != nil {
-		return c.intent, err
-	}
-	if !matchesDispatch(s.scope, c.order, answer) {
-		return c.intent, evidence.ErrConflict
-	}
-	return s.finish(ctx, c, "ACKNOWLEDGED", "LOOKUP_CONFIRMED", &answer, nil)
 }
 
 func matchesDispatch(scope broker.Scope, r broker.LimitOrder, o broker.ExternalOrder) bool {
