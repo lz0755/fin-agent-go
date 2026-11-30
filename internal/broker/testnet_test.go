@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -87,6 +88,26 @@ func TestReadOnlyTestnetContract(t *testing.T) {
 		t.Fatal(v, s.OpenOrders, seen, err)
 	}
 }
+func TestMarketRuleBoundsDecoded(t *testing.T) {
+	c := New("", "")
+	c.http.Transport = roundTrip(func(*http.Request) (*http.Response, error) {
+		return response(200, `{"symbols":[{
+			"symbol":"BTCUSDT","baseAsset":"BTC","quoteAsset":"USDT","status":"TRADING","isSpotTradingAllowed":true,"orderTypes":["LIMIT"],
+			"filters":[{"filterType":"PRICE_FILTER","minPrice":"0.05","maxPrice":"1000000","tickSize":"0.05"},
+			{"filterType":"LOT_SIZE","minQty":"0.00025","maxQty":"10","stepSize":"0.00025"},
+			{"filterType":"NOTIONAL","minNotional":"5","maxNotional":"1000000"}]}]}`), nil
+	})
+	got, err := c.Markets(t.Context())
+	want := []Filter{
+		{Type: "PRICE_FILTER", MinPrice: "0.05", MaxPrice: "1000000", Tick: "0.05"},
+		{Type: "LOT_SIZE", MinQty: "0.00025", MaxQty: "10", Step: "0.00025"},
+		{Type: "NOTIONAL", MinNotional: "5", MaxNotional: "1000000"},
+	}
+	if err != nil || len(got) != 1 || !slices.Equal(got[0].Filters, want) {
+		t.Fatal(got, err)
+	}
+}
+
 func TestQueryFailures(t *testing.T) {
 	for _, tc := range []struct {
 		status     int

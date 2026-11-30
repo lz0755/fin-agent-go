@@ -1,0 +1,14 @@
+{
+  "versions": [
+    {
+      "payload": {"schema_version":"order-proposal/v1","proposal_id":"manual-0001","version":1,"owner_id":"operator-1","account_id":"demo","account_epoch":7,"environment":"replay","symbol":"BTCUSDT","side":"BUY","order_type":"LIMIT","time_in_force":"GTC","limit_price":"60123.05","quantity":"0.00425","issued_at":1795168801000,"expires_at":1795168921000},
+      "payload_hash": "97c79162e7eb7b9fc1d76ebaea4401e472fec3069c5b24e648eeab8cbe725029",
+      "gross_notional_usdt": "255.5229625"
+    },
+    {
+      "payload": {"schema_version":"order-proposal/v1","proposal_id":"manual-0001","version":2,"owner_id":"operator-1","account_id":"demo","account_epoch":7,"environment":"replay","symbol":"BTCUSDT","side":"BUY","order_type":"LIMIT","time_in_force":"GTC","limit_price":"60123.05","quantity":"0.0055","issued_at":1795168846000,"expires_at":1795168966000},
+      "payload_hash": "9b088e063746085f52aee65291de212aa56ee5185bbdbbd442d46e04a315fe40",
+      "gross_notional_usdt": "330.676775"
+    }
+  ]
+}
