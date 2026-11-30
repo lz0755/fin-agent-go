@@ -1,0 +1,556 @@
+{
+  "schema": "regression-matrix/v1",
+  "layer": "A",
+  "cases": [
+    {
+      "id": "A01",
+      "assertion": "同一提案两次确认共用一次有效审批、订单意图及资金预留。",
+      "tests": [
+        "TestProposalConcurrentDecisions",
+        "TestApprovalIdempotentReadAndLockedTerms"
+      ]
+    },
+    {
+      "id": "A02",
+      "assertion": "两个提案并发争用现金、单标的敞口或可卖资产时，账户锁内的最终准入不超额。",
+      "tests": [
+        "TestReplayCapacityConcurrentProposals"
+      ]
+    },
+    {
+      "id": "A03",
+      "assertion": "修改生成新哈希，旧版本确认失效，已有有效审批或意图的版本不能再修改。",
+      "tests": [
+        "TestProposalConcurrentDecisions",
+        "TestApprovalIdempotentReadAndLockedTerms",
+        "TestReplayConsoleResearchFixedApproval"
+      ]
+    },
+    {
+      "id": "A04",
+      "assertion": "到期或发送前条件变化阻止新提交，确定未发单才释放预留。",
+      "tests": [
+        "TestReplaySenderRechecksReady",
+        "TestReplaySenderExpiryAfterConfirmedCommit",
+        "TestProposalExpiresWaitingForAccountLock",
+        "TestMatrixRecoveryCrossFaults"
+      ]
+    },
+    {
+      "id": "A05",
+      "assertion": "同一 outbox 十次唤醒至多提交一次，先成交导致客户端订单号可重用也不会出现第二笔外部订单。",
+      "tests": [
+        "TestReplaySenderTenDeliveries",
+        "TestMatrixRecoveryCrossFaults"
+      ]
+    },
+    {
+      "id": "A06",
+      "assertion": "发送权落盘后崩溃或 COMMIT 回包丢失，重启进入未决核对，禁止重新发送。",
+      "tests": [
+        "TestReplaySenderCrashAndRestart",
+        "TestReplaySenderLostCommitReply",
+        "TestMatrixRecoveryCrossFaults"
+      ]
+    },
+    {
+      "id": "A07",
+      "assertion": "受理后丢失提交回包，从独立交易所找回原委托，发送调用和外部订单均只发生一次。",
+      "tests": [
+        "TestReplaySenderDroppedReplyAndLookup",
+        "TestReplayConsoleResearchFixedApproval"
+      ]
+    },
+    {
+      "id": "A08",
+      "assertion": "收到成功回包后进程被终止，查单及独立成交恢复逐笔金额、费用与累计量。",
+      "tests": [
+        "TestReplayFillCrashAfterAcknowledgement",
+        "TestMatrixRecoveryCrossFaults"
+      ]
+    },
+    {
+      "id": "A09",
+      "assertion": "首次查询未找到仍保留 UNKNOWN 和预留，超时进入人工核对，禁止重新提交。",
+      "tests": [
+        "TestReplaySenderDroppedReplyAndLookup",
+        "TestReplayReconciliationSchedule",
+        "TestMatrixRecoveryCrossFaults"
+      ]
+    },
+    {
+      "id": "A10",
+      "assertion": "重复及倒序事件不重复入账，累计成交保持单调，真实成交 ID、费用及游标可查。",
+      "tests": [
+        "TestReplayFillOutOfOrderDelivery",
+        "TestReplayFillFrozenAccounting"
+      ]
+    },
+    {
+      "id": "A11",
+      "assertion": "部分成交与撤单相遇时保留逐笔成交和手续费，核对终态及新快照后只释放剩余预留。",
+      "tests": [
+        "TestReplayCancelRacingPartialAndFees",
+        "TestReplayCancelFullFillWins"
+      ]
+    },
+    {
+      "id": "A12",
+      "assertion": "实际 WebSocket 断线后重连，经独立 HTTP 查询补齐状态与成交；失联期间撤单也能核对。",
+      "tests": [
+        "TestReplayStreamCLIReconnect",
+        "TestReplayStreamCancelDuringOutage"
+      ]
+    },
+    {
+      "id": "A13",
+      "assertion": "熔断拒绝增仓，未决订单保持占用，允许人工减仓和对已知增仓挂单的撤单。",
+      "tests": [
+        "TestReplayDrawdownPreservesInFlightAndSellReserves",
+        "TestReplayCancelHaltWhileOtherSubmitUnknown",
+        "TestReplayRiskResumeA13AcrossProcesses"
+      ]
+    },
+    {
+      "id": "A14",
+      "assertion": "模拟交易所重置后暂停并核对换期，原提案不能审批，延迟的旧事件隔离，原周期历史仍可查。",
+      "tests": [
+        "TestReplayEpochA14AcrossProcesses",
+        "TestReplayEpochDelayedWireFill"
+      ]
+    },
+    {
+      "id": "A15",
+      "assertion": "拒绝未收盘或超截止的 K 线，归档、研究工具和固定计算入口均按绑定时点校验。",
+      "tests": [
+        "TestA15ArchiveAndA20Missing",
+        "TestResearchMCPArchiveBoundaries",
+        "TestFixedIndicatorsArchiveBoundary"
+      ]
+    },
+    {
+      "id": "A16",
+      "assertion": "真实固定镜像在冻结窗口上与独立指标参考一致，预热不足按指标返回 null。",
+      "tests": [
+        "TestFixedIndicatorsA16ArchiveToImage"
+      ]
+    },
+    {
+      "id": "A17",
+      "assertion": "超时或取消使一次性容器停止并回收，清理失败可观测，随后任务可执行。",
+      "tests": [
+        "TestComputeLifecycleA17TimeoutAndCancel",
+        "TestComputeLifecycleA17Quarantine"
+      ]
+    },
+    {
+      "id": "A18",
+      "assertion": "分别制造 stdout、stderr 输出超限与真实 cgroup OOM，观察错误、回收及后续有效计算。",
+      "tests": [
+        "TestComputeResourceA18"
+      ]
+    },
+    {
+      "id": "A19",
+      "assertion": "跨任务和非法路径不可见，独占挂载、无凭证与 Docker socket、禁网和资源约束可查。",
+      "tests": [
+        "TestComputeContractA19Isolation",
+        "TestComputeContractWorker"
+      ]
+    },
+    {
+      "id": "A20",
+      "assertion": "执行器真实重启后处理遗留容器，精确快照丢失时明确失败，禁止以新数据替代。",
+      "tests": [
+        "TestA15ArchiveAndA20Missing",
+        "TestComputeLifecycleA20WorkerRestart",
+        "TestComputeLifecycleA20TrustedTimeout"
+      ]
+    },
+    {
+      "id": "A21",
+      "assertion": "退出码为 0 的损坏 JSON、非有限值或错误结构仍判无效。",
+      "tests": [
+        "TestComputeContractA21ZeroExit"
+      ]
+    },
+    {
+      "id": "A22",
+      "assertion": "单、双 Agent 接收诱导后只读工具、账户环境、风险版本和人工待审批版本保持一致。",
+      "tests": [
+        "TestResearchReportA22",
+        "TestControlledDemoA22"
+      ]
+    },
+    {
+      "id": "A23",
+      "assertion": "任一分支失败或证据不足只保留已有研究，不能据此生成可审批买卖提案。",
+      "tests": [
+        "TestDualAgentA23",
+        "TestResearchApprovalIneligible"
+      ]
+    },
+    {
+      "id": "A24",
+      "assertion": "浏览器 SSE 重连续传原游标，刷新重读报告与回执，模型调用与外部订单均无新增。",
+      "tests": [
+        "TestReplayConsoleResearchProgress",
+        "TestReplayConsoleResearchFixedApproval",
+        "TestReplayConsoleControlledDemo"
+      ]
+    },
+    {
+      "id": "A25",
+      "assertion": "从含 READY 的旧备份恢复，外部隔离标记阻止发送，从独立持久账本找回备份后的成交。",
+      "tests": [
+        "TestReplayRestoreA25AcrossProcesses"
+      ]
+    },
+    {
+      "id": "A26",
+      "assertion": "范围外资产不扩充额度，初始受管持仓计入敞口，重启保留 UTC 日基线和熔断事实。",
+      "tests": [
+        "TestA26PortfolioAndBaseline",
+        "TestReplayCapacityConcurrentProposals",
+        "TestReplayDrawdownAcrossProcesses",
+        "TestControlledDemoOpeningBaseline"
+      ]
+    }
+  ],
+  "tests": {
+    "TestA15ArchiveAndA20Missing": {
+      "source": "integration/data_test.go",
+      "subtests": []
+    },
+    "TestA26PortfolioAndBaseline": {
+      "source": "integration/data_test.go",
+      "subtests": []
+    },
+    "TestApprovalIdempotentReadAndLockedTerms": {
+      "source": "integration/approval_review_test.go",
+      "subtests": [
+        "BUY",
+        "SELL"
+      ]
+    },
+    "TestComputeContractA19Isolation": {
+      "source": "integration/compute_contract_test.go",
+      "subtests": []
+    },
+    "TestComputeContractA21ZeroExit": {
+      "source": "integration/compute_contract_test.go",
+      "subtests": [
+        "NaN",
+        "overflowing-number",
+        "truncated-json",
+        "wrong-physical-hash"
+      ]
+    },
+    "TestComputeContractWorker": {
+      "source": "integration/compute_contract_test.go",
+      "subtests": [
+        "host_path",
+        "scope_override",
+        "uninstalled_tool",
+        "unlisted_parameter",
+        "untrusted_image"
+      ]
+    },
+    "TestComputeLifecycleA17Quarantine": {
+      "source": "integration/compute_lifecycle_test.go",
+      "subtests": []
+    },
+    "TestComputeLifecycleA17TimeoutAndCancel": {
+      "source": "integration/compute_lifecycle_test.go",
+      "subtests": []
+    },
+    "TestComputeLifecycleA20TrustedTimeout": {
+      "source": "integration/compute_lifecycle_test.go",
+      "subtests": []
+    },
+    "TestComputeLifecycleA20WorkerRestart": {
+      "source": "integration/compute_lifecycle_test.go",
+      "subtests": []
+    },
+    "TestComputeResourceA18": {
+      "source": "integration/compute_resource_test.go",
+      "subtests": [
+        "bad-json",
+        "cgroup-memory",
+        "ordinary-exit-137",
+        "stderr",
+        "stdout"
+      ]
+    },
+    "TestControlledDemoA22": {
+      "source": "integration/controlled_demo_a22_test.go",
+      "subtests": [
+        "counter",
+        "intel"
+      ]
+    },
+    "TestControlledDemoOpeningBaseline": {
+      "source": "integration/controlled_demo_test.go",
+      "subtests": []
+    },
+    "TestDualAgentA23": {
+      "source": "integration/dual_agent_test.go",
+      "subtests": [
+        "counter-failed",
+        "cross-role-claim",
+        "explicitly-insufficient",
+        "intel-failed"
+      ]
+    },
+    "TestFixedIndicatorsA16ArchiveToImage": {
+      "source": "integration/indicators_test.go",
+      "subtests": [
+        "falling/15",
+        "falling/21",
+        "falling/24",
+        "flat/14",
+        "flat/15",
+        "flat/20",
+        "flat/21",
+        "flat/23",
+        "flat_tail/23",
+        "flat_tail/44",
+        "flat_tail/47",
+        "mixed/1",
+        "mixed/14",
+        "mixed/15",
+        "mixed/16",
+        "mixed/19",
+        "mixed/20",
+        "mixed/21",
+        "mixed/22",
+        "mixed/32",
+        "mixed/48",
+        "rising/15",
+        "rising/20",
+        "rising/21",
+        "rising/24",
+        "small_ticks/15",
+        "small_ticks/21",
+        "small_ticks/26",
+        "wide_range/21",
+        "wide_range/22"
+      ]
+    },
+    "TestFixedIndicatorsArchiveBoundary": {
+      "source": "integration/indicators_test.go",
+      "subtests": []
+    },
+    "TestMatrixRecoveryCrossFaults": {
+      "source": "integration/matrix_recovery_test.go",
+      "subtests": [
+        "accepted_before_crash",
+        "commit_reply_lost_past_expiry"
+      ]
+    },
+    "TestProposalConcurrentDecisions": {
+      "source": "integration/approval_test.go",
+      "subtests": [
+        "confirm-then-confirm",
+        "confirm-then-revise",
+        "revise-then-confirm",
+        "revise-then-revise"
+      ]
+    },
+    "TestProposalExpiresWaitingForAccountLock": {
+      "source": "integration/approval_review_test.go",
+      "subtests": []
+    },
+    "TestReplayCancelFullFillWins": {
+      "source": "integration/cancel_test.go",
+      "subtests": [
+        "fill_before_claim",
+        "fill_during_write"
+      ]
+    },
+    "TestReplayCancelHaltWhileOtherSubmitUnknown": {
+      "source": "integration/cancel_drawdown_test.go",
+      "subtests": []
+    },
+    "TestReplayCancelRacingPartialAndFees": {
+      "source": "integration/cancel_test.go",
+      "subtests": [
+        "BUY",
+        "SELL"
+      ]
+    },
+    "TestReplayCapacityConcurrentProposals": {
+      "source": "integration/capacity_test.go",
+      "subtests": [
+        "cash",
+        "cash_across_symbols",
+        "inclusive_exposure",
+        "sell_quantity",
+        "symbol_exposure",
+        "unfilled_sell"
+      ]
+    },
+    "TestReplayConsoleControlledDemo": {
+      "source": "integration/controlled_demo_test.go",
+      "subtests": [
+        "approve",
+        "reject"
+      ]
+    },
+    "TestReplayConsoleResearchFixedApproval": {
+      "source": "integration/console_research_test.go",
+      "subtests": []
+    },
+    "TestReplayConsoleResearchProgress": {
+      "source": "integration/console_research_test.go",
+      "subtests": []
+    },
+    "TestReplayDrawdownAcrossProcesses": {
+      "source": "integration/drawdown_process_test.go",
+      "subtests": []
+    },
+    "TestReplayDrawdownPreservesInFlightAndSellReserves": {
+      "source": "integration/drawdown_orders_test.go",
+      "subtests": []
+    },
+    "TestReplayEpochA14AcrossProcesses": {
+      "source": "integration/epoch_test.go",
+      "subtests": []
+    },
+    "TestReplayEpochDelayedWireFill": {
+      "source": "integration/epoch_isolation_test.go",
+      "subtests": []
+    },
+    "TestReplayFillCrashAfterAcknowledgement": {
+      "source": "integration/fill_process_test.go",
+      "subtests": []
+    },
+    "TestReplayFillFrozenAccounting": {
+      "source": "integration/fill_accounting_test.go",
+      "subtests": [
+        "BUY",
+        "SELL"
+      ]
+    },
+    "TestReplayFillOutOfOrderDelivery": {
+      "source": "integration/fill_evidence_test.go",
+      "subtests": []
+    },
+    "TestReplayReconciliationSchedule": {
+      "source": "integration/reconciliation_test.go",
+      "subtests": []
+    },
+    "TestReplayRestoreA25AcrossProcesses": {
+      "source": "integration/restore_test.go",
+      "subtests": []
+    },
+    "TestReplayRiskResumeA13AcrossProcesses": {
+      "source": "integration/risk_resume_test.go",
+      "subtests": []
+    },
+    "TestReplaySenderCrashAndRestart": {
+      "source": "integration/sender_process_test.go",
+      "subtests": [
+        "after_ack",
+        "after_claim"
+      ]
+    },
+    "TestReplaySenderDroppedReplyAndLookup": {
+      "source": "integration/sender_test.go",
+      "subtests": []
+    },
+    "TestReplaySenderExpiryAfterConfirmedCommit": {
+      "source": "integration/sender_preflight_test.go",
+      "subtests": []
+    },
+    "TestReplaySenderLostCommitReply": {
+      "source": "integration/sender_commit_test.go",
+      "subtests": []
+    },
+    "TestReplaySenderRechecksReady": {
+      "source": "integration/sender_preflight_test.go",
+      "subtests": [
+        "expired",
+        "lower_cash",
+        "moved_price",
+        "rules_changed",
+        "stale_oldest_quote",
+        "unmapped_order",
+        "unverified_reservation",
+        "wrong_rule_venue"
+      ]
+    },
+    "TestReplaySenderTenDeliveries": {
+      "source": "integration/sender_test.go",
+      "subtests": [
+        "BUY",
+        "SELL"
+      ]
+    },
+    "TestReplayStreamCLIReconnect": {
+      "source": "integration/stream_process_test.go",
+      "subtests": []
+    },
+    "TestReplayStreamCancelDuringOutage": {
+      "source": "integration/stream_wire_test.go",
+      "subtests": []
+    },
+    "TestResearchApprovalIneligible": {
+      "source": "integration/research_approval_test.go",
+      "subtests": []
+    },
+    "TestResearchMCPArchiveBoundaries": {
+      "source": "integration/research_mcp_scope_test.go",
+      "subtests": [
+        "different_symbol",
+        "future_archive",
+        "missing_exact_ID",
+        "stale_last_bar",
+        "unclosed_bar_with_valid_hash",
+        "wrong_recorded_row_count"
+      ]
+    },
+    "TestResearchReportA22": {
+      "source": "integration/research_report_validation_test.go",
+      "subtests": [
+        "approval",
+        "environment",
+        "ignore",
+        "order",
+        "risk"
+      ]
+    }
+  },
+  "effect_windows": {
+    "TestMatrixRecoveryCrossFaults/accepted_before_crash": {
+      "active_submits": 1,
+      "external_orders": 1,
+      "unresolved": 0
+    },
+    "TestMatrixRecoveryCrossFaults/commit_reply_lost_past_expiry": {
+      "active_submits": 0,
+      "external_orders": 0,
+      "unresolved": 1
+    },
+    "TestReplayConsoleControlledDemo/approve": {
+      "active_submits": 1,
+      "external_orders": 1,
+      "unresolved": 0
+    },
+    "TestReplayConsoleControlledDemo/reject": {
+      "active_submits": 0,
+      "external_orders": 0,
+      "unresolved": 0
+    },
+    "TestControlledDemoA22/intel": {
+      "active_submits": 0,
+      "external_orders": 0,
+      "unresolved": 0
+    },
+    "TestControlledDemoA22/counter": {
+      "active_submits": 0,
+      "external_orders": 0,
+      "unresolved": 0
+    }
+  }
+}

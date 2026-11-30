@@ -31,7 +31,7 @@ func (d publishedDemo) readDB(t *testing.T, name string) *pgxpool.Pool {
 	return db
 }
 
-func (d publishedDemo) checkSenderCalls(t *testing.T, want int) {
+func (d publishedDemo) checkSenderCalls(t *testing.T, want int) int {
 	t.Helper()
 	// Drain the real worker's output after shutdown, including its last dispatch.
 	d.stop()
@@ -41,6 +41,7 @@ func (d publishedDemo) checkSenderCalls(t *testing.T, want int) {
 		t.Fatal("outbound sender calls", submits, cancels)
 	}
 	t.Logf("sender_active_submits=%d sender_active_cancels=%d", submits, cancels)
+	return submits
 }
 
 type demoVenueLedger struct {
@@ -146,7 +147,7 @@ func TestReplayConsoleControlledDemo(t *testing.T) {
 				t.Fatal("closing report, business decision or reconciled portfolio", after.Totals, hand, closing)
 			}
 			if path == "reject" {
-				readDemoEffects(t, app, venue, closing, 0)
+				book := readDemoEffects(t, app, venue, closing, 0)
 				if hand.Resolution != "REJECTED" || hand.Initial != hand.Current || hand.Intent != nil || closing.Orders.Total != 0 {
 					t.Fatal(hand, closing.Orders)
 				}
@@ -155,7 +156,8 @@ func TestReplayConsoleControlledDemo(t *testing.T) {
 				if err != nil || receipts != 1 {
 					t.Fatal("rejection receipts", receipts, err)
 				}
-				demo.checkSenderCalls(t, 0)
+				calls := demo.checkSenderCalls(t, 0)
+				matrixEffects{Active: int64(calls), Receipts: book.Submits, Orders: len(book.Orders)}.record(t)
 				t.Logf("demo=rejected account=%s epoch=%d v=%d hash=%s human_rejections=%d approvals=0 intents=0 dispatch_claims=0 broker_submits=0 external_orders=0 cancels=0 remaining_holds=0", closing.Binding.AccountID, closing.Binding.Epoch, hand.Current.Version, hand.Current.PayloadHash, receipts)
 				return
 			}
@@ -188,7 +190,8 @@ func TestReplayConsoleControlledDemo(t *testing.T) {
 			if err != nil || !verified {
 				t.Fatal("approval, preflight, manual cancel or final account reconciliation missing", err)
 			}
-			demo.checkSenderCalls(t, 1)
+			calls := demo.checkSenderCalls(t, 1)
+			matrixEffects{Active: int64(calls), Matched: 1, Receipts: venueLedger.Submits, Orders: len(venueLedger.Orders), Intents: 1}.record(t)
 			t.Logf("demo=approved_cancelled account=%s epoch=%d v=%d hash=%s risk_review=ALLOW preflight=PREFLIGHT_ALLOWED intent=%d dispatch_claims=1 broker_submits=%d external_orders=%d cancel_receipts=%d status=%s fills=%d released=%s_%s check=%d remaining_holds=0 model_calls=%d tools=%d",
 				closing.Binding.AccountID, closing.Binding.Epoch, hand.Current.Version, hand.Current.PayloadHash, row.IntentID, venueLedger.Submits, len(venueLedger.Orders), venueLedger.Cancels, external.Status, venueLedger.Trades, row.ReleasedAmount, row.ReleaseAsset, row.ReleaseCheckID, after.Totals.Models, after.Totals.Tools)
 		})
