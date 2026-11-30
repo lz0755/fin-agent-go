@@ -16,7 +16,7 @@ class PerformanceReport(unittest.TestCase):
                  first_state="SUBMISSION_UNKNOWN", first_us=4000, unknown_us=4000, ack_us=None, terminal_us=None,
                  closed_us=4005000, outcome=c["outcome"], intent_state="SUBMISSION_UNKNOWN", external_state="",
                  reserved="60.06", active_submits=1, approved_matching_submits=1, broker_receipts=1, external_orders=1,
-                 fills=0, unresolved=1, lookups=2, oldest_unknown_ms=4005)
+                 fills=0, unresolved=1, lookups=2, oldest_unknown_ms=3998)
         self.assertIsNone(M["check_order"](m,P,c)["unknown_resolution_us"])
         for change in ({"closed_us":3999000}, {"terminal_us":200000}, {"approved_matching_submits":0}, {"reserved":"0"},
                        {"external_orders":2}, {"unresolved":0}, {"ack_us":10000}):

@@ -78,6 +78,8 @@ type orderMeasurement struct {
 	Receipts      int       `json:"broker_receipts"`
 	Orders        int       `json:"external_orders"`
 	Lookups       int       `json:"lookups"`
+	Fee           string    `json:"fill_fee,omitempty"`
+	FeeAsset      string    `json:"fill_fee_asset,omitempty"`
 	Fills         int64     `json:"fills"`
 	Unresolved    int64     `json:"unresolved"`
 	OldestMS      *int64    `json:"oldest_unknown_ms"`
@@ -107,7 +109,7 @@ func waitPerformanceTime(ctx context.Context, when time.Time) error {
 
 // Read the persisted schedule after every miss. Advance the replay epoch at wall
 // speed so a real second of backoff contributes a real second of measured latency.
-func observeUnknown(t *testing.T, f senderFixture, s *store.ReplaySender, start time.Time, until time.Time, epoch int64) *int64 {
+func observeUnknown(t *testing.T, f senderFixture, s *store.ReplaySender, start, until time.Time) *int64 {
 	t.Helper()
 	ctx := t.Context()
 	for {
@@ -115,7 +117,7 @@ func observeUnknown(t *testing.T, f senderFixture, s *store.ReplaySender, start 
 		if err != nil || report.Total != 1 || len(report.Pending) != 1 || report.Pending[0].IntentID != f.intent.ID {
 			t.Fatal("missing pending lookup", report, err)
 		}
-		due := start.Add(time.Duration(report.Pending[0].NextLookupAt-epoch) * time.Millisecond)
+		due := time.Now().Add(time.Duration(report.Pending[0].NextLookupAt-f.cfg.Now().UnixMilli()) * time.Millisecond)
 		if !due.Before(until) {
 			return nil
 		}
@@ -125,7 +127,6 @@ func observeUnknown(t *testing.T, f senderFixture, s *store.ReplaySender, start 
 		if !time.Now().Before(until) {
 			return nil
 		}
-		f.clock.Store(epoch + time.Since(start).Milliseconds())
 		i, err := s.LookupUnknown(ctx, f.event)
 		us := time.Since(start).Microseconds()
 		if !time.Now().Before(until) {
@@ -134,7 +135,7 @@ func observeUnknown(t *testing.T, f senderFixture, s *store.ReplaySender, start 
 		if err == nil && i.ID == f.intent.ID && i.State == "ACKNOWLEDGED" {
 			return &us
 		}
-		if !errors.Is(err, broker.ErrOrderNotFound) || i.State != "SUBMISSION_UNKNOWN" {
+		if !(errors.Is(err, broker.ErrOrderNotFound) || errors.Is(err, store.ErrLookupNotDue)) || i.State != "SUBMISSION_UNKNOWN" {
 			t.Fatal("lookup", i, err)
 		}
 	}
@@ -149,12 +150,17 @@ func measureOrder(t *testing.T, c performanceCase, repeat int, window time.Durat
 		ClientOrderID: f.intent.ClientOrderID, Symbol: p.Symbol, Side: p.Side, Type: p.OrderType,
 		TimeInForce: p.TimeInForce, Price: p.LimitPrice, Quantity: p.Quantity,
 	}}
+	// The fixture's absolute market date stays frozen, but its monotonic offset
+	// runs continuously through dispatch, lost replies, lookups and the final read.
+	epoch, anchor := f.clock.Load(), time.Now()
+	f.cfg.Now = func() time.Time {
+		return time.UnixMilli(max(f.clock.Load(), epoch+time.Since(anchor).Milliseconds()))
+	}
 	s, err := store.OpenReplaySender(ctx, f.cfg, venue)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	epoch := f.clock.Load()
 	start := time.Now()
 	until := start.Add(window)
 	m := orderMeasurement{Case: c.Name, Repeat: repeat, ClientOrderID: f.intent.ClientOrderID, ObservedFrom: start.UTC()}
@@ -179,12 +185,12 @@ func measureOrder(t *testing.T, c performanceCase, repeat int, window time.Durat
 			t.Fatal(err)
 		}
 		m.UnknownUS = &m.FirstUS
-		m.AckUS = observeUnknown(t, f, s, start, until, epoch)
+		m.AckUS = observeUnknown(t, f, s, start, until)
 	default:
 		t.Fatal("unexpected first state", i, err)
 	}
 	if c.Outcome == "FILLED" && m.AckUS != nil {
-		f.clock.Store(epoch + time.Since(start).Milliseconds())
+		f.clock.Store(f.cfg.Now().UnixMilli())
 		_, err := f.exchange.FillAt(ctx, broker.OrderRef{Symbol: p.Symbol, OrderID: 1}, p.Quantity, "99", "0.0594", "USDT", f.clock.Load())
 		if err != nil {
 			t.Fatal(err)
@@ -211,7 +217,7 @@ func measureOrder(t *testing.T, c performanceCase, repeat int, window time.Durat
 	m.ClosedUS = time.Since(start).Microseconds()
 	m.IntentState, m.ExternalState, m.Reserved, m.Unresolved = row.IntentState, row.ExternalStatus, row.ReservedAmount, report.Total
 	if report.Total == 1 && len(report.Pending) == 1 && report.Pending[0].IntentID == f.intent.ID {
-		age := epoch + m.ClosedUS/1000 - report.Pending[0].UnknownSince
+		age := f.cfg.Now().UnixMilli() - report.Pending[0].UnknownSince
 		m.OldestMS, m.Outcome = &age, "UNKNOWN_AT_CLOSE"
 	} else if m.TerminalUS == nil && row.IntentState == "ACKNOWLEDGED" && row.ExternalStatus == "NEW" {
 		m.Outcome = "OPEN_AT_CLOSE"
@@ -219,6 +225,14 @@ func measureOrder(t *testing.T, c performanceCase, repeat int, window time.Durat
 	stats, err := f.exchange.Counts(ctx)
 	if err != nil {
 		t.Fatal(err)
+	}
+	fills := filledReport(t, f, int(stats.Fills))
+	if len(fills.Recent) == 1 {
+		trade := fills.Recent[0]
+		if trade.IntentID != f.intent.ID || trade.Commission != "0.0594" || trade.CommissionAsset != "USDT" {
+			t.Fatal("booked fixture commission", trade)
+		}
+		m.Fee, m.FeeAsset = trade.Commission, trade.CommissionAsset
 	}
 	m.Active, m.Matching, m.Receipts, m.Orders, m.Lookups, m.Fills = f.venue.submits.Load(), venue.matching, stats.SubmitReceipts, stats.ExternalOrders, stats.LookupReceipts, stats.Fills
 	t.Logf("performance_order=%s", rawJSON(t, m))

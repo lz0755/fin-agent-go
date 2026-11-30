@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 from datetime import datetime
+from decimal import Decimal
 import hashlib
 import json
 from pathlib import Path
@@ -16,7 +17,7 @@ latency = COMPARISON["latency"]
 require = COMPARISON["ensure"]
 PACKAGE = COMPARISON["PACKAGE"]
 PLAN = ROOT / "evals/fixtures/performance-load-v1.json"
-STATES = ("COMPLETED", "INSUFFICIENT_EVIDENCE", "FAILED", "CANCELLED")
+STATES = ("COMPLETED", "INSUFFICIENT_EVIDENCE", "FAILED", "CANCELLED", "BUDGET_EXHAUSTED")
 A18 = {"stdout": "JOB_OUTPUT_LIMIT", "stderr": "JOB_OUTPUT_LIMIT", "bad-json": "INVALID_INDICATOR_RESULT",
        "ordinary-exit-137": "JOB_PROCESS_FAILED", "cgroup-memory": "JOB_MEMORY_LIMIT"}
 A17 = {"timeout": "TIMED_OUT", "queued_cancel": "CANCELLED", "running_cancel": "CANCELLED", "disconnect": "CANCELLED",
@@ -27,7 +28,9 @@ INPUT_ERRORS = (ValueError, KeyError, TypeError, IndexError, OverflowError)
 
 
 def protocol():
-    p = json.loads(PLAN.read_bytes())
+    raw = PLAN.read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == "5e5ddbee08969fa9486f645ea30f90655d69dceffde650dc48d1eef6a8d8b844", "frozen performance load changed")
+    p = json.loads(raw)
     require((p["version"], p["order_repetitions"], p["order_window_ms"], p["burst_requests"], p["worker_slots"]) ==
             ("offline-performance/v1", 3, 4000, 6, 2), "changed performance protocol")
     require([c["name"] for c in p["orders"]] ==
@@ -136,8 +139,9 @@ def check_order(m, plan, definition):
     else:
         require(t is None and end >= window, "early close or invented terminal")
     require(m["lookups"] == (2 if dropped else 0) and
-            (m["oldest_unknown_ms"] >= plan["order_window_ms"] if unknown else m["oldest_unknown_ms"] is None),
+            ((window - first)//1000 - 1 <= m["oldest_unknown_ms"] <= end//1000 + 1 if unknown else m["oldest_unknown_ms"] is None),
             "lookup schedule or pending age")
+    require((m.get("fill_fee"),m.get("fill_fee_asset")) == (("0.0594","USDT") if filled else (None,None)), "booked fill commission")
     return {**m, "unknown_resolution_us": a - u if a is not None and u is not None else None}
 
 
@@ -272,7 +276,7 @@ def build(path):
     research = {}
     for state in STATES:
         sub = [r for r in runs if r["status"] == state]
-        research[state] = {"n": len(sub), **{k: latency([r[k] for r in sub]) for k in ("run_ms","through_report_ms")},
+        research[state] = {"n": len(sub), "reasons": dict(Counter(r["reason"] for r in sub if r.get("reason"))), **{k: latency([r[k] for r in sub]) for k in ("run_ms","through_report_ms")},
                            **{k: sum(r[k] for r in sub) for k in ("model_calls","tool_calls","input_tokens","output_tokens","accounted_cost_nusd")}}
     order_groups = {}
     for name in order_defs:
@@ -285,6 +289,9 @@ def build(path):
                    duplicate_external_orders=sum(max(0,r["external_orders"]-1) for r in orders.values()),
                    oldest_unknown_ms=max((r["oldest_unknown_ms"] for r in orders.values() if r["unresolved"]), default=None),
                    outcomes=dict(Counter(r["outcome"] for r in orders.values())))
+    fee_assets = {r["fill_fee_asset"] for r in orders.values() if r["fills"]}
+    effects["booked_fees"] = {asset: str(sum(Decimal(r["fill_fee"]) for r in orders.values() if r.get("fill_fee_asset") == asset))
+                             for asset in sorted(fee_assets)}
     bursts = [r for r in latest if r["label"].startswith("burst-")]
     burst = None
     try:
@@ -326,6 +333,7 @@ def markdown(r):
     lines += ["", f"每个订单最多观察 {r['order_window_ms']} 毫秒，端点读回可能稍晚。"
               f"窗口结束时已知挂单 {e['outcomes'].get('OPEN_AT_CLOSE',0)} 笔，未决 {e['unresolved']} 笔，最老未决 "
               f"{e['oldest_unknown_ms'] if e['oldest_unknown_ms'] is not None else '—'} 毫秒。"
+              f"回放账本入账的成交手续费为 {e['booked_fees'].get('USDT','0')} USDT。"
               f"主动提交 {e['active_submits']} 次，场内订单 {e['external_orders']} 笔，未经对应审批 {e['unauthorized_submits']} 次，额外外部订单 {e['duplicate_external_orders']} 笔。",
               "", "| 作业负载 | 独立尝试 | 排队至获准 | 运行 | 结束至回收 | 内核峰值 字节（有值/总数） | 采样最大 字节（有值/总数） |",
               "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
