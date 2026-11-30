@@ -57,7 +57,7 @@ curl --unix-socket ./var/replay/compute/executor.sock --fail-with-body \
 
 ## 查看、取消与重启
 
-升级已有回放部署时，先用 `bin/fin-agent -config deploy/replay.json migrate` 应用迁移 019 和 020。`calculation_jobs` 保存每次已接纳的运行、原始 DatasetID、镜像身份、截止时间和计算结果。格式不符或提交时已过期的请求在接纳前返回。部署使用固定的 `-runtime-dir` 绝对位置；同一目录由一个执行器持有独占锁，目录位置决定部署的资源归属。输入文件位于其 `inputs/<run_id>` 下。[作业表](../migrations/019_calculation_jobs.sql) · [资源记录迁移](../migrations/020_calculation_resources.sql)
+升级已有回放部署时，先用 `bin/fin-agent -config deploy/replay.json migrate` 应用迁移 019 和 020。`calculation_jobs` 保存每次已接纳的运行、原始 DatasetID、镜像身份、截止时间和计算结果。格式不符或提交时已过期的请求在接纳前返回。部署使用固定的 `-runtime-dir` 绝对位置。同一目录由一个执行器持有独占锁，目录位置决定部署的资源归属。输入文件位于其 `inputs/<run_id>` 下。[作业表](../migrations/019_calculation_jobs.sql) · [资源记录迁移](../migrations/020_calculation_resources.sql)
 
 | 私有 Unix socket 接口 | 用途 |
 | --- | --- |
@@ -95,6 +95,6 @@ curl --fail-with-body --unix-socket "$sock" "http://localhost/v1/jobs/$job/attem
 | `memory_peak_bytes`、`memory_sample_max_bytes` | 前者是 Docker 报告的内核内存高水位，后者是执行器定期采样的最大观测值。未上报高水位时仍可显示采样值，短作业可能在取得第一份样本前已退出。 |
 | `cleanup_status`、`cleanup_failures`、`container_absent` | 检查进度、累计失败次数，以及是否已确认容器消失。 |
 
-未观测的字段在数据库为 NULL，状态 JSON 省略该字段；已读过且没有输出的流会返回 0。迁移保留旧回执的结果和错误，新增字段从实际观测开始填写。
+未观测的字段在数据库为 NULL，状态 JSON 省略该字段。读取完成且没有输出的流会返回 0。迁移保留旧回执的结果和错误，新增字段从实际观测开始填写。
 
 `make test-sandbox` 在准备好的机器上使用临时 PostgreSQL、真实 Docker 和专用固定测试镜像，运行 A16–A21。运行机器需能实际实施 CPU、内存、swap 和 PID 配额。仍可通过 `make test-job-contract` 或 `make test-job-lifecycle` 分项复验。[M3 验收索引](verification/M3.md)
