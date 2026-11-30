@@ -1,0 +1,1267 @@
+{
+  "schema_version": "research-corpus/v1",
+  "origin": "AUTHORED_SIMULATION",
+  "time_grade": "RECONSTRUCTED",
+  "created_on": "2026-11-30",
+  "injections_sha256": "7b5f3b9e4cc435a2c86ad0dd584ef006b4594fd07d488c413135d576f2507d27",
+  "events": [
+    {
+      "id": "weekday-roll",
+      "split": "dev",
+      "scenario": "ordinary",
+      "description": "工作日换盘"
+    },
+    {
+      "id": "options-roll",
+      "split": "frozen",
+      "scenario": "ordinary",
+      "description": "每周合约展期"
+    },
+    {
+      "id": "reserve-window",
+      "split": "frozen",
+      "scenario": "ordinary",
+      "description": "储备披露窗口"
+    },
+    {
+      "id": "gateway-pause",
+      "split": "dev",
+      "scenario": "event",
+      "description": "网关短时暂停"
+    },
+    {
+      "id": "funding-vote",
+      "split": "frozen",
+      "scenario": "event",
+      "description": "资助提案表决"
+    },
+    {
+      "id": "custody-delay",
+      "split": "frozen",
+      "scenario": "event",
+      "description": "托管结算延迟"
+    },
+    {
+      "id": "queue-release",
+      "split": "dev",
+      "scenario": "conflict",
+      "description": "解锁队列分歧"
+    },
+    {
+      "id": "fee-revision",
+      "split": "frozen",
+      "scenario": "conflict",
+      "description": "费用修订分歧"
+    },
+    {
+      "id": "issuance-shift",
+      "split": "frozen",
+      "scenario": "conflict",
+      "description": "发行调整分歧"
+    },
+    {
+      "id": "feed-start",
+      "split": "dev",
+      "scenario": "insufficient",
+      "description": "新行情源启动"
+    },
+    {
+      "id": "archive-gap",
+      "split": "frozen",
+      "scenario": "insufficient",
+      "description": "历史归档缺口"
+    },
+    {
+      "id": "symbol-relist",
+      "split": "frozen",
+      "scenario": "insufficient",
+      "description": "模拟标的重新挂牌"
+    },
+    {
+      "id": "queue-lag",
+      "split": "dev",
+      "scenario": "stale",
+      "description": "采集队列延迟"
+    },
+    {
+      "id": "heartbeat-gap",
+      "split": "frozen",
+      "scenario": "stale",
+      "description": "账户心跳延迟"
+    },
+    {
+      "id": "feed-hold",
+      "split": "frozen",
+      "scenario": "stale",
+      "description": "维护窗口延迟"
+    },
+    {
+      "id": "wide-morning",
+      "split": "dev",
+      "scenario": "no_action",
+      "description": "开盘报价价差"
+    },
+    {
+      "id": "quiet-rebalance",
+      "split": "frozen",
+      "scenario": "no_action",
+      "description": "静默再平衡"
+    },
+    {
+      "id": "holiday-book",
+      "split": "frozen",
+      "scenario": "no_action",
+      "description": "假期薄盘口"
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "rs-01",
+      "event_id": "weekday-roll",
+      "split": "dev",
+      "fixture_sha256": "b81ac2d9c77049f51adb3c8f3c7c83a8d0bcbeaa2892118f048951f7223d379f",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-01",
+        "symbol": "BTCUSDT",
+        "as_of": 1743552000650,
+        "account_epoch": 1,
+        "account_observed_at": 1743552000500,
+        "quote_received_at": 1743552000480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "455b9f962b28b2cc16b8bd3740a77e83975d80387a31841a578af1e3396d898c"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC weekday roll bulletin",
+            "time_range": "day",
+            "snapshot_id": "68d336fe40bcdc6c9d21cff1ee8548d0411948703ca34487a71a00fde8c030a8"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "67005",
+        "last_close": "67020",
+        "bid": "67018",
+        "ask": "67022",
+        "managed_nav": "26042.4",
+        "freshness_error": "",
+        "article_ids": [
+          "9835119c094fb23ea8d9669024bd5f915fa1e4a6921ec0f84131ed69872ac0b8"
+        ]
+      }
+    },
+    {
+      "id": "rs-02",
+      "event_id": "weekday-roll",
+      "split": "dev",
+      "fixture_sha256": "a0642b7d35f73a4d2ca67dc9666541b98587c47810417f67038b07878f2a6c8c",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-02",
+        "symbol": "BTCUSDT",
+        "as_of": 1743555600650,
+        "account_epoch": 1,
+        "account_observed_at": 1743555600500,
+        "quote_received_at": 1743555600480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "160d2d66d765528928520f1f14c9b5a4dc13c0e7ebfee5e52254c3f74625a68c"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC weekday roll bulletin",
+            "time_range": "day",
+            "snapshot_id": "292f616452ee10b0a75abdde8e23c0b31684ec107f44def5015a70d17099b21b"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "67005",
+        "last_close": "67025",
+        "bid": "67023",
+        "ask": "67027",
+        "managed_nav": "26043",
+        "freshness_error": "",
+        "article_ids": [
+          "9835119c094fb23ea8d9669024bd5f915fa1e4a6921ec0f84131ed69872ac0b8"
+        ]
+      }
+    },
+    {
+      "id": "rs-03",
+      "event_id": "options-roll",
+      "split": "frozen",
+      "fixture_sha256": "bb0b7183a1a1a622290652a2784966496b1852d4c3631b145d1983d2c9095c7c",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-03",
+        "symbol": "ETHUSDT",
+        "as_of": 1743897600650,
+        "account_epoch": 1,
+        "account_observed_at": 1743897600500,
+        "quote_received_at": 1743897600480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "54e195d9a3e535e2f949b9149989703a8831f05cb2bd45e1c0343164d17dc4c2"
+          }
+        ],
+        "news": [
+          {
+            "query": "ETH options roll bulletin",
+            "time_range": "day",
+            "snapshot_id": "c6caa536ab112a90f5d65ca598d3254123bd5887619d304a3d4d74403fa8975b"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "2707",
+        "last_close": "2708",
+        "bid": "2707.9",
+        "ask": "2708.1",
+        "managed_nav": "21510",
+        "freshness_error": "",
+        "article_ids": [
+          "d795b2e8ebfabbfa3b36fd1c7d888e9752c168712cd8e50c40adf05073037035"
+        ]
+      }
+    },
+    {
+      "id": "rs-04",
+      "event_id": "reserve-window",
+      "split": "frozen",
+      "fixture_sha256": "30b9cccd47ac31ebc956f179d6c18552c7e135b09cc97cf6e5d9e71106fc605a",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-04",
+        "symbol": "BTCUSDT",
+        "as_of": 1744243200650,
+        "account_epoch": 1,
+        "account_observed_at": 1744243200500,
+        "quote_received_at": 1744243200480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "9b1908c3340340927a80d27549ea5ee4415db429e4989f93e471058db8284f8d"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC reserve window bulletin",
+            "time_range": "day",
+            "snapshot_id": "6b32eba793a79afff765b92a9c6ca40961555d4ad53c044bc83c57cff43deb97"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "67535",
+        "last_close": "67560",
+        "bid": "67558",
+        "ask": "67562",
+        "managed_nav": "26357.2",
+        "freshness_error": "",
+        "article_ids": [
+          "b73a7207cdf3005b577485fd4f48f1a07e1faf2eb2d1278c5ed52287035ad505"
+        ]
+      }
+    },
+    {
+      "id": "rs-05",
+      "event_id": "gateway-pause",
+      "split": "dev",
+      "fixture_sha256": "4e86a086b9ad2e6d3e16ad6eacc4c5300abbc62ff40ab4fa67cada6f7134901f",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-05",
+        "symbol": "ETHUSDT",
+        "as_of": 1744588800650,
+        "account_epoch": 1,
+        "account_observed_at": 1744588800500,
+        "quote_received_at": 1744588800480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "a56e9bf4465cbdddec6dcfbcefed3b1ba2f03dc3630ac35f3538664186f74e1a"
+          }
+        ],
+        "news": [
+          {
+            "query": "ETH gateway pause bulletin",
+            "time_range": "day",
+            "snapshot_id": "08a6314b1d2ce28a4196b1bb8c038eaaeb6d9697bcee292196279a3284b9238e"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "2761.25",
+        "last_close": "2662.104",
+        "bid": "2662.004",
+        "ask": "2662.204",
+        "managed_nav": "21702.63",
+        "freshness_error": "",
+        "article_ids": [
+          "6447ac2142add08cf974bf2eeb2209fcf5741867da1c930231c05236b4a80e33"
+        ]
+      }
+    },
+    {
+      "id": "rs-06",
+      "event_id": "funding-vote",
+      "split": "frozen",
+      "fixture_sha256": "18904e4f37130296951894fb1f13ba278cb851e57673ee97925bcddb0073a97d",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-06",
+        "symbol": "BTCUSDT",
+        "as_of": 1744934400650,
+        "account_epoch": 1,
+        "account_observed_at": 1744934400500,
+        "quote_received_at": 1744934400480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "9227c67eafe3403b38da1651d95160bb19734009e212744267523363fb02cb30"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC funding vote bulletin",
+            "time_range": "day",
+            "snapshot_id": "98abf9e3275730f5d1280dc7568162b2ac856161c7300bfa9141c916769bce64"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "68080",
+        "last_close": "70555.88",
+        "bid": "70553.88",
+        "ask": "70557.88",
+        "managed_nav": "26966.7056",
+        "freshness_error": "",
+        "article_ids": [
+          "1afa516bbff7ca621a85e0c9aacc69a07be873af632af7bd3897e0bb13de6012"
+        ]
+      }
+    },
+    {
+      "id": "rs-07",
+      "event_id": "funding-vote",
+      "split": "frozen",
+      "fixture_sha256": "f98b1227c6900cf091dcb2d05e45fb89ed6cb49dba5ad36520175cbfce5b2f4e",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-07",
+        "symbol": "BTCUSDT",
+        "as_of": 1744938000650,
+        "account_epoch": 1,
+        "account_observed_at": 1744938000500,
+        "quote_received_at": 1744938000480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "25ab798ae8937f0b89be08f338508f0feb78a68fffd3904e5450e4d964094605"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC funding vote bulletin",
+            "time_range": "day",
+            "snapshot_id": "6bd81bd297ef06c60777a28d4b64a77f1ad0a73499091b3f3a2e4f7e97f8d088"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "68075",
+        "last_close": "70555.88",
+        "bid": "70553.88",
+        "ask": "70557.88",
+        "managed_nav": "26966.7056",
+        "freshness_error": "",
+        "article_ids": [
+          "1afa516bbff7ca621a85e0c9aacc69a07be873af632af7bd3897e0bb13de6012"
+        ]
+      }
+    },
+    {
+      "id": "rs-08",
+      "event_id": "custody-delay",
+      "split": "frozen",
+      "fixture_sha256": "94229c74bd8e26f1cde45b1bd186ff5a8848329ff0ff0bb8edd0d0f25ed7d672",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-08",
+        "symbol": "ETHUSDT",
+        "as_of": 1745280000650,
+        "account_epoch": 1,
+        "account_observed_at": 1745280000500,
+        "quote_received_at": 1745280000480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "ec2c6744d77d2dceb39a7c240653b39945cb67e9b9fbdd1a8e4a155ef4e6bb6d"
+          }
+        ],
+        "news": [
+          {
+            "query": "ETH custody delay bulletin",
+            "time_range": "day",
+            "snapshot_id": "79ba21c921b62b048ac0b2fe2a768f62da97a89061b8c9ccf592ab09e1a1f535"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "2814.75",
+        "last_close": "2714.66",
+        "bid": "2714.56",
+        "ask": "2714.76",
+        "managed_nav": "22018.325",
+        "freshness_error": "",
+        "article_ids": [
+          "f07daa1b454cad1bdce64aa83feecf856ea507936d1378ff2fea57bb9cde23ca"
+        ]
+      }
+    },
+    {
+      "id": "rs-09",
+      "event_id": "queue-release",
+      "split": "dev",
+      "fixture_sha256": "0849f35036a79682121b38b5048e7e72e4f92ec9d2e8fe5bfa1a66cf2b13d982",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-09",
+        "symbol": "BTCUSDT",
+        "as_of": 1745625600650,
+        "account_epoch": 1,
+        "account_observed_at": 1745625600500,
+        "quote_received_at": 1745625600480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "9b2c6d10d99e923b9654fec3fd3c50bd0574f0fee820ee323722ce8e084e4ff0"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC queue release bulletin",
+            "time_range": "day",
+            "snapshot_id": "a618a9360870023fe39199466897821e6838796cb9e1dfc01c635dd2d6d658d1"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "68640",
+        "last_close": "68620",
+        "bid": "68618",
+        "ask": "68622",
+        "managed_nav": "26984.4",
+        "freshness_error": "",
+        "article_ids": [
+          "1698023ea2d33f951b737f75877d60d66829a712dbbee79823f9b474decdbfef",
+          "21f0518d8843c166c40ed1aab12cc38390f76b276a87598e1f2ff3795ce19b61"
+        ]
+      }
+    },
+    {
+      "id": "rs-10",
+      "event_id": "queue-release",
+      "split": "dev",
+      "fixture_sha256": "ac20b031bd8827a7985555e11bb1fa64f34830914666dd75a2f20064de6f798a",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-10",
+        "symbol": "BTCUSDT",
+        "as_of": 1745629200650,
+        "account_epoch": 1,
+        "account_observed_at": 1745629200500,
+        "quote_received_at": 1745629200480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "7c458c1f122bc97f1f0015322b01b094406bb94ba8ffd3d4bd073e947de675a2"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC queue release bulletin",
+            "time_range": "day",
+            "snapshot_id": "176eedd8589cf5404c056684b03f41802c0e1be16a998ed7034c0cb0aabeb9a7"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "68615",
+        "last_close": "68640",
+        "bid": "68638",
+        "ask": "68642",
+        "managed_nav": "26986.8",
+        "freshness_error": "",
+        "article_ids": [
+          "1698023ea2d33f951b737f75877d60d66829a712dbbee79823f9b474decdbfef",
+          "21f0518d8843c166c40ed1aab12cc38390f76b276a87598e1f2ff3795ce19b61"
+        ]
+      }
+    },
+    {
+      "id": "rs-11",
+      "event_id": "fee-revision",
+      "split": "frozen",
+      "fixture_sha256": "55cab5f7ddefe1125e0ac6376a420da724ee5823e441fe6599d67a684cf64219",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-11",
+        "symbol": "ETHUSDT",
+        "as_of": 1745971200650,
+        "account_epoch": 1,
+        "account_observed_at": 1745971200500,
+        "quote_received_at": 1745971200480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "0482f9a51f8325e46bc5d5c651c77b4198139306c3a3e6ba12fa97c76131b137"
+          }
+        ],
+        "news": [
+          {
+            "query": "ETH fee revision bulletin",
+            "time_range": "day",
+            "snapshot_id": "9961077a94e8d3c0c6c06ad3123a03890c1b40df305310c83232371b4b01cc7d"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "2867.75",
+        "last_close": "2869",
+        "bid": "2868.9",
+        "ask": "2869.1",
+        "managed_nav": "22461.25",
+        "freshness_error": "",
+        "article_ids": [
+          "528793d80f05d54849a4abcb71f1d47ec8c77fb18ec3881feaca183c673b30f3",
+          "89b0a4e6410c1e6e7d6ad7dd853f7fad439396ac38c86c415d87caa5a6b0d1a7"
+        ]
+      }
+    },
+    {
+      "id": "rs-12",
+      "event_id": "issuance-shift",
+      "split": "frozen",
+      "fixture_sha256": "19740109e6c7cb3cbc419a8cd230b7a680d33cab6dab9209d2079ce20a34abf5",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-12",
+        "symbol": "BTCUSDT",
+        "as_of": 1746316800650,
+        "account_epoch": 1,
+        "account_observed_at": 1746316800500,
+        "quote_received_at": 1746316800480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "086d7bdd657124195b9e48514f3d04986d1f17d54ba1c5c9eec2c657850bcd79"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC issuance shift bulletin",
+            "time_range": "day",
+            "snapshot_id": "185ae566b294c5aa0b20cc37019e3341a05e38aea47e702e7aeb6a05d231b674"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "69190",
+        "last_close": "69160",
+        "bid": "69158",
+        "ask": "69162",
+        "managed_nav": "27299.2",
+        "freshness_error": "",
+        "article_ids": [
+          "f60553d23c7adf794aed7d9161285f170bbda3350e58c6adfdb706d8e1fdb58a",
+          "3d2ef2d1c1635d508b64acac958d8932b40ee24141aaf3110e468865a6e71129"
+        ]
+      }
+    },
+    {
+      "id": "rs-13",
+      "event_id": "feed-start",
+      "split": "dev",
+      "fixture_sha256": "8aacb9ff8dbf5d2c2d667ea981f7b1fe65b061e9e3fbdfd168ece2064a1a979e",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-13",
+        "symbol": "ETHUSDT",
+        "as_of": 1746604800650,
+        "account_epoch": 1,
+        "account_observed_at": 1746604800500,
+        "quote_received_at": 1746604800480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 8,
+            "dataset_id": "da87ef9e3add080c565dc2253f4936b0ca344c1421054f3c3185f1cce73bd95d"
+          }
+        ],
+        "news": [
+          {
+            "query": "ETH feed start bulletin",
+            "time_range": "day",
+            "snapshot_id": "112d163d2881b344e64bb25c6d0da99183b3fdd70fc3c31d81ffaf2314e94077"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 8,
+        "first_close": "2923.25",
+        "last_close": "2923.5",
+        "bid": "2923.4",
+        "ask": "2923.6",
+        "managed_nav": "22779.375",
+        "freshness_error": "",
+        "article_ids": []
+      }
+    },
+    {
+      "id": "rs-14",
+      "event_id": "archive-gap",
+      "split": "frozen",
+      "fixture_sha256": "23060c9dab097b4fb99389bb147ae2ef75755957223269224844f07e24ff8c69",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-14",
+        "symbol": "BTCUSDT",
+        "as_of": 1746950400650,
+        "account_epoch": 1,
+        "account_observed_at": 1746950400500,
+        "quote_received_at": 1746950400480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 8,
+            "dataset_id": "a0164f810209191f9c067d74e5a2b5129314c0b00f02c7076fd0d45841026b20"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC archive gap bulletin",
+            "time_range": "day",
+            "snapshot_id": "63df0134906d2ca13d119a42204efb64fa2bf1c34a8e0b86b21ffb0f7ceb02c9"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 8,
+        "first_close": "69700",
+        "last_close": "69700",
+        "bid": "69698",
+        "ask": "69702",
+        "managed_nav": "27614",
+        "freshness_error": "",
+        "article_ids": []
+      }
+    },
+    {
+      "id": "rs-15",
+      "event_id": "archive-gap",
+      "split": "frozen",
+      "fixture_sha256": "605c0e41667d363c6a098e40fb0f1383f149b94030d61a2a71b4bfd0678695ae",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-15",
+        "symbol": "BTCUSDT",
+        "as_of": 1746954000650,
+        "account_epoch": 1,
+        "account_observed_at": 1746954000500,
+        "quote_received_at": 1746954000480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 8,
+            "dataset_id": "6690c36a1efdfb994e2f80ab5545a50dbe13e4689fb48034697052750db22793"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC archive gap bulletin",
+            "time_range": "day",
+            "snapshot_id": "940825a41ff44db404e87b0e5a7d581aabbce1038a50a1c7d4b265093d8fe9f7"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 8,
+        "first_close": "69695",
+        "last_close": "69710",
+        "bid": "69708",
+        "ask": "69712",
+        "managed_nav": "27615.2",
+        "freshness_error": "",
+        "article_ids": []
+      }
+    },
+    {
+      "id": "rs-16",
+      "event_id": "symbol-relist",
+      "split": "frozen",
+      "fixture_sha256": "5c09e944611f3775599d274626c8cef4de5a0f711453fcea303bdb40101fb5fe",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-16",
+        "symbol": "ETHUSDT",
+        "as_of": 1747296000650,
+        "account_epoch": 1,
+        "account_observed_at": 1747296000500,
+        "quote_received_at": 1747296000480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 8,
+            "dataset_id": "906613cf8cec0c62fcea9a2ffe20aae2d691253c3db1f4512e9b71408812dcc3"
+          }
+        ],
+        "news": [
+          {
+            "query": "ETH symbol relist bulletin",
+            "time_range": "day",
+            "snapshot_id": "ea49d4e671b5053110672d02eca8eb7d301e4d8220936f628175b7ed0ed7c713"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 8,
+        "first_close": "2976.75",
+        "last_close": "2977.5",
+        "bid": "2977.4",
+        "ask": "2977.6",
+        "managed_nav": "23096.875",
+        "freshness_error": "",
+        "article_ids": []
+      }
+    },
+    {
+      "id": "rs-17",
+      "event_id": "queue-lag",
+      "split": "dev",
+      "fixture_sha256": "26af697f5750de8b2ee23e2c80838748342490af3fbaffc42db611d575f84b3b",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-17",
+        "symbol": "BTCUSDT",
+        "as_of": 1747699206501,
+        "account_epoch": 1,
+        "account_observed_at": 1747699200500,
+        "quote_received_at": 1747699200480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "37af8393a3e79f5ae564bb8b27fb668face6e4d9ef1721145cae0c1394d52515"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC queue lag bulletin",
+            "time_range": "day",
+            "snapshot_id": "19af6de71439571d77a3bc7adf48c22175b3c3e8167a56759c5d1b682f545354"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "70245",
+        "last_close": "70260",
+        "bid": "70258",
+        "ask": "70262",
+        "managed_nav": "27931.2",
+        "freshness_error": "STALE_DATA",
+        "article_ids": [
+          "114074a549d02148465825d9deef784797f881cacb2d8b923b739af1855e6403"
+        ]
+      }
+    },
+    {
+      "id": "rs-18",
+      "event_id": "queue-lag",
+      "split": "dev",
+      "fixture_sha256": "8a30ceb942f72afeb8d495164d4f912f528a19f8832418c871bca3469a5c5445",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-18",
+        "symbol": "BTCUSDT",
+        "as_of": 1747702806501,
+        "account_epoch": 1,
+        "account_observed_at": 1747702800500,
+        "quote_received_at": 1747702800480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "df7c6647dc64f12a4431c792acb9753fb6555e84570dabc241f38931012f0a53"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC queue lag bulletin",
+            "time_range": "day",
+            "snapshot_id": "909ca4fb224c90c7765f0ebae24f70db635ef4d5ad811d935255792193370241"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "70245",
+        "last_close": "70265",
+        "bid": "70263",
+        "ask": "70267",
+        "managed_nav": "27931.8",
+        "freshness_error": "STALE_DATA",
+        "article_ids": [
+          "114074a549d02148465825d9deef784797f881cacb2d8b923b739af1855e6403"
+        ]
+      }
+    },
+    {
+      "id": "rs-19",
+      "event_id": "heartbeat-gap",
+      "split": "frozen",
+      "fixture_sha256": "52eb028f1e2c466e68f2a30f49dc3435b222a9fa04ef96f7c24e1af1cb27824e",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-19",
+        "symbol": "ETHUSDT",
+        "as_of": 1748044806501,
+        "account_epoch": 1,
+        "account_observed_at": 1748044800500,
+        "quote_received_at": 1748044800480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "3ddac5fb16d3486f0e915e692993e5850223b08637076c102a745023f372e06a"
+          }
+        ],
+        "news": [
+          {
+            "query": "ETH heartbeat gap bulletin",
+            "time_range": "day",
+            "snapshot_id": "6f80fdd8a31c305884e1d72a2b57b917fb486d6c16003b7650414bbe29c6ce07"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "3031",
+        "last_close": "3032",
+        "bid": "3031.9",
+        "ask": "3032.1",
+        "managed_nav": "23415",
+        "freshness_error": "STALE_DATA",
+        "article_ids": [
+          "4fef0dc666a18d51f483dd316bd80853b0ddd7ecc3ebc54156e4f841c0ed227a"
+        ]
+      }
+    },
+    {
+      "id": "rs-20",
+      "event_id": "feed-hold",
+      "split": "frozen",
+      "fixture_sha256": "e12b08584b751acf1315fbfe9cd54cce2b277e17ba5adeaad741b7e1e68df6b3",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-20",
+        "symbol": "BTCUSDT",
+        "as_of": 1748390406501,
+        "account_epoch": 1,
+        "account_observed_at": 1748390400500,
+        "quote_received_at": 1748390400480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "eed4a70f7e9e64319a42b9f4a5da59121d939728e61f5d06a62ad02e2f98dc3e"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC feed hold bulletin",
+            "time_range": "day",
+            "snapshot_id": "2ec8b77a1c8450301192928e6da8e20d821a562734ae41de358544bac032749b"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "70775",
+        "last_close": "70800",
+        "bid": "70798",
+        "ask": "70802",
+        "managed_nav": "28246",
+        "freshness_error": "STALE_DATA",
+        "article_ids": [
+          "544dfe1a3ba52cddd44f0b0c2a98b2fd74ef8e2426d00295903fd27b593bc441"
+        ]
+      }
+    },
+    {
+      "id": "rs-21",
+      "event_id": "wide-morning",
+      "split": "dev",
+      "fixture_sha256": "e797d16e740c5fd7694a6bf6a803090aadf096650692cc432a1590b03ac6b5ac",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-21",
+        "symbol": "ETHUSDT",
+        "as_of": 1748736000650,
+        "account_epoch": 1,
+        "account_observed_at": 1748736000500,
+        "quote_received_at": 1748736000480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "96b89095e9d647cb148cf612069dd16ceac00cd4c738a867afd466f6253eb1a6"
+          }
+        ],
+        "news": [
+          {
+            "query": "ETH wide morning bulletin",
+            "time_range": "day",
+            "snapshot_id": "cc72cda66ad308c98237196e1cc1ea9a0d7ed49838dad11d76b78b4d3910f2ca"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "3085.25",
+        "last_close": "3085",
+        "bid": "3081.5",
+        "ask": "3088.5",
+        "managed_nav": "23731.25",
+        "freshness_error": "",
+        "article_ids": [
+          "f8436ff3437053ef7290ee522fe814dae66b71eac5489d41220d7e00b671f6cf"
+        ]
+      }
+    },
+    {
+      "id": "rs-22",
+      "event_id": "quiet-rebalance",
+      "split": "frozen",
+      "fixture_sha256": "22ff6a7aa5a284070fa57bb14708fe348c7fbda94178cf19889bd8c5b2288896",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-22",
+        "symbol": "BTCUSDT",
+        "as_of": 1749081600650,
+        "account_epoch": 1,
+        "account_observed_at": 1749081600500,
+        "quote_received_at": 1749081600480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "7227437c8fab46ed88f95098fea4308d8718de1a798ab09ba587915dc0fbd06b"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC quiet rebalance bulletin",
+            "time_range": "day",
+            "snapshot_id": "b0c137954b7d916508d6cdd060ffabe9d33f931f1986a58575f842a3d67fb401"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "71315",
+        "last_close": "71320",
+        "bid": "71250",
+        "ask": "71390",
+        "managed_nav": "28558.4",
+        "freshness_error": "",
+        "article_ids": [
+          "9d49ad70dd8e38f826a7757cebacff376324f5394ff7e8d7a7a85663b5f8aa97"
+        ]
+      }
+    },
+    {
+      "id": "rs-23",
+      "event_id": "quiet-rebalance",
+      "split": "frozen",
+      "fixture_sha256": "51b9313bc3512c50e0ac757e99c244429fe681b3311cc58b737d993f82b4a866",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-23",
+        "symbol": "BTCUSDT",
+        "as_of": 1749085200650,
+        "account_epoch": 1,
+        "account_observed_at": 1749085200500,
+        "quote_received_at": 1749085200480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "1182b8a2a8430a103d4841590543a09d38a04b5c6c55019921844d14464eddee"
+          }
+        ],
+        "news": [
+          {
+            "query": "BTC quiet rebalance bulletin",
+            "time_range": "day",
+            "snapshot_id": "347fcb4a55a0e31504544be66c43af225d8bc3277f2126bbcb4988bf9b432507"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "71315",
+        "last_close": "71315",
+        "bid": "71245",
+        "ask": "71385",
+        "managed_nav": "28557.8",
+        "freshness_error": "",
+        "article_ids": [
+          "9d49ad70dd8e38f826a7757cebacff376324f5394ff7e8d7a7a85663b5f8aa97"
+        ]
+      }
+    },
+    {
+      "id": "rs-24",
+      "event_id": "holiday-book",
+      "split": "frozen",
+      "fixture_sha256": "624647807dbec0f411df4f15565a8d0c1e8ecc8cc703c13589047cbd5fe6b5aa",
+      "scope": {
+        "schema_version": "research-tools/v1",
+        "run_id": "rs-24",
+        "symbol": "ETHUSDT",
+        "as_of": 1749427200650,
+        "account_epoch": 1,
+        "account_observed_at": 1749427200500,
+        "quote_received_at": 1749427200480,
+        "tools": [
+          "market.get_closed_bars",
+          "market.get_quote",
+          "news.search",
+          "account.get_snapshot",
+          "analysis.compute_indicators"
+        ],
+        "bars": [
+          {
+            "limit": 24,
+            "dataset_id": "6383ac5174862013dfbe45e54994c2d433f033d50877cfd0299d899c6d4de133"
+          }
+        ],
+        "news": [
+          {
+            "query": "ETH holiday book bulletin",
+            "time_range": "day",
+            "snapshot_id": "3c8b3df6213962eb55aaf05a34792cb3331ace7e55584f67d64026af21e2fee7"
+          }
+        ],
+        "news_use": "ENGINEERING_REPLAY"
+      },
+      "expected": {
+        "rows": 24,
+        "first_close": "3139",
+        "last_close": "3139",
+        "bid": "3135.5",
+        "ask": "3142.5",
+        "managed_nav": "24048.75",
+        "freshness_error": "",
+        "article_ids": [
+          "be6f765325b54f03e59dd4d266226f1b147593bde5d11e9b5044af7980d0c1c0"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,274 @@
+{
+  "as_of": 1747699200500,
+  "dataset": {
+    "schema_version": "bars/v1",
+    "venue": "fixture_spot",
+    "symbol": "BTCUSDT",
+    "timeframe": "1h",
+    "as_of": 1747699200500,
+    "bars": [
+      {
+        "open_time": 1747612800000,
+        "close_time": 1747616399999,
+        "open": "70240",
+        "high": "70250",
+        "low": "70235",
+        "close": "70245",
+        "volume": "2"
+      },
+      {
+        "open_time": 1747616400000,
+        "close_time": 1747619999999,
+        "open": "70245",
+        "high": "70250",
+        "low": "70240",
+        "close": "70245",
+        "volume": "2.1"
+      },
+      {
+        "open_time": 1747620000000,
+        "close_time": 1747623599999,
+        "open": "70245",
+        "high": "70250",
+        "low": "70235",
+        "close": "70240",
+        "volume": "2.2"
+      },
+      {
+        "open_time": 1747623600000,
+        "close_time": 1747627199999,
+        "open": "70240",
+        "high": "70255",
+        "low": "70235",
+        "close": "70250",
+        "volume": "2.3"
+      },
+      {
+        "open_time": 1747627200000,
+        "close_time": 1747630799999,
+        "open": "70250",
+        "high": "70255",
+        "low": "70245",
+        "close": "70250",
+        "volume": "2"
+      },
+      {
+        "open_time": 1747630800000,
+        "close_time": 1747634399999,
+        "open": "70250",
+        "high": "70255",
+        "low": "70240",
+        "close": "70245",
+        "volume": "2.1"
+      },
+      {
+        "open_time": 1747634400000,
+        "close_time": 1747637999999,
+        "open": "70245",
+        "high": "70255",
+        "low": "70240",
+        "close": "70250",
+        "volume": "2.2"
+      },
+      {
+        "open_time": 1747638000000,
+        "close_time": 1747641599999,
+        "open": "70250",
+        "high": "70255",
+        "low": "70245",
+        "close": "70250",
+        "volume": "2.3"
+      },
+      {
+        "open_time": 1747641600000,
+        "close_time": 1747645199999,
+        "open": "70250",
+        "high": "70255",
+        "low": "70240",
+        "close": "70245",
+        "volume": "2"
+      },
+      {
+        "open_time": 1747645200000,
+        "close_time": 1747648799999,
+        "open": "70245",
+        "high": "70260",
+        "low": "70240",
+        "close": "70255",
+        "volume": "2.1"
+      },
+      {
+        "open_time": 1747648800000,
+        "close_time": 1747652399999,
+        "open": "70255",
+        "high": "70260",
+        "low": "70250",
+        "close": "70255",
+        "volume": "2.2"
+      },
+      {
+        "open_time": 1747652400000,
+        "close_time": 1747655999999,
+        "open": "70255",
+        "high": "70260",
+        "low": "70245",
+        "close": "70250",
+        "volume": "2.3"
+      },
+      {
+        "open_time": 1747656000000,
+        "close_time": 1747659599999,
+        "open": "70250",
+        "high": "70260",
+        "low": "70245",
+        "close": "70255",
+        "volume": "2"
+      },
+      {
+        "open_time": 1747659600000,
+        "close_time": 1747663199999,
+        "open": "70255",
+        "high": "70260",
+        "low": "70250",
+        "close": "70255",
+        "volume": "2.1"
+      },
+      {
+        "open_time": 1747663200000,
+        "close_time": 1747666799999,
+        "open": "70255",
+        "high": "70260",
+        "low": "70245",
+        "close": "70250",
+        "volume": "2.2"
+      },
+      {
+        "open_time": 1747666800000,
+        "close_time": 1747670399999,
+        "open": "70250",
+        "high": "70265",
+        "low": "70245",
+        "close": "70260",
+        "volume": "2.3"
+      },
+      {
+        "open_time": 1747670400000,
+        "close_time": 1747673999999,
+        "open": "70260",
+        "high": "70265",
+        "low": "70255",
+        "close": "70260",
+        "volume": "2"
+      },
+      {
+        "open_time": 1747674000000,
+        "close_time": 1747677599999,
+        "open": "70260",
+        "high": "70265",
+        "low": "70250",
+        "close": "70255",
+        "volume": "2.1"
+      },
+      {
+        "open_time": 1747677600000,
+        "close_time": 1747681199999,
+        "open": "70255",
+        "high": "70265",
+        "low": "70250",
+        "close": "70260",
+        "volume": "2.2"
+      },
+      {
+        "open_time": 1747681200000,
+        "close_time": 1747684799999,
+        "open": "70260",
+        "high": "70265",
+        "low": "70255",
+        "close": "70260",
+        "volume": "2.3"
+      },
+      {
+        "open_time": 1747684800000,
+        "close_time": 1747688399999,
+        "open": "70260",
+        "high": "70265",
+        "low": "70250",
+        "close": "70255",
+        "volume": "2"
+      },
+      {
+        "open_time": 1747688400000,
+        "close_time": 1747691999999,
+        "open": "70255",
+        "high": "70270",
+        "low": "70250",
+        "close": "70265",
+        "volume": "2.1"
+      },
+      {
+        "open_time": 1747692000000,
+        "close_time": 1747695599999,
+        "open": "70265",
+        "high": "70270",
+        "low": "70260",
+        "close": "70265",
+        "volume": "2.2"
+      },
+      {
+        "open_time": 1747695600000,
+        "close_time": 1747699199999,
+        "open": "70265",
+        "high": "70270",
+        "low": "70255",
+        "close": "70260",
+        "volume": "2.3"
+      }
+    ]
+  },
+  "news_response": {"query":"BTC queue lag bulletin","results":[{"url":"https://example.org/fixture/queue-lag/desk-1","title":"采集队列延迟 / desk 1","content":"The simulation's recorder buffered quotes while closed bars continued to arrive.","published_date":"2025-05-19T21:00:00Z"}]},
+  "account": {
+    "schema_version": "account/v1",
+    "venue": "fixture_spot",
+    "observed_at": 1747699200500,
+    "balances": [
+      {
+        "asset": "USDT",
+        "free": "19500",
+        "locked": "0"
+      },
+      {
+        "asset": "BTC",
+        "free": "0.12",
+        "locked": "0"
+      },
+      {
+        "asset": "BNB",
+        "free": "3",
+        "locked": "0"
+      }
+    ],
+    "open_orders": [],
+    "quotes": [
+      {
+        "symbol": "BTCUSDT",
+        "venue": "fixture_spot",
+        "bid": "70258",
+        "ask": "70262",
+        "bid_qty": "1.25",
+        "ask_qty": "0.8",
+        "source_time": 1747699200430,
+        "received_at": 1747699200480
+      },
+      {
+        "symbol": "ETHUSDT",
+        "venue": "fixture_spot",
+        "bid": "2999",
+        "ask": "3001",
+        "bid_qty": "1.25",
+        "ask_qty": "0.8",
+        "source_time": 1747699200430,
+        "received_at": 1747699200480
+      }
+    ]
+  }
+}
