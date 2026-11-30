@@ -11,6 +11,10 @@ make demo-console
 
 在本机打开 `http://127.0.0.1:8080/console/`，用终端提示的私有文件中的令牌登录。演示初始净值为 1,000 USDT，关闭时回收临时账户和数据库。要自动复现浏览器操作，可运行 `make web-check`。[操作手册](docs/operator-console.md) · [离线验收](docs/verification/M2-T06d.md)
 
+## 计算固定指标
+
+`make test-indicators` 可在本机核对数值与坏输入。完成 `make prepare` 后，运行 `make probe-indicators` 可从真实归档计算 Wilder RSI 14、20 周期布林带和 20 个对数收益的波动率。已有回放数据集可用 `bin/capability compute-indicators deploy/replay.json DATASET_ID` 直接计算。[运行方法和预热规则](docs/fixed-indicators.md) · [A16 验收](docs/verification/M3-T01.md)
+
 ## 从干净环境运行验收
 
 开发环境使用 Linux/amd64、Go 1.27.4、Node.js 24、npm、GNU Make、Python 3（含 pip）和支持 BuildKit 的 Docker Engine。浏览器验收需要本机 Chrome 或 Chromium。常驻开发数据库使用 Docker Compose v2。
@@ -84,14 +88,14 @@ kill "$api_pid"
 docker compose -f deploy/compose.yaml stop
 ```
 
-`deploy/replay.json` 是默认配置。PostgreSQL 使用 Compose 命名卷，文件快照存于 `var/replay/snapshots`。备份需要同时保留两者和服务配置。手工恢复业务数据的隔离流程归属 M2、M7。当前 Web 接口提供鉴权读取，回放人工撤单使用本机 CLI。API 及采集命令参数见[数据契约](docs/data-contracts.md)。
+`deploy/replay.json` 是默认配置。PostgreSQL 使用 Compose 命名卷，文件快照存于 `var/replay/snapshots`。备份需要同时保留两者和服务配置。恢复已有业务数据库时按隔离流程操作。回放人工撤单可在本机操作台或 CLI 执行。[备份恢复手册](docs/replay-backup.md) · [操作台](docs/operator-console.md) · [数据 API](docs/data-contracts.md)
 
 ## 工程入口
 
 | 路径 | 用途 |
 | --- | --- |
 | `cmd/fin-agent` | 迁移、离线导入、只读服务、回放核对和撤单、显式采集 |
-| `cmd/capability`、`internal/proposal` | Eino 研究恢复样例、固定提案的规范化与版本复核 |
+| `cmd/capability`、`internal/proposal`、`internal/analysis` | Eino 研究恢复样例、提案规范化与复核、固定指标探针与结果校验 |
 | `internal/evidence`、`internal/store`、`internal/ledger` | 时点与十进制校验、文件归档、PostgreSQL 索引和账户估值 |
 | `internal/broker`、`internal/replayclient`、`internal/testutil/fakebroker` | Testnet 只读协议、本机 Unix socket 回放客户端、独立的模拟交易所测试账本 |
 | `integration`、`scripts`、`evals/fixtures` | PostgreSQL 断言、真实进程探针、可分发夹具 |
