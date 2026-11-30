@@ -13,6 +13,8 @@
 | 安装及隔离恢复 | 旧库从 024 升至 025。真实转储连同两份快照恢复，旧 READY 保留原订单号和 60.06 USDT 预留。原发送端实际提交 1 次，恢复端提交 0 次。 | `make test-install-recovery`。[逐项结果与备份摘要](../verification/M7-T01.md) |
 | 60 秒运行 | 最终提交常规/竞态复跑分别为 60.002/60.005 秒，各 31 个样本。模拟费用 0.004981 美元，实付 0。1 笔限价单断线期间成交 0.0005 BTC，手续费 0.03 USDT，余量撤销。3 个作业均已清理。 | `make test-bounded-run`。[冻结协议、首跑及失败记录](../verification/M7-T02.md) · [最终常规与竞态工件](https://github.com/lz0755/fin-agent-go/actions/runs/46505268129) |
 
+当前回放交易使用现货限价 GTC 委托，持仓退出由操作员人工减仓。计划列为后续范围的能力包括实盘、第二 Broker、自动止损、任意代码执行和容器 Warm Pool。[项目范围](../project-plan.md) · [提案契约](../proposal-contract.md)
+
 ## 待验条件
 
 | 当前状态 | 仍需取得的证据 |

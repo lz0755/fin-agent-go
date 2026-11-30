@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 打开操作台，试用人工提案 | `make demo-console` | 初始净值 1,000 USDT。按终端提示从本机私有文件读取操作令牌。Ctrl+C 回收演示库。 |
 | 查看双 Agent 分歧、确认卡和订单 | `make demo-research-console` | 两份固定研究。独立交易所的开户净值 56,000 USDT。默认页面 `http://127.0.0.1:8080/console/`，Ctrl+C 结束。 |
-| 自动走完人工批准、撤单和拒绝 | `make demo-replay` | 真实浏览器分别操作两个新开的回放账户。批准路径产生 1 笔挂单，拒绝路径产生 0 笔订单。见[逐步演示](../controlled-demo.md)。 |
+| 自动走完人工批准、撤单和拒绝 | `make demo-replay` | 真实浏览器分别操作两个独立临时环境中的回放账户。批准路径产生 1 笔挂单，拒绝路径产生 0 笔订单。见[逐步演示](../controlled-demo.md)。 |
 | 留存数据供下次启动 | 按下文运行 Compose 和 `bin/fin-agent serve` | 独立的持久回放库，初次导入净值 35,000 USDT。`serve` 提供只读 API。 |
 | 复跑断线、部分成交、取消和进程重启 | `make test-bounded-run` | 60 秒观察窗，输出 `bin/bounded-runs/run-*/report.json` 和原始 Go 事件。[协议与停止条件](../bounded-operations.md) |
 
@@ -74,14 +74,21 @@ bin/fin-agent account
 docker compose -f deploy/compose.yaml stop
 ```
 
+## 升级已有回放库
+
+1. 记录当前 Git 提交、配置、账户周期、持仓、未决意图与预留。停止该部署的操作服务、发送器和执行器，保留它们的运行目录。数据库在制作备份时保持运行。
+2. 准备与服务端匹配的 PostgreSQL 17 客户端 `pg_dump`、`pg_restore`。使用 `backup-replay` 将数据库和所有登记的快照保存到新备份目录，保留 `manifest.json` 及部署配置。具体命令和源/目标参数见[备份与隔离恢复](../replay-backup.md)。
+3. 在已检出的目标版本准备锁定依赖并执行 `make build`。加载原部署环境，在同一应用库执行 `bin/fin-agent migrate`，再核对账户周期、净值、两类快照 ID 和订单。已验证的升级从 024 到 025，再次迁移后仍为 25 行。按原运行目录恢复服务。[旧库与检查点实测](../verification/M7-T01.md)
+4. 如需从备份回到先前状态，按下表从新的空库开始隔离恢复，并保留交易所独立账本。运维方先核对备份时点之后发生的订单和成交。[恢复状态与差异](../replay-backup.md)
+
 ## 故障时如何处理
 
 | 观察到的状态 | 操作和退出条件 |
 | --- | --- |
-| `SUBMISSION_UNKNOWN`，或提交后失去回包 | 查看 `bin/fin-agent reconciliation` 和 `bin/fin-agent orders`，核对原意图、客户端订单号、账户周期与剩余预留。原服务目录的只读对账进程按既定计划查单，超过 60 秒会标记 `MANUAL_REVIEW_REQUIRED`。维持原单与原预留，直到核回外部效果；撤单需要已经确认的原订单映射。[未决查单](../replay-reconciliation.md) · [撤单核对](../replay-cancels.md) |
+| `SUBMISSION_UNKNOWN`，或提交后失去回包 | 查看 `bin/fin-agent reconciliation` 和 `bin/fin-agent orders`，核对原意图、客户端订单号、账户周期与剩余预留。原服务目录的只读对账进程按既定计划查单，超过 60 秒会标记 `MANUAL_REVIEW_REQUIRED`。维持原单与原预留，直到核回外部效果。撤单需要已经确认的原订单映射。[未决查单](../replay-reconciliation.md) · [撤单核对](../replay-cancels.md) |
 | 订单流断线、重复消息或停机期间成交 | 读 `reconciliation` 的连接状态、持久游标和独立账户核对结果，通过 `bin/fin-agent fills` 检查成交号、数量和手续费。核回成交后，还要等新鲜账户观察匹配才可缩减预留。[断线补采](../replay-stream.md) · [成交账本](../replay-fills.md) |
-| 日内熔断或独立交易所账户重置 | 在同一周期核对基线、净值、开放订单和未决预留，再走人工预览及确认。实际账户已重置时，暂停旧周期，核对旧、新账本，并用该次复核哈希确认换期。两种操作有各自的回执。[熔断恢复](../replay-drawdown.md) · [换期步骤](../replay-epochs.md) |
-| 计算失败、清理未确认或执行器中断 | `JOB_ISOLATION_UNAVAILABLE` 时核对 Docker 实际资源限制。`JOB_CLEANUP_FAILED` 或 `JOB_RECOVERY_PENDING` 时在原运行目录重启执行器，读取 `/v1/quarantine` 和按 `run_id` 定位的回执。修复 Docker 可达性、核对独占输入归属，直到 `cleanup_status=CLEAN` 且容器与输入均已回收。[执行器排障](../compute-jobs.md) |
+| 日内熔断或独立交易所账户重置 | 在同一周期核对基线、净值、开放订单和未决预留，再走人工预览及确认。实际账户已重置时，暂停旧周期，核对旧、新账本，并用该次复核哈希确认换期。恢复库若已处于 `RECOVERY_REQUIRED`，继续保持隔离。两种操作有各自的回执。[熔断恢复](../replay-drawdown.md) · [换期步骤](../replay-epochs.md) |
+| 计算失败、清理未确认或执行器中断 | `JOB_ISOLATION_UNAVAILABLE` 时核对 Docker 实际资源限制。`JOB_CLEANUP_FAILED` 或 `JOB_RECOVERY_PENDING` 时读取 `/v1/quarantine` 和按 `run_id` 定位的回执。如果进程已经停止，从原运行目录重启。修复 Docker 可达性，核对独占输入归属，等到 `cleanup_status=CLEAN` 且容器与输入均已回收。[执行器排障](../compute-jobs.md) |
 | 研究缺少快照、预算耗尽或调用已取消 | 用 `bin/fin-agent research-report RUN_ID` 和 `research-run RUN_ID` 读原始缺口、用量与终态。缺失快照按原 ID 从备份恢复。已有回执和预留估算留在该次研究中。[报告核验](../research-reports.md) · [证据回放](../research-evidence.md) |
 | 恢复旧备份 | 备份须包括 PostgreSQL 转储、清单及对应行情和新闻文件，另行保管部署配置与凭据。停原发送器，保留独立交易所账本和原运行目录，向新的空库、独立快照目录执行 `restore-replay`。核对部署标记与库内隔离，再用 `review-restored-replay` 对原单、成交和费用。恢复端达到 `ISOLATED` 后继续只读核验。[备份、恢复和中断重试命令](../replay-backup.md) · [升级与恢复演练](../install-recovery.md) |
 
