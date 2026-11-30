@@ -1,7 +1,7 @@
-# M5 研究审批交接
+# M5 研究工作台交接
 
-本次交付 M5-T02。由操作员输入 USDT 金额，后台从同一账户的当前行情取价。两份研究意见和证据通过核验、业务预检通过后，`prepare-research-approval` 同时保存待审批提案与研究检查点。使用 `research-approval RUN_ID` 可查看最初版本、当前版本、实际人工决定及订单意图。进程重启后使用 `resume-research-approval PROPOSAL_ID VERSION RUNTIME_DIR` 读取已有决定。[运行手册](../research-approvals.md) · [逐项验收](../verification/M5-T02.md)
+本次交付 M5-T03。执行 `make prepare` 后运行 `make demo-research-console`，按终端指引登录并打开「研究工作台」。当前周期的运行列表、双分支的状态、指标和证据可以直接查看。`console-disagreement` 用于核对分歧及来源。`console-approval` 可在固定计算证据有效时进入已有业务预检和确认卡。[使用说明](../research-console.md) · [逐项验收](../verification/M5-T03.md)
 
-同一份研究可以在 v1 挂起、在 v2 批准。交易所已受理而回包丢失时，业务意图保留 `SUBMISSION_UNKNOWN`。页面应同时展示研究是否已读取决定、业务审批结果及意图状态。按研究或提案编号查询都使用已登录会话，服务端保存的检查点编号和挂起位置不会出现在公开响应中。[HTTP 契约](../research-approvals.md#本机操作接口) · [数据库迁移](../../migrations/025_research_approval.sql)
+研究运行中的刷新按研究编号重新加载报告，SSE 断线通过原生 `Last-Event-ID` 续传。人工确认的业务回执可使用原键查询。研究挂起时的版本、人工实际批准的版本及订单意图状态分别展示，交易所已受理但提交回包丢失时会显示 `SUBMISSION_UNKNOWN`。可通过 `make test-research-console` 复现浏览器、数据库与交易所的计数。[审批接口](../research-approvals.md) · [业务验收记录](../verification/M5-T02.md)
 
-**下一独立离线工作包为 M5-T03。** 把情报与反方的进度、分歧、证据与指标接到现有单页操作台和 SSE。复用本包的提案查询及唤醒接口和 M2 的确认卡，用实际刷新与断线重连验证 A03、A04、A24，同时核对研究调用、唯一审批、意图、预留及模拟交易所收到的提交次数。M5-T04 的离线演示随后进行，真实模型、新闻录制与 Testnet 验收按负责人安排保留。完整 M5 还依赖完整 M2、M4。[M5 验收表](../verification/M5.md) · [里程碑](../milestones.md)
+**下一独立工作包为 M5-T04 的离线演示。** 复用现有研究、确认卡和唯一发送器，串起正常批准、委托受理、撤单与终态核对，另保留一条拒绝路径。记录账户周期、业务哈希、回执、预留释放和独立交易所效果，并核对确认卡的持仓退出说明。连同既有用例复验 A03、A04、A22 至 A24，保留来源诱导进入两路研究时审批与订单权限的业务断言。`integration_testnet` 的对应演示依赖有授权的测试账户及委托范围，按负责人安排保留。完整 M5 仍依赖完整 M2、M4，真实模型及新闻录制的验收状态见里程碑。[计划书 M5](../project-plan.md#148-m5-多-agent-与审批界面) · [阶段状态](../verification/M5.md) · [里程碑](../milestones.md)
