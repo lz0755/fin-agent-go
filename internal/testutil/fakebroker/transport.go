@@ -122,6 +122,8 @@ type Client struct {
 
 var _ broker.Orders = (*Client)(nil)
 
+func (c *Client) Scope() broker.Scope { return c.scope }
+
 func Dial(socket string, scope broker.Scope) (*Client, error) {
 	if !filepath.IsAbs(socket) || scope.Venue != config.Replay.Venue() || scope.AccountID == "" || scope.Epoch < 1 {
 		return nil, evidence.ErrScope

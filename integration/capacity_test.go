@@ -47,7 +47,13 @@ type capacityAccount struct {
 
 func newCapacityAccount(t *testing.T, balances []ledger.Balance, at int64) capacityAccount {
 	t.Helper()
+	return newNamedCapacityAccount(t, "test", balances, at)
+}
+
+func newNamedCapacityAccount(t *testing.T, accountID string, balances []ledger.Balance, at int64) capacityAccount {
+	t.Helper()
 	_, accounts, f := setup(t)
+	accounts.AccountID = accountID
 	account := f.Account
 	account.ObservedAt, account.Balances, account.OpenOrders = at, balances, []ledger.Order{}
 	for k := range account.Quotes {
