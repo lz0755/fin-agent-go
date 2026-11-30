@@ -1,3 +1,5 @@
+import { stateLabel } from './model'
+
 export type RequestJSON = <T>(path: string, body?: object) => Promise<T>
 export type RunSummary = { run_id: string; symbol: string; status: string; started_at: string }
 export interface Fact {
@@ -139,10 +141,15 @@ const names: Record<string, string> = {
   bollinger_lower: '布林下轨',
   log_return_volatility_20: '20 期对数收益波动率',
   row_count: 'K 线根数',
-  RECORDED: '当时录制',
   RECONSTRUCTED: '事后重建',
+  ARCHIVE_BACKED: '有早期档案佐证',
+  RECORDED_AT_TIME: '当时录制',
+  RUN_RUNNING: '等待研究完成',
+  MISSING_SHARED_EVIDENCE: '缺少共同证据',
+  EVIDENCE_UNVERIFIABLE: '证据无法核验',
 }
-import { stateLabel } from './model'
-export function label(s: string) {
-  return names[s] ?? stateLabel(s)
+export function label(s: string): string {
+  if (names[s]) return names[s]
+  if (s.startsWith('RUN_')) return label(s.slice(4))
+  return stateLabel(s)
 }

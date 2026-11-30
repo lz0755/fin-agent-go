@@ -199,7 +199,9 @@ function openResearch(id: string) {
   researchID.value = id
   navigate('research')
 }
+let navigation = 0
 function navigate(next: Page) {
+  navigation++
   page.value = next
   route(
     next,
@@ -213,9 +215,8 @@ function navigate(next: Page) {
   dialog.value = undefined
   reduce.value = false
 }
-let cardRequest = 0
 async function openCard(id: string) {
-  const request = ++cardRequest
+  const request = ++navigation
   const scope = binding()
   route('proposals', id)
   card.value = undefined
@@ -225,10 +226,10 @@ async function openCard(id: string) {
   amount.value = ''
   try {
     const selected = await api<Card>('/api/proposals/' + encodeURIComponent(id))
-    if (request === cardRequest && scope === binding() && page.value === 'proposals')
+    if (request === navigation && scope === binding() && page.value === 'proposals')
       card.value = selected
   } catch (e) {
-    if (request !== cardRequest || scope !== binding() || page.value !== 'proposals') return
+    if (request !== navigation || scope !== binding() || page.value !== 'proposals') return
     card.value = undefined
     report(e)
   }
@@ -263,6 +264,7 @@ function receiptNotice(r: Receipt) {
           : '操作已记录'
 }
 async function write(path: string, data: Params = {}) {
+  const startPage = navigation
   if (busy.value) return
   busy.value = true
   dialog.value = undefined
@@ -296,7 +298,8 @@ async function write(path: string, data: Params = {}) {
     reduce.value = false
     if (path === '/api/account/resume') review.value = undefined
     await loadBoard()
-    if (result.proposal_id && page.value !== 'orders') await openCard(result.proposal_id)
+    if (result.proposal_id && startPage === navigation && page.value !== 'orders')
+      await openCard(result.proposal_id)
   } catch (e) {
     report(e)
     if (e instanceof ApiError && e.status < 500 && e.status !== 401) {
@@ -311,6 +314,7 @@ async function write(path: string, data: Params = {}) {
   }
 }
 async function lookup() {
+  const startPage = navigation
   const p = last.value
   if (!p) return
   resetMessages()
@@ -322,7 +326,7 @@ async function lookup() {
     last.value = undefined
     sessionStorage.removeItem('fin-pending-action')
     await loadBoard()
-    if (v.proposal_id) await openCard(v.proposal_id)
+    if (v.proposal_id && startPage === navigation) await openCard(v.proposal_id)
   } catch (e) {
     if (e instanceof ApiError && e.status === 404)
       notice.value = '尚未查到回执。可用同一请求键重试。'
@@ -358,7 +362,6 @@ function revise() {
     })
 }
 function openReduce() {
-  cardRequest++
   card.value = undefined
   navigate('proposals')
   reduce.value = true

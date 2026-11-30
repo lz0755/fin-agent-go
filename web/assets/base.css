@@ -614,9 +614,29 @@ select {
   align-items: start;
 }
 .study-grid .panel {
+  padding: clamp(1.1rem, 1.6vw, 1.65rem);
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.study-grid .panel-head {
+  padding: 0 0 0.8rem;
+}
+.study-grid .panel > :last-child {
+  margin-bottom: 0;
+}
+.study-head > p,
+.branch-activity {
+  color: var(--muted);
+}
+.study-detail .study-gaps {
+  background: #faf4e5;
+  color: #795b22;
+  padding: 0.6rem 0.8rem;
+  border-radius: 5px;
+}
+.study-gaps b {
+  margin-right: 0.4rem;
 }
 .study-list h2,
 .study-detail h2,

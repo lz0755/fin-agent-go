@@ -45,6 +45,10 @@ export async function checkStudy({
     await heading('browser-progress').waitFor()
     await upper.getByText('证据不足', { exact: true }).waitFor({ timeout: 25000 })
     assert.equal(await btn('生成确认卡').count(), 0)
+    await page
+      .locator('.study-row[aria-pressed="true"]')
+      .getByText('证据不足', { exact: true })
+      .waitFor()
     assert.equal(await page.locator('.branch').count(), 2)
     await page.getByText('报价', { exact: false }).first().waitFor()
     await page.setViewportSize({ width: 390, height: 844 })
@@ -111,7 +115,18 @@ export async function checkStudy({
     await page.getByLabel('拟议金额 (USDT)').fill('75')
     const link = await clickReply('生成确认卡', study(id) + '/proposal')
     await heading('提案确认卡').waitFor()
-    assert.match(await page.locator('.editor').innerText(), /研究数据时间\s+2026-/)
+    const report = await (await page.request.get(origin + study(id))).json()
+    const asOf =
+      new Date(report.spec.bindings.as_of).toISOString().slice(0, 19).replace('T', ' ') + ' UTC'
+    assert.ok(
+      (
+        await page
+          .locator('.editor dt')
+          .filter({ hasText: '研究数据时间' })
+          .locator('+ dd')
+          .innerText()
+      ).includes(asOf),
+    )
     assert.match(await page.locator('.editor').innerText(), /本版本不自动止损/)
     return '/api/proposals/' + link.current_proposal.proposal_id
   }

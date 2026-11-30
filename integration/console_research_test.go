@@ -91,6 +91,33 @@ func (s *streamCut) proxy(t *testing.T, origin string) string {
 	return srv.URL
 }
 
+func checkStreamLogout(t *testing.T, origin, token, id string, cursor int64) {
+	t.Helper()
+	client := (consoleClient{origin: origin}).login(t, token)
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", origin+"/api/operator/research-runs/"+id+"/events?after="+strconv.FormatInt(cursor, 10), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.AddCookie(client.cookie)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatal(resp.Status)
+	}
+	client.check(t, "POST", "/api/operator/logout", map[string]string{}, 200, nil)
+	// Reading through EOF, before the first delayed model result, proves that
+	// revoking a session also closes an already-open SSE response.
+	body, err := io.ReadAll(resp.Body)
+	if err != nil || strings.Contains(string(body), "event:") {
+		t.Fatalf("stream after logout %q %v", body, err)
+	}
+	client.check(t, "GET", "/api/operator/research-runs/"+id, nil, 401, nil)
+}
 func TestReplayConsoleResearchProgress(t *testing.T) {
 	f := newApprovalDemo(t)
 	origin, token := f.web(t)
@@ -104,6 +131,8 @@ func TestReplayConsoleResearchProgress(t *testing.T) {
 	b.DelayMS = 15500
 	const id = "browser-progress"
 	p := startResearch(t, f.researchFixture, dualArgs(t, f.researchFixture, id, loopBudget(t), roleFixture([]research.ModelTurn{a}, []research.ModelTurn{b}), "/unused"))
+	active := waitDual(t, f.researchFixture, id, func(r research.Run) bool { return len(r.Calls) == 4 })
+	checkStreamLogout(t, origin, token, id, active.EventCursor)
 	runConsoleBrowser(t, browserURL, token, "study-progress")
 	<-p.done
 	if p.err != nil {

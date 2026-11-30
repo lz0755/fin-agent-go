@@ -17,12 +17,20 @@ const rows = ref<RunSummary[]>([]),
   issue = ref(''),
   loaded = ref(false)
 let sequence = 0
+let detailState: { id: string; state: string } | undefined
+function align(id: string, state: string) {
+  if (id !== props.run) return
+  detailState = { id, state }
+  const summary = rows.value.find((r) => r.run_id === id)
+  if (summary) summary.status = state
+}
 async function load() {
   const n = ++sequence
   try {
     const data = await props.request<RunSummary[]>('/api/operator/research-runs')
     if (n !== sequence) return
     rows.value = data
+    if (detailState && detailState.state !== 'RUNNING') align(detailState.id, detailState.state)
     loaded.value = true
     issue.value = ''
     if (!props.run && data.length) emit('select', data[0].run_id)
@@ -84,6 +92,7 @@ onUnmounted(() => {
       :observed="observed"
       :now="now"
       :blocked="blocked"
+      @status="align"
       @open-card="emit('openCard', $event)"
       @orders="emit('orders')"
     />

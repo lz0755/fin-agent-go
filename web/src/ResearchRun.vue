@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ApiError, businessError, utc } from './model'
+import { ApiError, businessError, money, utc } from './model'
 import { label, type Handoff, type Report, type RequestJSON } from './research'
 import ResearchEvidence from './ResearchEvidence.vue'
 const props = defineProps<{
@@ -11,7 +11,11 @@ const props = defineProps<{
   now: number
   blocked: boolean
 }>()
-const emit = defineEmits<{ openCard: [id: string]; orders: [] }>()
+const emit = defineEmits<{
+  openCard: [id: string]
+  orders: []
+  status: [id: string, state: string]
+}>()
 const path = '/api/operator/research-runs/' + encodeURIComponent(props.id)
 const report = ref<Report>(),
   handoff = ref<Handoff>(),
@@ -30,6 +34,15 @@ let live = true,
   timer: ReturnType<typeof setTimeout> | undefined
 const issues = (err: unknown) =>
   err instanceof ApiError ? businessError(err.code) : '连接中断，请刷新以读取已保存的状态。'
+const latestCalls = computed(() =>
+  Object.fromEntries((report.value?.calls ?? []).map((c) => [c.actor, c])),
+)
+const gaps = computed(() =>
+  [
+    ...(report.value?.synthesis?.missing ?? []),
+    ...(report.value?.synthesis?.optional_missing ?? []),
+  ].map((g) => g.split('/').map(label).join(' · ')),
+)
 const canPrepare = computed(
   () =>
     report.value?.synthesis?.eligible_for_proposal_precheck &&
@@ -90,6 +103,7 @@ async function readReport() {
     const data = await props.request<Report>(path)
     if (!live) return
     report.value = data
+    emit('status', props.id, data.status)
     reportError.value = ''
     if (data.status === 'RUNNING') connect(data.event_cursor)
     else stopStream()
@@ -213,9 +227,9 @@ onUnmounted(() => {
           ><span
             >工具 <b>{{ report.totals.tool_calls }}</b> 次</span
           ><span
-            ><b>{{ report.totals.accounted_tokens }}</b> Token</span
+            ><b>{{ money(String(report.totals.accounted_tokens)) }}</b> Token</span
           ><span
-            >演示费用 <b>{{ report.totals.accounted_cost_nusd }}</b> 纳美元</span
+            >演示费用 <b>{{ money(String(report.totals.accounted_cost_nusd)) }}</b> 纳美元</span
           >
         </div>
         <p v-if="report.reason" class="warn">{{ label(report.reason) }}</p>
@@ -225,7 +239,7 @@ onUnmounted(() => {
     <template v-if="report">
       <section class="panel" v-if="report.synthesis || report.decision">
         <div class="panel-head">
-          <h2>研究结论</h2>
+          <h2>{{ report.status === 'RUNNING' ? '研究进度' : '研究结论' }}</h2>
           <span v-if="report.decision" class="pill">{{ label(report.decision.action) }}</span>
         </div>
         <p v-if="report.synthesis">
@@ -237,16 +251,7 @@ onUnmounted(() => {
             {{ label(v.actor) }} · {{ label(v.action) }} — {{ v.summary }}
           </li>
         </ul>
-        <p
-          v-for="m in [
-            ...(report.synthesis?.missing ?? []),
-            ...(report.synthesis?.optional_missing ?? []),
-          ]"
-          :key="m"
-          class="warn"
-        >
-          {{ m }}
-        </p>
+        <p v-if="gaps.length" class="study-gaps"><b>待补依据</b> {{ gaps.join('、') }}</p>
       </section>
       <div v-if="report.branches?.length" class="branches">
         <section class="panel branch" v-for="b in report.branches" :key="b.actor">
@@ -254,6 +259,12 @@ onUnmounted(() => {
             <h3>{{ label(b.actor) }}</h3>
             <span>{{ label(b.status) }}</span>
           </div>
+          <p v-if="b.status === 'RUNNING' && latestCalls[b.actor]" class="branch-activity">
+            {{
+              latestCalls[b.actor].kind === 'model' ? '模型调用' : label(latestCalls[b.actor].name)
+            }}
+            · {{ label(latestCalls[b.actor].status) }}
+          </p>
           <template v-if="b.decision"
             ><strong>{{ label(b.decision.action) }}</strong>
             <p>{{ b.decision.summary }}</p>
@@ -273,7 +284,7 @@ onUnmounted(() => {
             :key="m"
             class="warn"
           >
-            {{ m }}
+            {{ m.split('/').map(label).join(' · ') }}
           </p>
           <ResearchEvidence :observations="b.observations" :citations="b.verified_citations" />
         </section>
