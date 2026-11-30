@@ -41,12 +41,38 @@ func (s *ReplaySender) lookup(ctx context.Context, eventID int64) (Intent, error
 // RunReconciliation services due reads and escalation deadlines until shutdown. A broker
 // read failure is saved on its intent. An ownership or persistence failure stops the loop.
 func (s *ReplaySender) RunReconciliation(ctx context.Context) error {
+	s.mu.Lock()
+	if s.running {
+		s.mu.Unlock()
+		return ErrSenderOwned
+	}
+	s.running = true
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); s.running = false; s.mu.Unlock() }()
+	var updates <-chan streamNotice
+	if source, ok := s.venue.(broker.ReplayStreamSource); ok {
+		var stop func()
+		updates, stop = watchReplayStream(ctx, source)
+		defer func() {
+			stop()
+			if ctx.Err() != nil {
+				save, done := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+				defer done()
+				_ = s.streamStatus(save, "STOPPED", "WORKER_STOPPED", 0, nil, nil)
+			}
+		}()
+	}
+	period := 5 * time.Second
+	nextSync := time.Now().Add(period)
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := s.refreshBlockedAccount(ctx); err != nil {
-			return err
+		restDue := updates != nil && !time.Now().Before(nextSync)
+		if !restDue {
+			if err := s.refreshBlockedAccount(ctx); err != nil {
+				return err
+			}
 		}
 		step, err := s.stepLookup(ctx, 0)
 		if err != nil {
@@ -60,12 +86,16 @@ func (s *ReplaySender) RunReconciliation(ctx context.Context) error {
 				return err
 			}
 		}
-		read, err := s.SyncDeliveries(ctx)
-		if err != nil {
-			return err
-		}
-		if handledCancel || !errors.Is(step.outcome, ErrLookupNotDue) || read == 100 {
-			continue
+		var read int
+		if updates == nil || restDue || handledCancel {
+			read, err = s.syncDeliveries(ctx, updates != nil)
+			if err != nil {
+				return err
+			}
+			nextSync = time.Now().Add(period)
+			if read == 100 {
+				nextSync = time.Time{}
+			}
 		}
 		// Cap idle polling so that newly enqueued intents are discovered within one second.
 		delay := time.Second
@@ -73,11 +103,27 @@ func (s *ReplaySender) RunReconciliation(ctx context.Context) error {
 			millis := step.nextWake - s.now().UnixMilli()
 			delay = time.Duration(max(int64(1), min(int64(1000), millis))) * time.Millisecond
 		}
+		if handledCancel || !errors.Is(step.outcome, ErrLookupNotDue) || read == 100 {
+			delay = 0
+		}
 		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
 			return ctx.Err()
+		case n := <-updates:
+			timer.Stop()
+			recoverNow, err := s.handleStream(ctx, n)
+			if err != nil {
+				return err
+			}
+			if recoverNow {
+				period = 30 * time.Second
+				if n.failure != nil {
+					period = 5 * time.Second
+				}
+				nextSync = time.Time{}
+			}
 		case <-timer.C:
 		}
 	}

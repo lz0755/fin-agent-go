@@ -7,6 +7,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
+	"sync"
+	"sync/atomic"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,13 +33,21 @@ type SubmitStep struct {
 }
 
 type Script struct {
-	Submits []SubmitStep `json:"submits"`
-	Cancels []string     `json:"cancels"`
+	Submits        []SubmitStep `json:"submits"`
+	Cancels        []string     `json:"cancels"`
+	WithholdEvents []int64      `json:"withhold_events,omitempty"`
 }
 
 func validReply(s string) bool { return s == Accept || s == Reject || s == DropReply }
 
 func (s Script) validate() error {
+	var previous int64
+	for _, id := range s.WithholdEvents {
+		if id <= previous {
+			return evidence.ErrInvalid
+		}
+		previous = id
+	}
 	for _, step := range s.Submits {
 		if !validReply(step.Reply) || step.HiddenLookups < 0 || (step.Reply == Reject && step.HiddenLookups != 0) {
 			return evidence.ErrInvalid
@@ -51,9 +62,14 @@ func (s Script) validate() error {
 }
 
 type Book struct {
-	pool   *pgxpool.Pool
-	scope  broker.Scope
-	script Script
+	pool           *pgxpool.Pool
+	scope          broker.Scope
+	script         Script
+	inventoryOff   atomic.Bool
+	streamMu       sync.Mutex
+	streamOff      bool
+	streamCut      chan struct{}
+	deliverySignal chan struct{}
 }
 
 type entry struct {
@@ -105,7 +121,7 @@ func Open(ctx context.Context, pool *pgxpool.Pool, scope broker.Scope, script Sc
 	if string(canonical) != string(data) {
 		return nil, errors.New("fixture scope already has a different script")
 	}
-	return &Book{pool: pool, scope: scope, script: fixed}, nil
+	return &Book{pool: pool, scope: scope, script: fixed, streamCut: make(chan struct{}), deliverySignal: make(chan struct{})}, nil
 }
 
 func (b *Book) load(ctx context.Context, tx pgx.Tx) (state, error) {
@@ -129,12 +145,15 @@ func (b *Book) load(ctx context.Context, tx pgx.Tx) (state, error) {
 // replying. A database error takes precedence over every simulated outcome.
 func (b *Book) change(ctx context.Context, apply func(*state) error) error {
 	var outcome error
+	var delivered bool
 	err := pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
 		s, err := b.load(ctx, tx)
 		if err != nil {
 			return err
 		}
+		before := len(s.Deliveries)
 		outcome = apply(&s)
+		delivered = len(s.Deliveries) != before
 		data, err := json.Marshal(s)
 		if err != nil {
 			return err
@@ -145,13 +164,21 @@ func (b *Book) change(ctx context.Context, apply func(*state) error) error {
 	if err != nil {
 		return err
 	}
+	if delivered {
+		b.streamMu.Lock()
+		close(b.deliverySignal)
+		b.deliverySignal = make(chan struct{})
+		b.streamMu.Unlock()
+	}
 	return outcome
 }
 
-func (s *state) emit(order broker.ExternalOrder, fill *broker.Fill) {
+func (b *Book) emit(s *state, order broker.ExternalOrder, fill *broker.Fill) {
 	id := int64(len(s.Events)) + 1
 	s.Events = append(s.Events, broker.OrderEvent{ID: id, Order: order, Fill: fill})
-	s.Deliveries = append(s.Deliveries, id)
+	if !slices.Contains(b.script.WithholdEvents, id) {
+		s.Deliveries = append(s.Deliveries, id)
+	}
 }
 
 func (s *state) find(ref broker.OrderRef) *entry {
@@ -184,7 +211,7 @@ func (b *Book) submit(ctx context.Context, r broker.LimitOrder) (broker.External
 		out = broker.ExternalOrder{Scope: b.scope, ClientOrderID: r.ClientOrderID, TimeInForce: r.TimeInForce,
 			Order: ledger.Order{Symbol: r.Symbol, ID: int64(len(s.Orders)) + 1, Side: r.Side, Type: r.Type, Status: "NEW", Price: r.Price, Quantity: r.Quantity, Executed: "0"}}
 		s.Orders = append(s.Orders, entry{Order: out, Hidden: step.HiddenLookups})
-		s.emit(out, nil)
+		b.emit(s, out, nil)
 		if step.Reply == DropReply {
 			return lostReply
 		}
@@ -233,7 +260,7 @@ func (b *Book) cancel(ctx context.Context, ref broker.OrderRef) (broker.External
 		}
 		e.Order.Status = "CANCELED"
 		out = e.Order
-		s.emit(out, nil)
+		b.emit(s, out, nil)
 		if reply == DropReply {
 			return lostReply
 		}
@@ -303,7 +330,7 @@ func (b *Book) fill(ctx context.Context, ref broker.OrderRef, quantity, price, c
 		}
 		s.TradeCount++
 		fill = broker.Fill{Scope: b.scope, Symbol: o.Symbol, OrderID: o.ID, TradeID: previous + 1, Price: p.String(), Quantity: q.String(), Commission: fee.String(), CommissionAsset: asset, TradeTime: at}
-		s.emit(*o, &fill)
+		b.emit(s, *o, &fill)
 		return nil
 	})
 	return fill, err

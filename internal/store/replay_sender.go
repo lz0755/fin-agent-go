@@ -62,6 +62,7 @@ type ReplaySender struct {
 	rules    func(string) (proposal.RuleSnapshot, error)
 	now      func() time.Time
 	startup  StartupCheck
+	running  bool
 }
 
 func OpenReplaySender(ctx context.Context, cfg ReplaySenderConfig, venue ReplayOrderClient) (*ReplaySender, error) {

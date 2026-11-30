@@ -27,6 +27,7 @@ type PendingLookup struct {
 type ReconciliationReport struct {
 	Account string          `json:"account_id"`
 	Epoch   int64           `json:"account_epoch"`
+	Stream  *StreamStatus   `json:"last_stream_observation,omitempty"`
 	Startup *StartupCheck   `json:"startup,omitempty"`
 	Total   int64           `json:"unknown_count"`
 	Manual  int64           `json:"manual_review_count"`
@@ -52,6 +53,16 @@ func (a Accounts) Reconciliation(ctx context.Context) (ReconciliationReport, err
             WHERE epoch=$1 ORDER BY check_id DESC LIMIT 1`, r.Epoch).Scan(&check.CheckedAt, &check.SnapshotAt, &check.PortfolioVersion, &check.Result)
 		if err == nil {
 			r.Startup = &check
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		var stream StreamStatus
+		err = tx.QueryRow(ctx, `SELECT state,reason,observed_at,connections,failures,retry_after_ms,ready_cursor,
+            COALESCE((SELECT last_cursor FROM replay_event_cursors WHERE epoch=$1),0),
+		    (SELECT count(*) FROM replay_stream_quarantine WHERE receiver_epoch=$1) FROM replay_stream_status WHERE epoch=$1`, r.Epoch).
+			Scan(&stream.State, &stream.Reason, &stream.ObservedAt, &stream.Connections, &stream.Failures, &stream.RetryAfter, &stream.Cursor, &stream.PersistedCursor, &stream.Quarantined)
+		if err == nil {
+			r.Stream = &stream
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}

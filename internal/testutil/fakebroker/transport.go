@@ -1,6 +1,7 @@
 package fakebroker
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net"
@@ -42,13 +43,21 @@ func respond(w http.ResponseWriter, value any, err error) {
 }
 
 func (b *Book) handle(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		w.WriteHeader(http.StatusMethodNotAllowed)
-		return
-	}
 	if r.Header.Get("X-Fixture-Account") != b.scope.AccountID ||
 		r.Header.Get("X-Fixture-Epoch") != strconv.FormatInt(b.scope.Epoch, 10) {
 		respond(w, nil, evidence.ErrScope)
+		return
+	}
+	if r.Method == http.MethodGet && r.URL.Path == "/order-stream" {
+		b.serveStream(w, r)
+		return
+	}
+	if r.Method == http.MethodGet && r.URL.Path == "/inventory" && r.URL.RawQuery == "" {
+		b.serveInventory(w, r)
+		return
+	}
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
 	ctx := r.Context()
@@ -58,7 +67,8 @@ func (b *Book) handle(w http.ResponseWriter, r *http.Request) {
 	case "/inventory":
 		var req struct{}
 		if err = replayclient.DecodeMessage(r.Body, 128, &req); err == nil {
-			value, err = b.inventory(ctx)
+			b.serveInventory(w, r)
+			return
 		}
 	case "/submit":
 		var order broker.LimitOrder
@@ -93,9 +103,20 @@ func (b *Book) handle(w http.ResponseWriter, r *http.Request) {
 	respond(w, value, err)
 }
 
+func (b *Book) serveInventory(w http.ResponseWriter, r *http.Request) {
+	if b.inventoryOff.Load() {
+		respond(w, nil, broker.ErrUnavailable)
+		return
+	}
+	v, err := b.inventory(r.Context())
+	respond(w, v, err)
+}
+
 // Serve accepts only a Unix listener. Closing the listener stops the fixture.
 func (b *Book) Serve(l *net.UnixListener) error {
-	server := http.Server{Handler: http.HandlerFunc(b.handle), ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, MaxHeaderBytes: 8192}
+	lifetime, stop := context.WithCancel(context.Background())
+	defer stop()
+	server := http.Server{BaseContext: func(net.Listener) context.Context { return lifetime }, Handler: http.HandlerFunc(b.handle), ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, MaxHeaderBytes: 8192}
 	return server.Serve(l)
 }
 
