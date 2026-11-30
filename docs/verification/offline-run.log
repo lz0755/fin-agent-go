@@ -23,21 +23,21 @@ GOPROXY=off GOTOOLCHAIN=local python3 scripts/go-tests.py ./...
 --- PASS: TestQueryFailures/REDIRECT_BLOCKED (0.00s)
 --- PASS: TestQueryFailures (0.00s)
 PASS
-ok  	github.com/lz0755/fin-agent-go/internal/broker	0.011s
+ok  	github.com/lz0755/fin-agent-go/internal/broker	0.005s
 === RUN   TestConfigurationBoundaries
+=== RUN   TestConfigurationBoundaries/live
+--- PASS: TestConfigurationBoundaries/live (0.00s)
+=== RUN   TestConfigurationBoundaries/trailing
+--- PASS: TestConfigurationBoundaries/trailing (0.00s)
 === RUN   TestConfigurationBoundaries/valid
 --- PASS: TestConfigurationBoundaries/valid (0.00s)
 === RUN   TestConfigurationBoundaries/external_listen
 --- PASS: TestConfigurationBoundaries/external_listen (0.00s)
 === RUN   TestConfigurationBoundaries/broker_override
 --- PASS: TestConfigurationBoundaries/broker_override (0.00s)
-=== RUN   TestConfigurationBoundaries/live
---- PASS: TestConfigurationBoundaries/live (0.00s)
-=== RUN   TestConfigurationBoundaries/trailing
---- PASS: TestConfigurationBoundaries/trailing (0.00s)
 --- PASS: TestConfigurationBoundaries (0.00s)
 PASS
-ok  	github.com/lz0755/fin-agent-go/internal/config	0.007s
+ok  	github.com/lz0755/fin-agent-go/internal/config	0.008s
 === RUN   TestA15ClosedBars
 === RUN   TestA15ClosedBars/closed
 --- PASS: TestA15ClosedBars/closed (0.00s)
@@ -85,7 +85,7 @@ ok  	github.com/lz0755/fin-agent-go/internal/config	0.007s
 === RUN   TestExactDecimal
 --- PASS: TestExactDecimal (0.00s)
 PASS
-ok  	github.com/lz0755/fin-agent-go/internal/evidence	0.003s
+ok  	github.com/lz0755/fin-agent-go/internal/evidence	0.005s
 === RUN   TestAccountValidation
 === RUN   TestAccountValidation/missing_orders
 --- PASS: TestAccountValidation/missing_orders (0.00s)
@@ -105,7 +105,7 @@ ok  	github.com/lz0755/fin-agent-go/internal/evidence	0.003s
 --- PASS: TestAccountValidation/wrong_venue (0.00s)
 --- PASS: TestAccountValidation (0.00s)
 PASS
-ok  	github.com/lz0755/fin-agent-go/internal/ledger	0.003s
+ok  	github.com/lz0755/fin-agent-go/internal/ledger	0.004s
 ?   	github.com/lz0755/fin-agent-go/migrations	[no test files]
 WARNING: sonic/ast only supports (go1.17~1.26 and amd64 CPU) or (go1.20~1.26 and arm64 CPU), but your environment is not suitable and will fallback to encoding/json
 === RUN   TestOfflineDatabaseDestinations
@@ -115,25 +115,25 @@ ok  	github.com/lz0755/fin-agent-go/internal/store	0.004s
 === RUN   TestModelAdapterToolRoundTrip
 --- PASS: TestModelAdapterToolRoundTrip (0.00s)
 === RUN   TestProbeToolScopeAndBranchFailure
---- PASS: TestProbeToolScopeAndBranchFailure (0.01s)
+--- PASS: TestProbeToolScopeAndBranchFailure (0.00s)
 PASS
-ok  	github.com/lz0755/fin-agent-go/internal/research	0.015s
+ok  	github.com/lz0755/fin-agent-go/internal/research	0.013s
 top_level_pass=11 subtest_pass=39 skipped=0
 go vet -mod=readonly ./...
 sh scripts/test-offline.sh
 === RUN   TestA15ArchiveAndA20Missing
---- PASS: TestA15ArchiveAndA20Missing (0.03s)
+--- PASS: TestA15ArchiveAndA20Missing (0.04s)
 === RUN   TestA26PortfolioAndBaseline
-    data_test.go:187: epoch=1 nav=35000 outside=BNB initial_btc=30000 pnl=-600 next_day_start=1795255202001
---- PASS: TestA26PortfolioAndBaseline (0.03s)
+    data_test.go:207: epoch=2 nav=35000 outside=BNB initial_btc=30000 pnl=-600 next_day_start=1795255202001
+--- PASS: TestA26PortfolioAndBaseline (0.04s)
 === RUN   TestReadAPIAndNewsReplay
 --- PASS: TestReadAPIAndNewsReplay (0.03s)
 === RUN   TestMigrationLockAndDrift
---- PASS: TestMigrationLockAndDrift (0.02s)
+--- PASS: TestMigrationLockAndDrift (0.03s)
 === RUN   TestNewsFirstSeenIsPerVersion
 --- PASS: TestNewsFirstSeenIsPerVersion (0.02s)
 PASS
-ok  	github.com/lz0755/fin-agent-go/integration	0.144s
+ok  	github.com/lz0755/fin-agent-go/integration	0.161s
 top_level_pass=5 subtest_pass=0 skipped=0
 {"http_reads": 3, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500"}
 sh scripts/probe-image.sh
