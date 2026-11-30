@@ -14,7 +14,6 @@ import (
 
 	"github.com/lz0755/fin-agent-go/internal/analysis"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
-	"github.com/lz0755/fin-agent-go/internal/store"
 	"github.com/parquet-go/parquet-go"
 )
 
@@ -86,31 +85,36 @@ func TestFixedJobOutputLimits(t *testing.T) {
 
 func TestFixedJobQueue(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := NewService(store.Archive{}, nil)
+		s := &Service{slots: make(chan struct{}, ConcurrentJobs), active: make(map[string]running)}
 		ctx := t.Context()
-		a, err := s.reserve(ctx, "a")
+		a, err := s.reserve(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, err := s.reserve(ctx, "b")
+		b, err := s.reserve(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer b()
-		if _, err = s.reserve(ctx, "a"); !errors.Is(err, ErrDuplicate) {
+		done, err := s.register("a", "run1", func(error) {})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer done()
+		if _, err = s.register("a", "run2", func(error) {}); !errors.Is(err, ErrDuplicate) {
 			t.Fatal(err)
 		}
 		start := time.Now()
-		if _, err = s.reserve(ctx, "c"); !errors.Is(err, ErrQueue) || time.Since(start) != 30*time.Second {
+		if _, err = s.reserve(ctx); !errors.Is(err, ErrQueue) || time.Since(start) != 30*time.Second {
 			t.Fatal(time.Since(start), err)
 		}
 		short, cancel := context.WithTimeout(ctx, 120*time.Millisecond)
 		defer cancel()
-		if _, err = s.reserve(short, "c"); !errors.Is(err, ErrQueue) {
+		if _, err = s.reserve(short); !errors.Is(err, ErrQueue) {
 			t.Fatal(err)
 		}
 		a()
-		c, err := s.reserve(ctx, "c")
+		c, err := s.reserve(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}

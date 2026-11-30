@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -17,13 +16,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
 	"github.com/lz0755/fin-agent-go/internal/analysis"
 	"github.com/lz0755/fin-agent-go/internal/compute"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
+	"github.com/lz0755/fin-agent-go/internal/store"
 	"github.com/moby/moby/api/types/container"
 )
 
@@ -40,61 +39,25 @@ func computeEngine(t *testing.T, image string) *compute.Engine {
 	t.Cleanup(func() { e.Close() })
 	return e
 }
+func testComputeService(t *testing.T, a store.Archive, e *compute.Engine) *compute.Service {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	s, err := compute.OpenService(t.Context(), a, e, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	return s
+}
 func computeRequest(id string) compute.Request {
 	return compute.Request{JobID: "j-" + strings.ToLower(rand.Text()), DatasetID: id, ToolID: compute.ToolID,
 		Parameters: map[string]json.RawMessage{}, Deadline: time.Now().Add(time.Minute).UTC()}
 }
 func computeWorker(t *testing.T, dsn, cfg string) *http.Client {
-	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "fin-job-sock-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
-	cmd := exec.Command("../bin/compute-executor", "-config", cfg, "-runtime-dir", dir)
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "DOCKER_HOST=" + os.Getenv("DOCKER_HOST"), "FIN_DATABASE_URL=" + dsn, "FIN_CONTRACT_CANARY=synthetic", "GORACE=atexit_sleep_ms=0"}
-	var diagnostic bytes.Buffer
-	cmd.Stderr = &diagnostic
-	if err = cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	t.Cleanup(func() {
-		_ = cmd.Process.Signal(syscall.SIGTERM)
-		select {
-		case err := <-done:
-			if err != nil {
-				t.Errorf("executor: %v %s", err, diagnostic.Bytes())
-			}
-		case <-time.After(15 * time.Second):
-			_ = cmd.Process.Kill()
-			<-done
-			t.Error("executor failed to stop")
-		}
-	})
-	socket := filepath.Join(dir, "executor.sock")
-	until := time.Now().Add(10 * time.Second)
-	for {
-		conn, err := net.DialTimeout("unix", socket, 100*time.Millisecond)
-		if err == nil {
-			conn.Close()
-			break
-		}
-		if time.Now().After(until) {
-			t.Fatal("executor socket unavailable", err)
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	info, err := os.Stat(socket)
-	if err != nil || info.Mode().Perm() != 0600 {
-		t.Fatal("socket permissions", err)
-	}
-	tr := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
-	}}
-	t.Cleanup(tr.CloseIdleConnections)
-	return &http.Client{Transport: tr, Timeout: 70 * time.Second}
+	return launchCompute(t, dsn, cfg, computeRuntime(t), "../bin/compute-executor").client
 }
 func postCompute(t *testing.T, c *http.Client, raw []byte, code int, reason string) []byte {
 	t.Helper()
@@ -193,7 +156,7 @@ func TestComputeContractA19Isolation(t *testing.T) {
 	if err := engine.CheckLimits(t.Context()); err != nil {
 		t.Fatalf("A19 requires an enforcing Docker daemon: %v", err)
 	}
-	service := compute.NewService(a, engine)
+	service := testComputeService(t, a, engine)
 	t.Setenv("FIN_CONTRACT_CANARY", "synthetic-only")
 	marker, err := os.MkdirTemp("/tmp", "fin-contract-canary-")
 	if err != nil {
@@ -312,7 +275,7 @@ func TestComputeContractMaximumParquetWindow(t *testing.T) {
 	db, _ := recoveryDatabase(t)
 	a, _, _ := setupOn(t, db)
 	engine := computeEngine(t, "fixed-indicators")
-	service := compute.NewService(a, engine)
+	service := testComputeService(t, a, engine)
 	prices := make([]string, 10000)
 	for i := range prices {
 		prices[i] = "100.000000000000000001"
@@ -342,7 +305,7 @@ func TestComputeContractA21ZeroExit(t *testing.T) {
 	if err := engine.CheckLimits(t.Context()); err != nil {
 		t.Fatalf("A21 requires an enforcing Docker daemon: %v", err)
 	}
-	service := compute.NewService(a, engine)
+	service := testComputeService(t, a, engine)
 	for i, kind := range []string{"truncated-json", "NaN", "overflowing-number", "wrong-physical-hash"} {
 		t.Run(kind, func(t *testing.T) {
 			d := fixture.Dataset

@@ -17,6 +17,10 @@ ENTRYPOINT ["/usr/bin/timeout", "--kill-after=1s", "30s", "python", "-I", "-B", 
 FROM contract-fixture AS contract-invalid
 ENTRYPOINT ["/usr/bin/timeout", "--kill-after=1s", "30s", "python", "-I", "-B", "/app/contract_fixture.py", "invalid"]
 
+FROM fixed-indicators AS lifecycle-fixture
+COPY --chmod=0444 lifecycle_fixture.py /app/lifecycle_fixture.py
+ENTRYPOINT ["/usr/bin/timeout", "--kill-after=1s", "30s", "python", "-I", "-B", "/app/lifecycle_fixture.py"]
+
 FROM runtime AS capability-probe
 COPY --chmod=0444 probe.py /app/probe.py
 ENTRYPOINT ["python", "-I", "-B", "/app/probe.py"]

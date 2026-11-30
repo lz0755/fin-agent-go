@@ -9,9 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
-	"github.com/containerd/errdefs"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
@@ -119,54 +117,50 @@ func (e *Engine) wait(ctx context.Context, id string) (int64, error) {
 	}
 }
 
-func (e *Engine) cleanup(id string, finished bool) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-	if !finished {
-		r, err := e.docker.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
-		if errdefs.IsNotFound(err) {
-			return nil
-		}
-		if err == nil && r.Container.State != nil && r.Container.State.Running {
-			_, _ = e.docker.ContainerKill(ctx, id, client.ContainerKillOptions{Signal: "KILL"})
-			waitCtx, stop := context.WithTimeout(ctx, 2*time.Second)
-			_, _ = e.wait(waitCtx, id)
-			stop()
-		}
-	}
-	_, removeErr := e.docker.ContainerRemove(ctx, id, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
-	_, inspectErr := e.docker.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
-	if errdefs.IsNotFound(inspectErr) {
-		return nil
-	}
-	return errors.Join(ErrCleanup, removeErr, inspectErr)
-}
-
-func (e *Engine) run(ctx context.Context, job string, in inputFile, formal bool) (out []byte, err error) {
-	if formal {
+func (e *Engine) run(ctx context.Context, job string, in inputFile, a *attempt) (out []byte, err error) {
+	name := "fin-compute-" + strings.ToLower(rand.Text())
+	if a != nil {
 		if err = e.CheckLimits(ctx); err != nil {
 			return nil, err
 		}
-	}
-	// A generated name also identifies an accepted create whose response was lost.
-	name := "fin-compute-" + strings.ToLower(rand.Text())
-	id := name
-	finished := false
-	defer func() {
-		err = errors.Join(err, e.cleanup(id, finished))
-		if err != nil {
-			out = nil
+		name = "fin-compute-" + a.run
+		// Record the stable name before create can reach Docker, including an uncertain reply.
+		if err = a.update(ctx, "docker_planned=true"); err != nil {
+			return nil, err
 		}
-	}()
-	created, err := e.docker.ContainerCreate(ctx, e.options(name, job, in))
+		a.planned = true
+	}
+	opts := e.options(name, job, in)
+	id := name
+	if a != nil {
+		opts.Config.Labels["fin-agent.worker"] = a.service.owner
+		opts.Config.Labels["fin-agent.run"] = a.run
+	} else {
+		defer func() {
+			clean, stop := context.WithTimeout(context.Background(), cleanupTimeout)
+			defer stop()
+			if r := e.stopContainer(clean, id, "", ""); !r.absent {
+				err = errors.Join(err, ErrCleanup)
+			}
+			if err != nil {
+				out = nil
+			}
+		}()
+	}
+	created, err := e.docker.ContainerCreate(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
 	id = created.ID
-	if formal && len(created.Warnings) > 0 {
-		return nil, ErrLimits
+	if a != nil {
+		a.containerID = id
+		if err = a.update(ctx, "container_id=$3", id); err != nil {
+			return nil, err
+		}
+		if len(created.Warnings) > 0 {
+			return nil, ErrLimits
+		}
 	}
-
 	stream, err := e.docker.ContainerAttach(ctx, id, client.ContainerAttachOptions{Stream: true, Stdout: true, Stderr: true})
 	if err != nil {
 		return nil, err
@@ -176,6 +170,11 @@ func (e *Engine) run(ctx context.Context, job string, in inputFile, formal bool)
 	defer stopClose()
 	if _, err = e.docker.ContainerStart(ctx, id, client.ContainerStartOptions{}); err != nil {
 		return nil, err
+	}
+	if a != nil {
+		if err = a.update(ctx, "state='RUNNING', started_at=clock_timestamp()"); err != nil {
+			return nil, err
+		}
 	}
 	out, err = readOutput(stream.Reader)
 	if ctx.Err() != nil {
@@ -188,7 +187,9 @@ func (e *Engine) run(ctx context.Context, job string, in inputFile, formal bool)
 	if err != nil {
 		return nil, err
 	}
-	finished = true
+	if a != nil && code == 124 {
+		return nil, ErrDeadline
+	}
 	if code != 0 {
 		return nil, fmt.Errorf("%w: exit %d", ErrExit, code)
 	}

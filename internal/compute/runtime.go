@@ -1,0 +1,164 @@
+package compute
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/lz0755/fin-agent-go/internal/evidence"
+	"github.com/lz0755/fin-agent-go/internal/store"
+)
+
+type running struct {
+	run    string
+	cancel context.CancelCauseFunc
+}
+
+type Service struct {
+	archive store.Archive
+	engine  *Engine
+	dir     string
+	owner   string
+	lock    *os.File
+	slots   chan struct{}
+	mu      sync.Mutex
+	active  map[string]running
+	sweep   sync.Mutex
+	blocked atomic.Bool
+	stop    context.CancelFunc
+	done    chan struct{}
+}
+
+// OpenService holds the runtime directory lock through recovery, serving and shutdown.
+// A stable canonical directory scopes rows and Docker labels to one local executor.
+func OpenService(parent context.Context, a store.Archive, e *Engine, dir string) (*Service, error) {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
+	st, err := os.Lstat(dir)
+	if err != nil {
+		return nil, err
+	}
+	owner, ok := st.Sys().(*syscall.Stat_t)
+	if !ok || !st.IsDir() || st.Mode().Perm()&0077 != 0 || owner.Uid != uint32(os.Geteuid()) {
+		return nil, errors.New("compute runtime directory must be private and owned by this user")
+	}
+	dir, err = filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	dir, err = filepath.EvalSymlinks(dir)
+	if err != nil {
+		return nil, err
+	}
+	lock, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		lock.Close()
+		return nil, err
+	}
+	inputs := filepath.Join(dir, "inputs")
+	if err = os.MkdirAll(inputs, 0700); err != nil {
+		lock.Close()
+		return nil, err
+	}
+	st, err = os.Lstat(inputs)
+	if err != nil || !st.IsDir() || st.Mode().Perm()&0077 != 0 {
+		lock.Close()
+		return nil, errors.New("invalid compute inputs directory")
+	}
+	ctx, cancel := context.WithCancel(parent)
+	s := &Service{archive: a, engine: e, dir: inputs, owner: evidence.Hash([]byte("fin-agent/compute/v1:" + dir)), lock: lock,
+		active: make(map[string]running), slots: make(chan struct{}, ConcurrentJobs), stop: cancel, done: make(chan struct{})}
+	// A missing migration is a startup error. Recoverable Docker failures keep the
+	// status and quarantine endpoints available while new work waits for a clean sweep.
+	var ready bool
+	if err = a.Pool.QueryRow(ctx, "SELECT to_regclass('public.calculation_jobs') IS NOT NULL").Scan(&ready); err != nil || !ready {
+		cancel()
+		lock.Close()
+		return nil, errors.Join(errors.New("compute journal requires database migration"), err)
+	}
+	s.reap(ctx)
+	go func() {
+		defer close(s.done)
+		ticker := time.NewTicker(3 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				s.reap(ctx)
+			}
+		}
+	}()
+	return s, nil
+}
+
+// Close is called after HTTP handlers drain. The directory stays locked until the reaper exits.
+func (s *Service) Close() { s.stop(); <-s.done; s.lock.Close() }
+
+func (s *Service) register(job, run string, cancel context.CancelCauseFunc) (func(), error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.active[job]; ok {
+		return nil, ErrDuplicate
+	}
+	s.active[job] = running{run, cancel}
+	return func() { s.mu.Lock(); delete(s.active, job); s.mu.Unlock() }, nil
+}
+func (s *Service) signal(job, run string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r, ok := s.active[job]; ok && r.run == run {
+		r.cancel(ErrCancelled)
+	}
+}
+func (s *Service) isLive(run string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.active {
+		if r.run == run {
+			return true
+		}
+	}
+	return false
+}
+func (s *Service) reserve(ctx context.Context) (func(), error) {
+	timer := time.NewTimer(QueueTimeout)
+	defer timer.Stop()
+	select {
+	case s.slots <- struct{}{}:
+		return func() { <-s.slots }, nil
+	case <-timer.C:
+		return nil, ErrQueue
+	case <-ctx.Done():
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, ErrQueue
+		}
+		return nil, context.Cause(ctx)
+	}
+}
+func (s *Service) reap(ctx context.Context) {
+	s.sweep.Lock()
+	defer s.sweep.Unlock()
+	if ctx.Err() != nil {
+		return
+	}
+	err := s.recover(ctx)
+	if ctx.Err() != nil {
+		return
+	}
+	previous := s.blocked.Swap(err != nil)
+	if !previous && err != nil {
+		slog.Warn("compute recovery pending", "code", ErrQuarantine.Error())
+	}
+}
