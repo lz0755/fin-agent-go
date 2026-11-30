@@ -4,7 +4,7 @@
 
 ## 金额与准入
 
-M2-T03a 的额度公式来自 `replay-spot-capacity/v1`。当前政策 `replay-spot-capacity/v2` 在最终审批时加入日内亏损和 UTC 基线检查。以下公式的金额单位是 USDT，数量单位是相应的基础资产。[熔断契约](replay-drawdown.md)
+额度公式自 `replay-spot-capacity/v1` 起生效，v2 加入日内亏损和 UTC 基线检查。当前 v3 还会检查回放账户最近一次启动核对的结果，并将所用检查编号写入原本符合额度条件的买入决策。以下公式的金额单位是 USDT，数量单位是相应的基础资产。[熔断契约](replay-drawdown.md) · [启动核对](replay-reconciliation.md)
 
 | 项目 | 演练口径 |
 | --- | --- |

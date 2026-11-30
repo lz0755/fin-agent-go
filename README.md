@@ -23,6 +23,8 @@ make check test-offline probe-image
 
 运行 `make probe-sender` 可在持久 FakeBroker 上重复投递同一审批事件十次，也可在发送权落盘后或交易所受理后终止进程。输出分别列出应用主动提交次数、交易所接收次数、实际外部订单数，以及重启查单后的状态和预留。[发送契约](docs/replay-sender.md) · [验收记录](docs/verification/M2-T04a.md)
 
+运行 `make probe-reconciliation` 可复现未决订单的退避查单、超过 60 秒的人工核对提示以及真实命令行进程重启。已有回放账本可用 `bin/fin-agent reconciliation` 或 `GET /api/reconciliation` 查看未决数量、预留、上次结果和下次查询时间。[运行说明](docs/replay-reconciliation.md) · [验收记录](docs/verification/M2-T04b.md)
+
 ## 预览订单提案
 
 ```sh
@@ -70,7 +72,7 @@ docker compose -f deploy/compose.yaml stop
 | `cmd/fin-agent` | 迁移、离线导入、只读服务与显式采集 |
 | `cmd/capability`、`internal/proposal` | Eino 研究恢复样例、固定提案的规范化与版本复核 |
 | `internal/evidence`、`internal/store`、`internal/ledger` | 时点与十进制校验、文件归档、PostgreSQL 索引和账户估值 |
-| `internal/broker`、`internal/testutil/fakebroker` | Testnet 只读协议、订单接口及离线故障夹具；夹具仅在测试中启动 |
+| `internal/broker`、`internal/replayclient`、`internal/testutil/fakebroker` | Testnet 只读协议、本机 Unix socket 回放客户端、独立的模拟交易所测试账本 |
 | `integration`、`scripts`、`evals/fixtures` | PostgreSQL 断言、真实进程探针、可分发夹具 |
 
 架构和版本选择见[首阶段决策](docs/decisions/0001-foundation.md)。开发范围以[计划书](docs/project-plan.md)第十四节为准。继续开发参见[最近交接](docs/handoffs/latest.md)。
