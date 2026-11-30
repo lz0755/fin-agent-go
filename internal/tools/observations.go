@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
+	"errors"
 	"strings"
 
 	"github.com/lz0755/fin-agent-go/internal/analysis"
@@ -99,6 +100,14 @@ type indicatorArgs struct {
 	Parameters map[string]json.RawMessage `json:"parameters,omitempty"`
 }
 
+type calculationFailure struct {
+	job, run string
+	cause    error
+}
+
+func (e *calculationFailure) Error() string { return e.cause.Error() }
+func (e *calculationFailure) Unwrap() error { return e.cause }
+
 func (s *sources) indicators(ctx context.Context, p indicatorArgs) (computeclient.Result, error) {
 	if p.Parameters == nil {
 		p.Parameters = map[string]json.RawMessage{}
@@ -115,7 +124,12 @@ func (s *sources) indicators(ctx context.Context, p indicatorArgs) (computeclien
 		}
 		// An independent attempt and receipt for every fixed calculation.
 		job := s.scope.RunID[:min(32, len(s.scope.RunID))] + "-" + strings.ToLower(rand.Text())
-		return computeclient.CalculateWithParameters(ctx, s.socket, s.archive, job, p.DatasetID, p.Parameters)
+		out, err := computeclient.CalculateWithParameters(ctx, s.socket, s.archive, job, p.DatasetID, p.Parameters)
+		var failed *computeclient.Failure
+		if errors.As(err, &failed) && failed.RunID != "" {
+			return computeclient.Result{}, &calculationFailure{job: job, run: failed.RunID, cause: err}
+		}
+		return out, err
 	}
 	return computeclient.Result{}, evidence.ErrScope
 }

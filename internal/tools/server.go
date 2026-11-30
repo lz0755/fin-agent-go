@@ -50,7 +50,8 @@ func NewServer(archive store.Archive, accounts store.Accounts, scope Scope, sock
 	scope.Bars = slices.Clone(scope.Bars)
 	scope.News = slices.Clone(scope.News)
 	s := &sources{scope: scope, archive: archive, accounts: accounts, socket: socket, slots: make(chan struct{}, ConcurrentCalls)}
-	server := mcp.NewServer(&mcp.Implementation{Name: "fin-agent-research", Version: "1"}, nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: "fin-agent-research", Version: "1"},
+		&mcp.ServerOptions{Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}})
 	indicators, err := analysis.ResultSchema()
 	if err != nil {
 		return nil, err
@@ -155,7 +156,12 @@ func register[In, Out any](server *mcp.Server, s *sources, name, description str
 		}
 		value, err := call(ctx, in)
 		if err != nil {
-			return failure(errorCode(err)), nil
+			result := failure(errorCode(err))
+			var run *calculationFailure
+			if errors.As(err, &run) {
+				result.Meta = mcp.Meta{"research_run_id": s.scope.RunID, "as_of": s.scope.AsOf, "compute_job_id": run.job, "compute_run_id": run.run}
+			}
+			return result, nil
 		}
 		raw, err := json.Marshal(value)
 		if err != nil {

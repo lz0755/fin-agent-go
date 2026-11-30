@@ -122,7 +122,8 @@ func TestResearchMCPNewsTimeAndData(t *testing.T) {
 	}
 	id := save(query, f.scope.AsOf, articles)
 	f.scope.Tools = []string{tools.Search}
-	f.scope.News = []tools.NewsBinding{{Query: query, TimeRange: "day", SnapshotID: id}}
+	emptyID := save("empty bulletin", f.scope.AsOf, []evidence.Article{})
+	f.scope.News = []tools.NewsBinding{{Query: query, TimeRange: "day", SnapshotID: id}, {Query: "empty bulletin", TimeRange: "day", SnapshotID: emptyID}}
 	cs := f.memory(t, "")
 	type result struct {
 		ID    string `json:"snapshot_id"`
@@ -142,6 +143,10 @@ func TestResearchMCPNewsTimeAndData(t *testing.T) {
 	mcpCall(t, cs, tools.Search, args, &got, "")
 	if len(got.Items) != 1 || got.Items[0].Excerpt != quoted {
 		t.Fatal(got)
+	}
+	mcpCall(t, cs, tools.Search, searchArgs("empty bulletin"), &got, "")
+	if got.ID != emptyID || got.Items == nil || len(got.Items) != 0 {
+		t.Fatal("recorded empty search", got)
 	}
 	if _, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "order.submit", Arguments: struct{}{}}); err == nil {
 		t.Fatal("article altered tool access")
@@ -164,7 +169,7 @@ func TestResearchMCPNewsTimeAndData(t *testing.T) {
 	if err := f.archive.Pool.QueryRow(ctx, "SELECT count(*) FROM order_intents").Scan(&orders); err != nil || orders != 0 {
 		t.Fatal(orders, err)
 	}
-	t.Log("frozen_articles=6 eligible=3 unknown_labeled=true provider_dates_checked=true output_count_limit=1 full_wire_size_capped=true quoted_instruction_preserved=true order_tools=0 order_intents=0")
+	t.Log("frozen_articles=6 eligible=3 unknown_labeled=true provider_dates_checked=true output_count_limit=1 recorded_empty=OK full_wire_size_capped=true quoted_instruction_preserved=true order_tools=0 order_intents=0")
 }
 
 func TestResearchMCPAccountAndQuoteBindings(t *testing.T) {

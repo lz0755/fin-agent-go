@@ -193,6 +193,10 @@ func TestResearchMCPReplayTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	cs, url, token := f.httpClient(t, filepath.Join(t.TempDir(), "executor.sock"))
+	caps := cs.InitializeResult().Capabilities
+	if caps.Tools == nil || caps.Tools.ListChanged || caps.Logging != nil || caps.Prompts != nil || caps.Resources != nil {
+		t.Fatal("unexpected MCP capabilities", caps)
+	}
 	list, err := cs.ListTools(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -271,6 +275,28 @@ func TestResearchMCPReplayTools(t *testing.T) {
 		t.Fatal("unregistered order callable")
 	}
 	localHTTPBoundaries(t, url, token)
+	// A plain HTTP client can use the documented stateless 2025-11-25 request.
+	msg := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"market.get_quote","arguments":{"symbol":"BTCUSDT"},"_meta":{"as_of":1,"account_id":"other"}}}`
+	req, err := http.NewRequestWithContext(ctx, "POST", url, strings.NewReader(msg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("MCP-Protocol-Version", "2025-11-25")
+	resp, err := (&http.Client{Transport: researchBearer{token}}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var envelope struct {
+		Result struct {
+			Data evidence.Quote `json:"structuredContent"`
+		} `json:"result"`
+	}
+	if err = json.NewDecoder(resp.Body).Decode(&envelope); err != nil || resp.StatusCode != 200 || envelope.Result.Data != quote {
+		t.Fatal("stateless quote", resp.StatusCode, envelope, err)
+	}
 	var jobs, intents int
 	if err = f.archive.Pool.QueryRow(ctx, "SELECT (SELECT count(*) FROM calculation_jobs),(SELECT count(*) FROM order_intents)").Scan(&jobs, &intents); err != nil || jobs != 0 || intents != 0 {
 		t.Fatal(jobs, intents, err)
@@ -319,6 +345,13 @@ func localHTTPBoundaries(t *testing.T, url, token string) {
 
 func TestResearchMCPFixedCalculation(t *testing.T) {
 	f := researchDemo(t)
+	short := f.data.Dataset
+	short.Bars = short.Bars[len(short.Bars)-14:]
+	m, err := f.archive.SaveDataset(t.Context(), short)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.scope.Bars = append(f.scope.Bars, tools.BarBinding{Limit: 14, DatasetID: m.ID})
 	dir := computeRuntime(t)
 	launchCompute(t, f.dsn, f.cfg, dir, "../bin/compute-executor")
 	cs, _, _ := f.httpClient(t, filepath.Join(dir, "executor.sock"))
@@ -340,5 +373,39 @@ func TestResearchMCPFixedCalculation(t *testing.T) {
 	if err := f.archive.Pool.QueryRow(t.Context(), "SELECT state,cleanup_status,input_sha256 FROM calculation_jobs WHERE job_id=$1 AND run_id=$2", calc.JobID, calc.RunID).Scan(&state, &cleanup, &hash); err != nil || state != "SUCCEEDED" || cleanup != "CLEAN" || hash != v.InputHash {
 		t.Fatal(state, cleanup, hash, err)
 	}
-	t.Logf("http_mcp_to_private_worker=true job=%s exact_attempt=%s physical_sha256=%s rows=24 RSI=100 middle=59990.5 receipt=%s/%s", calc.JobID, calc.RunID, hash, state, cleanup)
+	var warm computeclient.Result
+	mcpCall(t, cs, tools.Indicators, map[string]any{"dataset_id": m.ID, "tool_id": analysis.FixedToolID}, &warm, "")
+	w := warm.Indicators
+	if w.DatasetID != m.ID || w.Window.Rows != 14 || w.Quality != "INSUFFICIENT_HISTORY" || w.Metrics.RSI != nil || w.Metrics.Bollinger != nil || w.Metrics.Volatility != nil ||
+		!slices.Equal(w.Warnings, []string{"RSI_NEEDS_15_CLOSES", "BOLLINGER_NEEDS_20_CLOSES", "VOLATILITY_NEEDS_21_CLOSES"}) {
+		t.Fatal("warm-up", w)
+	}
+	t.Logf("warmup_rows=14 warmup_metrics=null warmup_quality=INSUFFICIENT_HISTORY http_mcp_to_private_worker=true job=%s exact_attempt=%s physical_sha256=%s rows=24 RSI=100 middle=59990.5 receipt=%s/%s", calc.JobID, calc.RunID, hash, state, cleanup)
+}
+
+func TestResearchMCPFailedCalculationReceipt(t *testing.T) {
+	f := researchDemo(t)
+	dir := computeRuntime(t)
+	launchCompute(t, f.dsn, f.cfg, dir, installedFixture(t, "contract-invalid"))
+	cs := f.memory(t, filepath.Join(dir, "executor.sock"))
+	code := analysis.ErrIndicatorResult.Error()
+	if err := computeEngine(t, "contract-invalid").CheckLimits(t.Context()); err != nil {
+		if !errors.Is(err, compute.ErrLimits) {
+			t.Fatal(err)
+		}
+		code = compute.ErrLimits.Error()
+	}
+	r := mcpCall(t, cs, tools.Indicators, indicatorArgs(f.scope.Bars[0].DatasetID), nil, code)
+	job, jok := r.Meta["compute_job_id"].(string)
+	run, rok := r.Meta["compute_run_id"].(string)
+	if !jok || !rok || r.Meta["research_run_id"] != f.scope.RunID || len(run) != 32 || !strings.HasPrefix(job, f.scope.RunID+"-") {
+		t.Fatal(r.Meta)
+	}
+	var state, cleanup, recorded string
+	var empty bool
+	err := f.archive.Pool.QueryRow(t.Context(), "SELECT state,cleanup_status,error_code,result IS NULL FROM calculation_jobs WHERE job_id=$1 AND run_id=$2", job, run).Scan(&state, &cleanup, &recorded, &empty)
+	if err != nil || state != "FAILED" || cleanup != "CLEAN" || recorded != code || !empty {
+		t.Fatal(state, cleanup, recorded, empty, err)
+	}
+	t.Logf("mcp_failure=%s accepted_job_and_attempt_match=true stored_result=null cleanup=%s", code, cleanup)
 }
