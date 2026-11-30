@@ -45,9 +45,17 @@ var epochAuditQueries = map[string]string{
 		WHERE f.epoch=$1 AND h.epoch=f.epoch AND h.owner_id=$2`,
 	"baselines": `SELECT b.start_at AS id,jsonb_build_object('utc_day',b.utc_day,'start_at',b.start_at,'nav',b.nav::text,
 		'halt_at',h.triggered_at,'halt_nav',s.managed_nav::text) AS body FROM daily_baselines b
-		LEFT JOIN replay_drawdown_halts h USING(mode,account_id,epoch,utc_day)
-		LEFT JOIN account_snapshots s ON (s.epoch,s.observed_at)=(h.epoch,h.triggered_at)
+		LEFT JOIN LATERAL (SELECT triggered_at FROM replay_drawdown_halts WHERE epoch=b.epoch AND utc_day=b.utc_day
+			ORDER BY triggered_at LIMIT 1) h ON true
+		LEFT JOIN account_snapshots s ON (s.epoch,s.observed_at)=(b.epoch,h.triggered_at)
 		WHERE b.epoch=$1 AND $2::text<>''`,
+	"halts": `SELECT h.triggered_at AS id,jsonb_build_object('halt_at',h.triggered_at,'utc_day',h.utc_day,'baseline_at',b.start_at,
+		'baseline_nav',b.nav::text,'halt_nav',s.managed_nav::text,'resumed_at',r.checked_at,'resume_snapshot_at',r.observed_at,
+		'request_key',r.request_key,'actor',r.actor,'review_hash',r.review_hash,'portfolio_version',r.portfolio_version,
+		'reviewed_at',v.checked_at,'review_snapshot_at',v.observed_at,'facts',v.facts) AS body FROM replay_drawdown_halts h
+		JOIN daily_baselines b USING(mode,account_id,epoch,utc_day) JOIN account_snapshots s ON (s.epoch,s.observed_at)=(h.epoch,h.triggered_at)
+		LEFT JOIN replay_risk_resumes r ON (r.epoch,r.halt_at)=(h.epoch,h.triggered_at) LEFT JOIN replay_risk_reviews v USING(review_hash)
+		WHERE h.epoch=$1 AND $2::text<>''`,
 	"reviews": `SELECT v.review_id AS id,jsonb_build_object('review_id',v.review_id,'request_key',r.request_key,'review_hash',v.review_hash,
 		'reviewed_at',v.reviewed_at,'evidence',v.evidence) AS body FROM replay_epoch_reviews v JOIN replay_epoch_resets r USING(old_epoch)
 		WHERE r.old_epoch=$1 AND r.actor=$2`,

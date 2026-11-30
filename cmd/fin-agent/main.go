@@ -24,15 +24,11 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
-const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | begin-epoch-reset DIR KEY | epoch-status KEY | review-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET | confirm-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET HASH | epoch-audit EPOCH KIND [AFTER] | observe-replay SOCKET | import-replay-quotes FILE | capture-market | capture-account [--reconciled] | capture-news QUERY"
+const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | begin-epoch-reset DIR KEY | epoch-status KEY | review-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET | confirm-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET HASH | epoch-audit EPOCH KIND [AFTER] | serve-operator SOCKET RUNTIME_DIR | review-risk-resume SOCKET RUNTIME_DIR | resume-risk SOCKET RUNTIME_DIR KEY HASH | risk-resume-status KEY | observe-replay SOCKET | import-replay-quotes FILE | capture-market | capture-account [--reconciled] | capture-news QUERY"
 
 func output(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
 
-func serve(ctx context.Context, c config.Config, s api.Server) error {
-	h, err := s.Handler(os.Getenv("FIN_API_TOKEN"))
-	if err != nil {
-		return err
-	}
+func serve(ctx context.Context, c config.Config, h http.Handler) error {
 	server := &http.Server{Addr: c.Listen, Handler: h, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
 	done := make(chan error, 1)
 	go func() { done <- server.ListenAndServe() }()
@@ -130,7 +126,7 @@ func run() error {
 		return err
 	}
 	switch args[0] {
-	case "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes", "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
+	case "serve-operator", "review-risk-resume", "resume-risk", "risk-resume-status", "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes", "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
 		if c.Mode != config.Replay {
 			return evidence.ErrScope
 		}
@@ -197,8 +193,36 @@ func run() error {
 		return store.ErrRestoreIncomplete
 	case len(args) == 1 && args[0] == "migrate":
 		return store.Migrate(ctx, pool)
-	case len(args) == 1 && args[0] == "serve":
-		return serve(root, c, api.Server{Archive: a, Accounts: accounts, Logger: slog.New(slog.NewJSONHandler(os.Stderr, nil))})
+	case len(args) == 3 && args[0] == "review-risk-resume":
+		v, err := riskOperator(accounts, c.OwnerID, args[1], args[2]).Review(ctx)
+		if err != nil {
+			return err
+		}
+		return output(v)
+	case len(args) == 5 && args[0] == "resume-risk":
+		v, err := riskOperator(accounts, c.OwnerID, args[1], args[2]).Confirm(ctx, args[3], args[4])
+		if err != nil {
+			return err
+		}
+		return output(v)
+	case len(args) == 2 && args[0] == "risk-resume-status":
+		v, err := (store.RiskResumer{Accounts: accounts, Owner: c.OwnerID}).Status(ctx, args[1])
+		if err != nil {
+			return err
+		}
+		return output(v)
+	case len(args) == 1 && args[0] == "serve" || len(args) == 3 && args[0] == "serve-operator":
+		srv := api.Server{Archive: a, Accounts: accounts, Logger: slog.New(slog.NewJSONHandler(os.Stderr, nil))}
+		var h http.Handler
+		if args[0] == "serve-operator" {
+			h, err = srv.OperatorHandler(os.Getenv("FIN_API_TOKEN"), os.Getenv("FIN_OPERATOR_TOKEN"), riskOperator(accounts, c.OwnerID, args[1], args[2]))
+		} else {
+			h, err = srv.Handler(os.Getenv("FIN_API_TOKEN"))
+		}
+		if err != nil {
+			return err
+		}
+		return serve(root, c, h)
 	case len(args) == 1 && args[0] == "orders":
 		r, err := accounts.Orders(ctx)
 		if err != nil {

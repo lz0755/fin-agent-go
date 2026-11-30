@@ -420,6 +420,11 @@ func (a Archive) RestoreReplay(ctx context.Context, account, bundleDir, runtimeD
 		return out, err
 	}
 	defer dir.Close()
+	guard, err := lockRecoveryGuard(dir, syscall.LOCK_EX)
+	if err != nil {
+		return out, err
+	}
+	defer guard.Close()
 	c, err := a.Pool.Acquire(ctx)
 	if err != nil {
 		return out, err

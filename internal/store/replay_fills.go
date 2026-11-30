@@ -57,11 +57,11 @@ func validatedFills(scope broker.Scope, orders map[inventoryOrderKey]mappedRepla
 }
 
 // The epoch row lock serializes readers/writers. Compare the entire prior history before adding a single new fact.
-func (s *ReplaySender) bookFills(ctx context.Context, tx pgx.Tx, trades map[inventoryOrderKey]broker.Fill, orders map[inventoryOrderKey]mappedReplayOrder, at int64) (bool, string, error) {
+func (s *ReplaySender) unbookedFills(ctx context.Context, tx pgx.Tx, trades map[inventoryOrderKey]broker.Fill, orders map[inventoryOrderKey]mappedReplayOrder) ([]broker.Fill, string, error) {
 	rows, err := tx.Query(ctx, `SELECT symbol,trade_id,external_order_id,price::text,quantity::text,commission::text,commission_asset,
         COALESCE(trade_time,0),intent_id,side FROM replay_fills WHERE epoch=$1`, s.scope.Epoch)
 	if err != nil {
-		return false, "", err
+		return nil, "", err
 	}
 	defer rows.Close()
 	known := make(map[inventoryOrderKey]bool)
@@ -70,21 +70,21 @@ func (s *ReplaySender) bookFills(ctx context.Context, tx pgx.Tx, trades map[inve
 		var intent int64
 		var side string
 		if err = rows.Scan(&old.Symbol, &old.TradeID, &old.OrderID, &old.Price, &old.Quantity, &old.Commission, &old.CommissionAsset, &old.TradeTime, &intent, &side); err != nil {
-			return false, "", err
+			return nil, "", err
 		}
 		key := inventoryOrderKey{old.Symbol, old.TradeID}
 		f, ok := trades[key]
 		if !ok {
-			return false, "MISSING_TRADE_EVIDENCE", nil
+			return nil, "MISSING_TRADE_EVIDENCE", nil
 		}
 		o := orders[inventoryOrderKey{f.Symbol, f.OrderID}]
 		if old != f || intent != o.intentID || side != o.Side {
-			return false, "TRADE_ID_CONFLICT", nil
+			return nil, "TRADE_ID_CONFLICT", nil
 		}
 		known[key] = true
 	}
 	if err = rows.Err(); err != nil {
-		return false, "", err
+		return nil, "", err
 	}
 	var fresh []broker.Fill
 	for key, f := range trades {
@@ -98,6 +98,14 @@ func (s *ReplaySender) bookFills(ctx context.Context, tx pgx.Tx, trades map[inve
 		}
 		return fresh[i].Symbol < fresh[j].Symbol
 	})
+	return fresh, "", nil
+}
+
+func (s *ReplaySender) bookFills(ctx context.Context, tx pgx.Tx, trades map[inventoryOrderKey]broker.Fill, orders map[inventoryOrderKey]mappedReplayOrder, at int64) (bool, string, error) {
+	fresh, issue, err := s.unbookedFills(ctx, tx, trades, orders)
+	if issue != "" || err != nil {
+		return false, issue, err
+	}
 	for _, f := range fresh {
 		o := orders[inventoryOrderKey{f.Symbol, f.OrderID}]
 		_, err = tx.Exec(ctx, `INSERT INTO replay_fills(epoch,symbol,trade_id,intent_id,external_order_id,side,price,quantity,commission,commission_asset,trade_time,booked_at)

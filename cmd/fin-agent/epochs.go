@@ -13,6 +13,12 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
+func riskOperator(a store.Accounts, owner, socket, dir string) store.RiskResumer {
+	return store.RiskResumer{Accounts: a, Owner: owner, RuntimeDir: dir, Reader: func(scope broker.Scope) (store.ReplayInventoryReader, error) {
+		return replayclient.Dial(socket, scope)
+	}}
+}
+
 func epochCommand(ctx context.Context, a store.Accounts, owner string, args []string) error {
 	if a.Mode != config.Replay || !config.ValidIdentifier(owner) {
 		return evidence.ErrScope

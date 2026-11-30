@@ -23,11 +23,16 @@ var (
 	ErrRecoveryRequired = errors.New("RECOVERY_REQUIRED")
 )
 
+// ReplayInventoryReader can only observe the independent venue's ledger.
+type ReplayInventoryReader interface {
+	Scope() broker.Scope
+	Inventory(context.Context) (broker.ReplayInventory, error)
+}
+
 // ReplayReadClient exposes only fixture observations for a server-bound account and epoch.
 type ReplayReadClient interface {
-	Scope() broker.Scope
+	ReplayInventoryReader
 	Lookup(context.Context, broker.OrderRef) (broker.ExternalOrder, error)
-	Inventory(context.Context) (broker.ReplayInventory, error)
 	Events(context.Context, int64, int) ([]broker.Delivery, error)
 }
 
