@@ -12,6 +12,9 @@ import tempfile
 
 MANIFEST = Path("evals/fixtures/regression-matrix-v1.json")
 PACKAGE = "github.com/lz0755/fin-agent-go/integration"
+# Pin the v1 assertions, required subtests and observation windows independently
+# of JSON whitespace. Losing a zero-order window must still break the gate.
+FROZEN_V1 = "956b0eebc9d7ffc18e3f3f4650654c0bd8998882ca440d7d048cea2c682ef84d"
 COUNTERS = {"active_submits", "approved_matching_submits", "broker_receipts",
             "external_orders", "distinct_ordered_intents", "unresolved"}
 
@@ -45,6 +48,9 @@ def validate(manifest):
         if (set(spec) != {"active_submits", "external_orders", "unresolved"}
                 or any(type(v) is not int or v < 0 for v in spec.values())):
             raise ValueError("invalid effect window expectation")
+    canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    if hashlib.sha256(canonical.encode("utf-8")).hexdigest() != FROZEN_V1:
+        raise ValueError("frozen v1 regression manifest differs from its reference")
 
 
 def read_events(path, manifest):

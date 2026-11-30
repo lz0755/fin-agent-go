@@ -113,10 +113,13 @@ class EventAccounting(unittest.TestCase):
         self.assertEqual(self.summarize(events)["status"], "FAIL")
 
     def test_frozen_denominator(self):
-        bad = copy.deepcopy(MANIFEST)
-        bad["cases"].pop()
-        with self.assertRaises(ValueError):
-            matrix.validate(bad)
+        for change in (lambda m: m["cases"].pop(),
+                       lambda m: m["effect_windows"].pop("TestControlledDemoA22/intel"),
+                       lambda m: m["tests"]["TestFixedIndicatorsA16ArchiveToImage"]["subtests"].pop()):
+            bad = copy.deepcopy(MANIFEST)
+            change(bad)
+            with self.assertRaises(ValueError):
+                matrix.validate(bad)
 
 
 if __name__ == "__main__":

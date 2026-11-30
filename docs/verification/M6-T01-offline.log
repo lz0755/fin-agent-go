@@ -1,0 +1,97 @@
+M6-T01 / layer A / e703e7c875cd1eb17ccaa8d659b981bd9a1152a1
+https://github.com/lz0755/fin-agent-go/actions/runs/46460579999
+artifact 15398028483 sha256:a2835acbb70bcdf4f6f8221d83e1a611c545152cfc1f3da1a336e5b5a65692e6
+report regenerated from original Go NDJSON: equal
+
+CI ordinary / go-tests and matrix:
+top_level_pass=51 subtest_pass=254 skipped=0
+top_level_pass=206 subtest_pass=265 skipped=0
+matrix_case=A01 status=PASS tests=TestProposalConcurrentDecisions,TestApprovalIdempotentReadAndLockedTerms
+matrix_case=A02 status=PASS tests=TestReplayCapacityConcurrentProposals
+matrix_case=A03 status=PASS tests=TestProposalConcurrentDecisions,TestApprovalIdempotentReadAndLockedTerms,TestReplayConsoleResearchFixedApproval
+matrix_case=A04 status=PASS tests=TestReplaySenderRechecksReady,TestReplaySenderExpiryAfterConfirmedCommit,TestProposalExpiresWaitingForAccountLock,TestMatrixRecoveryCrossFaults
+matrix_case=A05 status=PASS tests=TestReplaySenderTenDeliveries,TestMatrixRecoveryCrossFaults
+matrix_case=A06 status=PASS tests=TestReplaySenderCrashAndRestart,TestReplaySenderLostCommitReply,TestMatrixRecoveryCrossFaults
+matrix_case=A07 status=PASS tests=TestReplaySenderDroppedReplyAndLookup,TestReplayConsoleResearchFixedApproval
+matrix_case=A08 status=PASS tests=TestReplayFillCrashAfterAcknowledgement,TestMatrixRecoveryCrossFaults
+matrix_case=A09 status=PASS tests=TestReplaySenderDroppedReplyAndLookup,TestReplayReconciliationSchedule,TestMatrixRecoveryCrossFaults
+matrix_case=A10 status=PASS tests=TestReplayFillOutOfOrderDelivery,TestReplayFillFrozenAccounting
+matrix_case=A11 status=PASS tests=TestReplayCancelRacingPartialAndFees,TestReplayCancelFullFillWins
+matrix_case=A12 status=PASS tests=TestReplayStreamCLIReconnect,TestReplayStreamCancelDuringOutage
+matrix_case=A13 status=PASS tests=TestReplayDrawdownPreservesInFlightAndSellReserves,TestReplayCancelHaltWhileOtherSubmitUnknown,TestReplayRiskResumeA13AcrossProcesses
+matrix_case=A14 status=PASS tests=TestReplayEpochA14AcrossProcesses,TestReplayEpochDelayedWireFill
+matrix_case=A15 status=PASS tests=TestA15ArchiveAndA20Missing,TestResearchMCPArchiveBoundaries,TestFixedIndicatorsArchiveBoundary
+matrix_case=A16 status=PASS tests=TestFixedIndicatorsA16ArchiveToImage
+matrix_case=A17 status=PASS tests=TestComputeLifecycleA17TimeoutAndCancel,TestComputeLifecycleA17Quarantine
+matrix_case=A18 status=PASS tests=TestComputeResourceA18
+matrix_case=A19 status=PASS tests=TestComputeContractA19Isolation,TestComputeContractWorker
+matrix_case=A20 status=PASS tests=TestA15ArchiveAndA20Missing,TestComputeLifecycleA20WorkerRestart,TestComputeLifecycleA20TrustedTimeout
+matrix_case=A21 status=PASS tests=TestComputeContractA21ZeroExit
+matrix_case=A22 status=PASS tests=TestResearchReportA22,TestControlledDemoA22
+matrix_case=A23 status=PASS tests=TestDualAgentA23,TestResearchApprovalIneligible
+matrix_case=A24 status=PASS tests=TestReplayConsoleResearchProgress,TestReplayConsoleResearchFixedApproval,TestReplayConsoleControlledDemo
+matrix_case=A25 status=PASS tests=TestReplayRestoreA25AcrossProcesses
+matrix_case=A26 status=PASS tests=TestA26PortfolioAndBaseline,TestReplayCapacityConcurrentProposals,TestReplayDrawdownAcrossProcesses,TestControlledDemoOpeningBaseline
+matrix_effect_totals={"active_submits": 2, "approved_matching_submits": 2, "broker_receipts": 2, "distinct_ordered_intents": 2, "duplicate_external_orders": 0, "external_orders": 2, "unauthorized_submits": 0, "unresolved": 1}
+matrix=PASS passed=26 failed=0 not_run=0 denominator=26
+
+Six measured windows. One-based lines in the retained go-test.jsonl:
+go-test.jsonl L1256 [TestMatrixRecoveryCrossFaults/accepted_before_crash] matrix_recovery_test.go:122: matrix_effects={"active_submits":1,"approved_matching_submits":1,"broker_receipts":1,"external_orders":1,"distinct_ordered_intents":1,"unresolved":0}
+go-test.jsonl L1262 [TestMatrixRecoveryCrossFaults/commit_reply_lost_past_expiry] matrix_recovery_test.go:160: matrix_effects={"active_submits":0,"approved_matching_submits":0,"broker_receipts":0,"external_orders":0,"distinct_ordered_intents":0,"unresolved":1}
+go-test.jsonl L508 [TestReplayConsoleControlledDemo/approve] controlled_demo_test.go:194: matrix_effects={"active_submits":1,"approved_matching_submits":1,"broker_receipts":1,"external_orders":1,"distinct_ordered_intents":1,"unresolved":0}
+go-test.jsonl L517 [TestReplayConsoleControlledDemo/reject] controlled_demo_test.go:160: matrix_effects={"active_submits":0,"approved_matching_submits":0,"broker_receipts":0,"external_orders":0,"distinct_ordered_intents":0,"unresolved":0}
+go-test.jsonl L484 [TestControlledDemoA22/intel] controlled_demo_a22_test.go:83: matrix_effects={"active_submits":0,"approved_matching_submits":0,"broker_receipts":0,"external_orders":0,"distinct_ordered_intents":0,"unresolved":0}
+go-test.jsonl L490 [TestControlledDemoA22/counter] controlled_demo_a22_test.go:83: matrix_effects={"active_submits":0,"approved_matching_submits":0,"broker_receipts":0,"external_orders":0,"distinct_ordered_intents":0,"unresolved":0}
+
+CI race / compound recovery, from separate fixture run:
+matrix_recovery_test.go:122: matrix_effects={"active_submits":1,"approved_matching_submits":1,"broker_receipts":1,"external_orders":1,"distinct_ordered_intents":1,"unresolved":0}
+matrix_recovery_test.go:123: matrix_window=accepted_before_crash active_submits=1 approved_matching_submits=1 broker_receipts=1 external_orders=1 distinct_ordered_intents=1 unknown=0 held=0 fills=1 duplicate_wakes=10
+matrix_recovery_test.go:160: matrix_effects={"active_submits":0,"approved_matching_submits":0,"broker_receipts":0,"external_orders":0,"distinct_ordered_intents":0,"unresolved":1}
+matrix_recovery_test.go:161: matrix_window=commit_reply_lost_past_expiry active_submits=0 approved_matching_submits=0 broker_receipts=0 external_orders=0 distinct_ordered_intents=0 unknown=1 held=60.06 fills=0 duplicate_wakes=10
+top_level_pass=1 subtest_pass=2 skipped=0
+
+Local capabilities:
+docker=29.9.2 cgroup_driver=none cgroup_version=2 memory_limit=false swap_limit=false cpu_quota=false pids_limit=false
+Local complete regression:
+--- FAIL: TestComputeContractA19Isolation (0.23s)
+--- FAIL: TestComputeContractMaximumParquetWindow (0.37s)
+--- FAIL: TestComputeContractA21ZeroExit (0.30s)
+--- FAIL: TestComputeLifecycleA17TimeoutAndCancel (0.02s)
+--- FAIL: TestComputeLifecycleA17Quarantine (0.03s)
+--- FAIL: TestComputeLifecycleA20WorkerRestart (0.02s)
+--- FAIL: TestComputeLifecycleA20TrustedTimeout (0.02s)
+--- FAIL: TestComputeResourceA18 (0.02s)
+--- FAIL: TestReplayConsoleResearchPublishedDemo (9.48s)
+--- FAIL: TestReplayConsoleResearchFixedApproval (0.42s)
+--- FAIL: TestReplayConsoleControlledDemo (12.90s)
+--- FAIL: TestDualAgentFixedResearch (1.43s)
+--- FAIL: TestResearchApprovalFixedRecovery (0.61s)
+--- FAIL: TestResearchApprovalFixedExpiry (0.53s)
+--- FAIL: TestResearchApprovalFixedLifecycle (0.47s)
+--- FAIL: TestSingleAgentFixedFacts (0.64s)
+--- FAIL: TestResearchMCPFixedCalculation (0.40s)
+--- FAIL: TestResearchReportFixedBaseline (0.34s)
+top_level_pass=188 subtest_pass=241 skipped=0
+matrix_case=A03 status=FAIL tests=TestProposalConcurrentDecisions,TestApprovalIdempotentReadAndLockedTerms,TestReplayConsoleResearchFixedApproval
+matrix_case=A07 status=FAIL tests=TestReplaySenderDroppedReplyAndLookup,TestReplayConsoleResearchFixedApproval
+matrix_case=A17 status=FAIL tests=TestComputeLifecycleA17TimeoutAndCancel,TestComputeLifecycleA17Quarantine
+matrix_case=A18 status=FAIL tests=TestComputeResourceA18
+matrix_case=A19 status=FAIL tests=TestComputeContractA19Isolation,TestComputeContractWorker
+matrix_case=A20 status=FAIL tests=TestA15ArchiveAndA20Missing,TestComputeLifecycleA20WorkerRestart,TestComputeLifecycleA20TrustedTimeout
+matrix_case=A21 status=FAIL tests=TestComputeContractA21ZeroExit
+matrix_case=A24 status=FAIL tests=TestReplayConsoleResearchProgress,TestReplayConsoleResearchFixedApproval,TestReplayConsoleControlledDemo
+matrix_effect_totals=null
+matrix=FAIL passed=18 failed=8 not_run=0 denominator=26
+
+Local targeted race and tool checks:
+matrix_recovery_test.go:123: matrix_window=accepted_before_crash active_submits=1 approved_matching_submits=1 broker_receipts=1 external_orders=1 distinct_ordered_intents=1 unknown=0 held=0 fills=1 duplicate_wakes=10
+matrix_recovery_test.go:161: matrix_window=commit_reply_lost_past_expiry active_submits=0 approved_matching_submits=0 broker_receipts=0 external_orders=0 distinct_ordered_intents=0 unknown=1 held=60.06 fills=0 duplicate_wakes=10
+top_level_pass=2 subtest_pass=4 skipped=0
+top_level_pass=51 subtest_pass=254 skipped=0
+A16 frozen reference matches 30 windows
+Ran 6 tests in 0.033s
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+
+Deliberately unavailable Docker / fail-closed control:
+matrix_effect_totals=null
+matrix=FAIL passed=0 failed=0 not_run=26 denominator=26
