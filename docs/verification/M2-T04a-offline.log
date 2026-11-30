@@ -1,0 +1,628 @@
+mkdir -p bin
+go build -mod=readonly -o bin/ ./cmd/...
+GOPROXY=off GOTOOLCHAIN=local python3 scripts/go-tests.py ./...
+WARNING: sonic/ast only supports (go1.17~1.26 and amd64 CPU) or (go1.20~1.26 and arm64 CPU), but your environment is not suitable and will fallback to encoding/json
+=== RUN   TestFrozenProposalPreview
+--- PASS: TestFrozenProposalPreview (0.00s)
+=== RUN   TestRejectInvalidPreviewFixture
+=== RUN   TestRejectInvalidPreviewFixture/wrong_mode
+--- PASS: TestRejectInvalidPreviewFixture/wrong_mode (0.00s)
+=== RUN   TestRejectInvalidPreviewFixture/wrong_rule_source
+--- PASS: TestRejectInvalidPreviewFixture/wrong_rule_source (0.00s)
+=== RUN   TestRejectInvalidPreviewFixture/draft_bound_account
+--- PASS: TestRejectInvalidPreviewFixture/draft_bound_account (0.00s)
+=== RUN   TestRejectInvalidPreviewFixture/injected_hash
+--- PASS: TestRejectInvalidPreviewFixture/injected_hash (0.00s)
+=== RUN   TestRejectInvalidPreviewFixture/research_field
+--- PASS: TestRejectInvalidPreviewFixture/research_field (0.00s)
+=== RUN   TestRejectInvalidPreviewFixture/revision_changes_price
+--- PASS: TestRejectInvalidPreviewFixture/revision_changes_price (0.00s)
+=== RUN   TestRejectInvalidPreviewFixture/expired_revision
+--- PASS: TestRejectInvalidPreviewFixture/expired_revision (0.00s)
+=== RUN   TestRejectInvalidPreviewFixture/trailing_document
+--- PASS: TestRejectInvalidPreviewFixture/trailing_document (0.00s)
+=== RUN   TestRejectInvalidPreviewFixture/oversized
+--- PASS: TestRejectInvalidPreviewFixture/oversized (0.01s)
+--- PASS: TestRejectInvalidPreviewFixture (0.01s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/cmd/capability	0.020s
+?   	github.com/lz0755/fin-agent-go/cmd/fin-agent	[no test files]
+?   	github.com/lz0755/fin-agent-go/internal/api	[no test files]
+=== RUN   TestLimitOrderContract
+=== RUN   TestLimitOrderContract/zero_price
+--- PASS: TestLimitOrderContract/zero_price (0.00s)
+=== RUN   TestLimitOrderContract/quantity_precision
+--- PASS: TestLimitOrderContract/quantity_precision (0.00s)
+=== RUN   TestLimitOrderContract/unsupported_type
+--- PASS: TestLimitOrderContract/unsupported_type (0.00s)
+=== RUN   TestLimitOrderContract/non_gtc
+--- PASS: TestLimitOrderContract/non_gtc (0.00s)
+=== RUN   TestLimitOrderContract/bad_side
+--- PASS: TestLimitOrderContract/bad_side (0.00s)
+=== RUN   TestLimitOrderContract/unknown_symbol
+--- PASS: TestLimitOrderContract/unknown_symbol (0.00s)
+=== RUN   TestLimitOrderContract/long_id
+--- PASS: TestLimitOrderContract/long_id (0.00s)
+--- PASS: TestLimitOrderContract (0.00s)
+=== RUN   TestOrderReferenceContract
+--- PASS: TestOrderReferenceContract (0.00s)
+=== RUN   TestReadOnlyTestnetContract
+--- PASS: TestReadOnlyTestnetContract (0.00s)
+=== RUN   TestMarketRuleBoundsDecoded
+--- PASS: TestMarketRuleBoundsDecoded (0.00s)
+=== RUN   TestQueryFailures
+=== RUN   TestQueryFailures/AUTH_DENIED
+--- PASS: TestQueryFailures/AUTH_DENIED (0.00s)
+=== RUN   TestQueryFailures/ORDER_NOT_FOUND
+--- PASS: TestQueryFailures/ORDER_NOT_FOUND (0.00s)
+=== RUN   TestQueryFailures/CLOCK_SKEW
+--- PASS: TestQueryFailures/CLOCK_SKEW (0.00s)
+=== RUN   TestQueryFailures/RATE_LIMITED
+--- PASS: TestQueryFailures/RATE_LIMITED (0.00s)
+=== RUN   TestQueryFailures/UNAVAILABLE
+--- PASS: TestQueryFailures/UNAVAILABLE (0.00s)
+=== RUN   TestQueryFailures/INVALID_RESPONSE
+--- PASS: TestQueryFailures/INVALID_RESPONSE (0.00s)
+=== RUN   TestQueryFailures/REDIRECT_BLOCKED
+--- PASS: TestQueryFailures/REDIRECT_BLOCKED (0.00s)
+--- PASS: TestQueryFailures (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/broker	0.008s
+=== RUN   TestConfigurationBoundaries
+=== RUN   TestConfigurationBoundaries/valid
+--- PASS: TestConfigurationBoundaries/valid (0.00s)
+=== RUN   TestConfigurationBoundaries/external_listen
+--- PASS: TestConfigurationBoundaries/external_listen (0.00s)
+=== RUN   TestConfigurationBoundaries/broker_override
+--- PASS: TestConfigurationBoundaries/broker_override (0.00s)
+=== RUN   TestConfigurationBoundaries/live
+--- PASS: TestConfigurationBoundaries/live (0.00s)
+=== RUN   TestConfigurationBoundaries/trailing
+--- PASS: TestConfigurationBoundaries/trailing (0.00s)
+--- PASS: TestConfigurationBoundaries (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/config	0.009s
+=== RUN   TestA15ClosedBars
+=== RUN   TestA15ClosedBars/closed
+--- PASS: TestA15ClosedBars/closed (0.00s)
+=== RUN   TestA15ClosedBars/still_open
+--- PASS: TestA15ClosedBars/still_open (0.00s)
+=== RUN   TestA15ClosedBars/at_cutoff
+--- PASS: TestA15ClosedBars/at_cutoff (0.00s)
+=== RUN   TestA15ClosedBars/bad_close_time
+--- PASS: TestA15ClosedBars/bad_close_time (0.00s)
+=== RUN   TestA15ClosedBars/future_bar
+--- PASS: TestA15ClosedBars/future_bar (0.00s)
+=== RUN   TestA15ClosedBars/duplicate
+--- PASS: TestA15ClosedBars/duplicate (0.00s)
+=== RUN   TestA15ClosedBars/missing_hour
+--- PASS: TestA15ClosedBars/missing_hour (0.00s)
+=== RUN   TestA15ClosedBars/bad_ohlc
+--- PASS: TestA15ClosedBars/bad_ohlc (0.00s)
+=== RUN   TestA15ClosedBars/nan
+--- PASS: TestA15ClosedBars/nan (0.00s)
+=== RUN   TestA15ClosedBars/negative_volume
+--- PASS: TestA15ClosedBars/negative_volume (0.00s)
+=== RUN   TestA15ClosedBars/old_window
+--- PASS: TestA15ClosedBars/old_window (0.00s)
+=== RUN   TestA15ClosedBars/source
+--- PASS: TestA15ClosedBars/source (0.00s)
+=== RUN   TestA15ClosedBars/schema
+--- PASS: TestA15ClosedBars/schema (0.00s)
+--- PASS: TestA15ClosedBars (0.00s)
+=== RUN   TestQuoteTimeAndPrice
+=== RUN   TestQuoteTimeAndPrice/stale
+--- PASS: TestQuoteTimeAndPrice/stale (0.00s)
+=== RUN   TestQuoteTimeAndPrice/future_receive
+--- PASS: TestQuoteTimeAndPrice/future_receive (0.00s)
+=== RUN   TestQuoteTimeAndPrice/source_after_receive
+--- PASS: TestQuoteTimeAndPrice/source_after_receive (0.00s)
+=== RUN   TestQuoteTimeAndPrice/crossed
+--- PASS: TestQuoteTimeAndPrice/crossed (0.00s)
+=== RUN   TestQuoteTimeAndPrice/missing_size
+--- PASS: TestQuoteTimeAndPrice/missing_size (0.00s)
+=== RUN   TestQuoteTimeAndPrice/mixed_venue
+--- PASS: TestQuoteTimeAndPrice/mixed_venue (0.00s)
+--- PASS: TestQuoteTimeAndPrice (0.00s)
+=== RUN   TestNewsObservationBoundary
+--- PASS: TestNewsObservationBoundary (0.00s)
+=== RUN   TestExactDecimal
+--- PASS: TestExactDecimal (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/evidence	0.027s
+=== RUN   TestAccountValidation
+=== RUN   TestAccountValidation/missing_orders
+--- PASS: TestAccountValidation/missing_orders (0.00s)
+=== RUN   TestAccountValidation/duplicate_balance
+--- PASS: TestAccountValidation/duplicate_balance (0.00s)
+=== RUN   TestAccountValidation/unpriced_holding
+--- PASS: TestAccountValidation/unpriced_holding (0.00s)
+=== RUN   TestAccountValidation/missing_cash
+--- PASS: TestAccountValidation/missing_cash (0.00s)
+=== RUN   TestAccountValidation/nondecimal
+--- PASS: TestAccountValidation/nondecimal (0.00s)
+=== RUN   TestAccountValidation/overfill
+--- PASS: TestAccountValidation/overfill (0.00s)
+=== RUN   TestAccountValidation/stale
+--- PASS: TestAccountValidation/stale (0.00s)
+=== RUN   TestAccountValidation/wrong_venue
+--- PASS: TestAccountValidation/wrong_venue (0.00s)
+--- PASS: TestAccountValidation (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/ledger	0.006s
+=== RUN   TestNormalizeLimitTerms
+=== RUN   TestNormalizeLimitTerms/buy_down
+--- PASS: TestNormalizeLimitTerms/buy_down (0.00s)
+=== RUN   TestNormalizeLimitTerms/sell_up
+--- PASS: TestNormalizeLimitTerms/sell_up (0.00s)
+=== RUN   TestNormalizeLimitTerms/sell_exact
+--- PASS: TestNormalizeLimitTerms/sell_exact (0.00s)
+=== RUN   TestNormalizeLimitTerms/quote_just_below_lot
+--- PASS: TestNormalizeLimitTerms/quote_just_below_lot (0.00s)
+=== RUN   TestNormalizeLimitTerms/quote_on_lot
+--- PASS: TestNormalizeLimitTerms/quote_on_lot (0.00s)
+=== RUN   TestNormalizeLimitTerms/quote_at_sell_limit
+--- PASS: TestNormalizeLimitTerms/quote_at_sell_limit (0.00s)
+=== RUN   TestNormalizeLimitTerms/min_notional_inclusive
+--- PASS: TestNormalizeLimitTerms/min_notional_inclusive (0.00s)
+=== RUN   TestNormalizeLimitTerms/max_price_and_min_lot
+--- PASS: TestNormalizeLimitTerms/max_price_and_min_lot (0.00s)
+--- PASS: TestNormalizeLimitTerms (0.00s)
+=== RUN   TestRejectInvalidDraft
+=== RUN   TestRejectInvalidDraft/above_max_qty
+--- PASS: TestRejectInvalidDraft/above_max_qty (0.00s)
+=== RUN   TestRejectInvalidDraft/unsupported_market
+--- PASS: TestRejectInvalidDraft/unsupported_market (0.00s)
+=== RUN   TestRejectInvalidDraft/no_amount
+--- PASS: TestRejectInvalidDraft/no_amount (0.00s)
+=== RUN   TestRejectInvalidDraft/too_small_for_one_lot
+--- PASS: TestRejectInvalidDraft/too_small_for_one_lot (0.00s)
+=== RUN   TestRejectInvalidDraft/below_min_notional
+--- PASS: TestRejectInvalidDraft/below_min_notional (0.00s)
+=== RUN   TestRejectInvalidDraft/two_amounts
+--- PASS: TestRejectInvalidDraft/two_amounts (0.00s)
+=== RUN   TestRejectInvalidDraft/negative_amount
+--- PASS: TestRejectInvalidDraft/negative_amount (0.00s)
+=== RUN   TestRejectInvalidDraft/exponent
+--- PASS: TestRejectInvalidDraft/exponent (0.00s)
+=== RUN   TestRejectInvalidDraft/too_many_decimals
+--- PASS: TestRejectInvalidDraft/too_many_decimals (0.00s)
+=== RUN   TestRejectInvalidDraft/zero_after_rounding
+--- PASS: TestRejectInvalidDraft/zero_after_rounding (0.00s)
+=== RUN   TestRejectInvalidDraft/wrong_side
+--- PASS: TestRejectInvalidDraft/wrong_side (0.00s)
+=== RUN   TestRejectInvalidDraft/zero
+--- PASS: TestRejectInvalidDraft/zero (0.00s)
+=== RUN   TestRejectInvalidDraft/trailing_whitespace
+--- PASS: TestRejectInvalidDraft/trailing_whitespace (0.00s)
+=== RUN   TestRejectInvalidDraft/above_max_price
+--- PASS: TestRejectInvalidDraft/above_max_price (0.00s)
+=== RUN   TestRejectInvalidDraft/zero_price_after_rounding
+--- PASS: TestRejectInvalidDraft/zero_price_after_rounding (0.00s)
+--- PASS: TestRejectInvalidDraft (0.00s)
+=== RUN   TestServerBindingAndMarket
+--- PASS: TestServerBindingAndMarket (0.00s)
+=== RUN   TestStaticFiltersAndDrift
+=== RUN   TestStaticFiltersAndDrift/halted
+--- PASS: TestStaticFiltersAndDrift/halted (0.00s)
+=== RUN   TestStaticFiltersAndDrift/spot_disabled
+--- PASS: TestStaticFiltersAndDrift/spot_disabled (0.00s)
+=== RUN   TestStaticFiltersAndDrift/limit_unavailable
+--- PASS: TestStaticFiltersAndDrift/limit_unavailable (0.00s)
+=== RUN   TestStaticFiltersAndDrift/wrong_quote
+--- PASS: TestStaticFiltersAndDrift/wrong_quote (0.00s)
+=== RUN   TestStaticFiltersAndDrift/wrong_venue
+--- PASS: TestStaticFiltersAndDrift/wrong_venue (0.00s)
+=== RUN   TestStaticFiltersAndDrift/wrong_market
+--- PASS: TestStaticFiltersAndDrift/wrong_market (0.00s)
+=== RUN   TestStaticFiltersAndDrift/missing_lot_size
+--- PASS: TestStaticFiltersAndDrift/missing_lot_size (0.00s)
+=== RUN   TestStaticFiltersAndDrift/missing_notional
+--- PASS: TestStaticFiltersAndDrift/missing_notional (0.00s)
+=== RUN   TestStaticFiltersAndDrift/duplicate_price
+--- PASS: TestStaticFiltersAndDrift/duplicate_price (0.00s)
+=== RUN   TestStaticFiltersAndDrift/missing_bounds
+--- PASS: TestStaticFiltersAndDrift/missing_bounds (0.00s)
+=== RUN   TestStaticFiltersAndDrift/invalid_lot_interval
+--- PASS: TestStaticFiltersAndDrift/invalid_lot_interval (0.00s)
+=== RUN   TestStaticFiltersAndDrift/zero_tick
+--- PASS: TestStaticFiltersAndDrift/zero_tick (0.00s)
+=== RUN   TestStaticFiltersAndDrift/missing_NOTIONAL_max
+--- PASS: TestStaticFiltersAndDrift/missing_NOTIONAL_max (0.00s)
+=== RUN   TestStaticFiltersAndDrift/conflicting_notional
+--- PASS: TestStaticFiltersAndDrift/conflicting_notional (0.00s)
+=== RUN   TestStaticFiltersAndDrift/changed_tick
+--- PASS: TestStaticFiltersAndDrift/changed_tick (0.00s)
+=== RUN   TestStaticFiltersAndDrift/changed_step
+--- PASS: TestStaticFiltersAndDrift/changed_step (0.00s)
+=== RUN   TestStaticFiltersAndDrift/higher_price_floor
+--- PASS: TestStaticFiltersAndDrift/higher_price_floor (0.00s)
+=== RUN   TestStaticFiltersAndDrift/higher_notional_floor
+--- PASS: TestStaticFiltersAndDrift/higher_notional_floor (0.00s)
+=== RUN   TestStaticFiltersAndDrift/lower_notional_ceiling
+--- PASS: TestStaticFiltersAndDrift/lower_notional_ceiling (0.00s)
+=== RUN   TestStaticFiltersAndDrift/compatible_rule_change
+--- PASS: TestStaticFiltersAndDrift/compatible_rule_change (0.00s)
+=== RUN   TestStaticFiltersAndDrift/disabled_price_bounds
+--- PASS: TestStaticFiltersAndDrift/disabled_price_bounds (0.00s)
+=== RUN   TestStaticFiltersAndDrift/inclusive_notional_range
+--- PASS: TestStaticFiltersAndDrift/inclusive_notional_range (0.00s)
+--- PASS: TestStaticFiltersAndDrift (0.00s)
+=== RUN   TestReviewSelectionAndRevision
+=== RUN   TestReviewSelectionAndRevision/owner
+--- PASS: TestReviewSelectionAndRevision/owner (0.00s)
+=== RUN   TestReviewSelectionAndRevision/account
+--- PASS: TestReviewSelectionAndRevision/account (0.00s)
+=== RUN   TestReviewSelectionAndRevision/epoch
+--- PASS: TestReviewSelectionAndRevision/epoch (0.00s)
+=== RUN   TestReviewSelectionAndRevision/environment
+--- PASS: TestReviewSelectionAndRevision/environment (0.00s)
+=== RUN   TestReviewSelectionAndRevision/id
+--- PASS: TestReviewSelectionAndRevision/id (0.00s)
+=== RUN   TestReviewSelectionAndRevision/version
+--- PASS: TestReviewSelectionAndRevision/version (0.00s)
+=== RUN   TestReviewSelectionAndRevision/hash
+--- PASS: TestReviewSelectionAndRevision/hash (0.00s)
+--- PASS: TestReviewSelectionAndRevision (0.00s)
+=== RUN   TestStoredPayloadIntegrity
+=== RUN   TestStoredPayloadIntegrity/price
+--- PASS: TestStoredPayloadIntegrity/price (0.00s)
+=== RUN   TestStoredPayloadIntegrity/issued
+--- PASS: TestStoredPayloadIntegrity/issued (0.00s)
+=== RUN   TestStoredPayloadIntegrity/account
+--- PASS: TestStoredPayloadIntegrity/account (0.00s)
+=== RUN   TestStoredPayloadIntegrity/side
+--- PASS: TestStoredPayloadIntegrity/side (0.00s)
+=== RUN   TestStoredPayloadIntegrity/expiry
+--- PASS: TestStoredPayloadIntegrity/expiry (0.00s)
+=== RUN   TestStoredPayloadIntegrity/owner
+--- PASS: TestStoredPayloadIntegrity/owner (0.00s)
+=== RUN   TestStoredPayloadIntegrity/epoch
+--- PASS: TestStoredPayloadIntegrity/epoch (0.00s)
+=== RUN   TestStoredPayloadIntegrity/quantity
+--- PASS: TestStoredPayloadIntegrity/quantity (0.00s)
+=== RUN   TestStoredPayloadIntegrity/schema
+--- PASS: TestStoredPayloadIntegrity/schema (0.00s)
+=== RUN   TestStoredPayloadIntegrity/id
+--- PASS: TestStoredPayloadIntegrity/id (0.00s)
+=== RUN   TestStoredPayloadIntegrity/version
+--- PASS: TestStoredPayloadIntegrity/version (0.00s)
+=== RUN   TestStoredPayloadIntegrity/environment
+--- PASS: TestStoredPayloadIntegrity/environment (0.00s)
+=== RUN   TestStoredPayloadIntegrity/symbol
+--- PASS: TestStoredPayloadIntegrity/symbol (0.00s)
+=== RUN   TestStoredPayloadIntegrity/type
+--- PASS: TestStoredPayloadIntegrity/type (0.00s)
+=== RUN   TestStoredPayloadIntegrity/time_in_force
+--- PASS: TestStoredPayloadIntegrity/time_in_force (0.00s)
+--- PASS: TestStoredPayloadIntegrity (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/proposal	0.009s
+=== RUN   TestOfflineDatabaseDestinations
+--- PASS: TestOfflineDatabaseDestinations (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/store	0.004s
+?   	github.com/lz0755/fin-agent-go/migrations	[no test files]
+=== RUN   TestCapacityExactBoundaries
+--- PASS: TestCapacityExactBoundaries (0.00s)
+=== RUN   TestCapacityClockAndScope
+=== RUN   TestCapacityClockAndScope/testnet_terms
+--- PASS: TestCapacityClockAndScope/testnet_terms (0.00s)
+=== RUN   TestCapacityClockAndScope/testnet_observation
+--- PASS: TestCapacityClockAndScope/testnet_observation (0.00s)
+=== RUN   TestCapacityClockAndScope/bad_price
+--- PASS: TestCapacityClockAndScope/bad_price (0.00s)
+=== RUN   TestCapacityClockAndScope/unmanaged_symbol
+--- PASS: TestCapacityClockAndScope/unmanaged_symbol (0.00s)
+=== RUN   TestCapacityClockAndScope/missing_target_quote
+--- PASS: TestCapacityClockAndScope/missing_target_quote (0.00s)
+=== RUN   TestCapacityClockAndScope/stale_valuation_quote
+--- PASS: TestCapacityClockAndScope/stale_valuation_quote (0.00s)
+=== RUN   TestCapacityClockAndScope/future_account
+--- PASS: TestCapacityClockAndScope/future_account (0.00s)
+=== RUN   TestCapacityClockAndScope/empty_order_snapshot
+--- PASS: TestCapacityClockAndScope/empty_order_snapshot (0.00s)
+--- PASS: TestCapacityClockAndScope (0.00s)
+=== RUN   TestCapacityOutstandingEffects
+=== RUN   TestCapacityOutstandingEffects/same_observation
+--- PASS: TestCapacityOutstandingEffects/same_observation (0.00s)
+=== RUN   TestCapacityOutstandingEffects/mapping_only
+--- PASS: TestCapacityOutstandingEffects/mapping_only (0.00s)
+=== RUN   TestCapacityOutstandingEffects/old_observation
+--- PASS: TestCapacityOutstandingEffects/old_observation (0.00s)
+=== RUN   TestCapacityOutstandingEffects/bare_reflected_flag
+--- PASS: TestCapacityOutstandingEffects/bare_reflected_flag (0.00s)
+=== RUN   TestCapacityOutstandingEffects/unknown_submission
+--- PASS: TestCapacityOutstandingEffects/unknown_submission (0.00s)
+--- PASS: TestCapacityOutstandingEffects (0.00s)
+=== RUN   TestMappedOpenOrderCountsOnceBeforeBalanceReflection
+--- PASS: TestMappedOpenOrderCountsOnceBeforeBalanceReflection (0.00s)
+=== RUN   TestCapacityKeepsFeeOnlyHold
+--- PASS: TestCapacityKeepsFeeOnlyHold (0.00s)
+=== RUN   TestCapacityUnknownSellAndLockedInventory
+--- PASS: TestCapacityUnknownSellAndLockedInventory (0.00s)
+PASS
+WARNING: sonic/ast only supports (go1.17~1.26 and amd64 CPU) or (go1.20~1.26 and arm64 CPU), but your environment is not suitable and will fallback to encoding/json
+=== RUN   TestWriteResponseClassification
+=== RUN   TestWriteResponseClassification/rejection
+ok  	github.com/lz0755/fin-agent-go/internal/risk	0.004s
+--- PASS: TestWriteResponseClassification/rejection (0.00s)
+=== RUN   TestWriteResponseClassification/unknown_rejection
+--- PASS: TestWriteResponseClassification/unknown_rejection (0.00s)
+=== RUN   TestWriteResponseClassification/server_failure
+--- PASS: TestWriteResponseClassification/server_failure (0.00s)
+=== RUN   TestWriteResponseClassification/lookup_error_on_submit
+--- PASS: TestWriteResponseClassification/lookup_error_on_submit (0.00s)
+=== RUN   TestWriteResponseClassification/empty_success
+--- PASS: TestWriteResponseClassification/empty_success (0.00s)
+=== RUN   TestWriteResponseClassification/broken_success
+--- PASS: TestWriteResponseClassification/broken_success (0.00s)
+=== RUN   TestWriteResponseClassification/disconnected
+--- PASS: TestWriteResponseClassification/disconnected (0.00s)
+--- PASS: TestWriteResponseClassification (0.00s)
+PASS
+=== RUN   TestModelAdapterToolRoundTrip
+ok  	github.com/lz0755/fin-agent-go/internal/testutil/fakebroker	0.006s
+--- PASS: TestModelAdapterToolRoundTrip (0.01s)
+=== RUN   TestProbeToolScopeAndBranchFailure
+--- PASS: TestProbeToolScopeAndBranchFailure (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/research	0.015s
+top_level_pass=29 subtest_pass=142 skipped=0
+bin/capability preview-proposal evals/fixtures/proposal-v1.json
+WARNING: sonic/ast only supports (go1.17~1.26 and amd64 CPU) or (go1.20~1.26 and arm64 CPU), but your environment is not suitable and will fallback to encoding/json
+{"versions":[{"payload":{"schema_version":"order-proposal/v1","proposal_id":"manual-0001","version":1,"owner_id":"operator-1","account_id":"demo","account_epoch":7,"environment":"replay","symbol":"BTCUSDT","side":"BUY","order_type":"LIMIT","time_in_force":"GTC","limit_price":"60123.05","quantity":"0.00425","issued_at":1795168801000,"expires_at":1795168921000},"payload_hash":"97c79162e7eb7b9fc1d76ebaea4401e472fec3069c5b24e648eeab8cbe725029","gross_notional_usdt":"255.5229625"},{"payload":{"schema_version":"order-proposal/v1","proposal_id":"manual-0001","version":2,"owner_id":"operator-1","account_id":"demo","account_epoch":7,"environment":"replay","symbol":"BTCUSDT","side":"BUY","order_type":"LIMIT","time_in_force":"GTC","limit_price":"60123.05","quantity":"0.0055","issued_at":1795168846000,"expires_at":1795168966000},"payload_hash":"9b088e063746085f52aee65291de212aa56ee5185bbdbbd442d46e04a315fe40","gross_notional_usdt":"330.676775"}]}
+go vet -mod=readonly ./...
+sh scripts/test-offline.sh
+=== RUN   TestApprovalMigrationPreservesPortfolioHistory
+--- PASS: TestApprovalMigrationPreservesPortfolioHistory (0.08s)
+=== RUN   TestApprovalCrashBeforeReply
+    approval_process_test.go:164: worker_exit=SIGKILL reply_bytes=0 retry_same_intent=true state=READY approvals=1 intents=1 reservations=1 outbox=1 approval_audits=1
+--- PASS: TestApprovalCrashBeforeReply (0.10s)
+=== RUN   TestApprovalIdempotentReadAndLockedTerms
+=== RUN   TestApprovalIdempotentReadAndLockedTerms/BUY
+    approval_review_test.go:102: side=BUY reserved=255.7784854625 USDT fee_usdt=0.2555229625 exposure_usdt=255.5229625 repeated_confirmation_returned_same_intent=true
+--- PASS: TestApprovalIdempotentReadAndLockedTerms/BUY (0.10s)
+=== RUN   TestApprovalIdempotentReadAndLockedTerms/SELL
+    approval_review_test.go:102: side=SELL reserved=0.00425 BTC fee_usdt=0 exposure_usdt=0 repeated_confirmation_returned_same_intent=true
+--- PASS: TestApprovalIdempotentReadAndLockedTerms/SELL (0.09s)
+--- PASS: TestApprovalIdempotentReadAndLockedTerms (0.19s)
+=== RUN   TestPendingApprovalRejectsInvalidReview
+=== RUN   TestPendingApprovalRejectsInvalidReview/wrong_risk_owner
+--- PASS: TestPendingApprovalRejectsInvalidReview/wrong_risk_owner (0.00s)
+=== RUN   TestPendingApprovalRejectsInvalidReview/wrong_risk_epoch
+--- PASS: TestPendingApprovalRejectsInvalidReview/wrong_risk_epoch (0.00s)
+=== RUN   TestPendingApprovalRejectsInvalidReview/wrong_risk_payload
+--- PASS: TestPendingApprovalRejectsInvalidReview/wrong_risk_payload (0.00s)
+=== RUN   TestPendingApprovalRejectsInvalidReview/old_account_version
+--- PASS: TestPendingApprovalRejectsInvalidReview/old_account_version (0.00s)
+=== RUN   TestPendingApprovalRejectsInvalidReview/missing_policy
+--- PASS: TestPendingApprovalRejectsInvalidReview/missing_policy (0.00s)
+=== RUN   TestPendingApprovalRejectsInvalidReview/stale_account
+--- PASS: TestPendingApprovalRejectsInvalidReview/stale_account (0.00s)
+=== RUN   TestPendingApprovalRejectsInvalidReview/future_quote
+--- PASS: TestPendingApprovalRejectsInvalidReview/future_quote (0.00s)
+=== RUN   TestPendingApprovalRejectsInvalidReview/invalid_fee
+--- PASS: TestPendingApprovalRejectsInvalidReview/invalid_fee (0.00s)
+=== RUN   TestPendingApprovalRejectsInvalidReview/zero_buy_buffer
+--- PASS: TestPendingApprovalRejectsInvalidReview/zero_buy_buffer (0.00s)
+=== RUN   TestPendingApprovalRejectsInvalidReview/expires_during_review
+--- PASS: TestPendingApprovalRejectsInvalidReview/expires_during_review (0.00s)
+=== RUN   TestPendingApprovalRejectsInvalidReview/quote_ages_during_review
+--- PASS: TestPendingApprovalRejectsInvalidReview/quote_ages_during_review (0.00s)
+=== RUN   TestPendingApprovalRejectsInvalidReview/clock_goes_backwards
+--- PASS: TestPendingApprovalRejectsInvalidReview/clock_goes_backwards (0.00s)
+--- PASS: TestPendingApprovalRejectsInvalidReview (0.14s)
+=== RUN   TestReservationSharesAccountVersion
+--- PASS: TestReservationSharesAccountVersion (0.16s)
+=== RUN   TestProposalExpiresWaitingForAccountLock
+--- PASS: TestProposalExpiresWaitingForAccountLock (0.11s)
+=== RUN   TestProposalConcurrentDecisions
+=== RUN   TestProposalConcurrentDecisions/revise-then-confirm
+    approval_test.go:234: pg_blocking_pids matched; first=revise second=confirm second_error=PROPOSAL_VERSION_MISMATCH facts={state:PENDING_APPROVAL version:2 portfolio:1 versions:2 approvals:0 intents:0 holds:0 outbox:0 created:1 revised:1 confirmed:0}
+--- PASS: TestProposalConcurrentDecisions/revise-then-confirm (0.10s)
+=== RUN   TestProposalConcurrentDecisions/confirm-then-revise
+    approval_test.go:234: pg_blocking_pids matched; first=confirm second=revise second_error=PROPOSAL_ALREADY_DECIDED facts={state:APPROVED version:1 portfolio:2 versions:1 approvals:1 intents:1 holds:1 outbox:1 created:1 revised:0 confirmed:1}
+--- PASS: TestProposalConcurrentDecisions/confirm-then-revise (0.09s)
+=== RUN   TestProposalConcurrentDecisions/confirm-then-confirm
+    approval_test.go:234: pg_blocking_pids matched; first=confirm second=confirm second_error=<nil> facts={state:APPROVED version:1 portfolio:2 versions:1 approvals:1 intents:1 holds:1 outbox:1 created:1 revised:0 confirmed:1}
+--- PASS: TestProposalConcurrentDecisions/confirm-then-confirm (0.09s)
+=== RUN   TestProposalConcurrentDecisions/revise-then-revise
+    approval_test.go:234: pg_blocking_pids matched; first=revise second=revise second_error=PROPOSAL_VERSION_MISMATCH facts={state:PENDING_APPROVAL version:2 portfolio:1 versions:2 approvals:0 intents:0 holds:0 outbox:0 created:1 revised:1 confirmed:0}
+--- PASS: TestProposalConcurrentDecisions/revise-then-revise (0.09s)
+--- PASS: TestProposalConcurrentDecisions (0.37s)
+=== RUN   TestApprovalFaultRollback
+=== RUN   TestApprovalFaultRollback/last_write
+    approval_test.go:287: fault=last_write sqlstate=P0001 after_rollback={state:PENDING_APPROVAL version:1 portfolio:1 versions:1 approvals:0 intents:0 holds:0 outbox:0 created:1 revised:0 confirmed:0}
+--- PASS: TestApprovalFaultRollback/last_write (0.08s)
+=== RUN   TestApprovalFaultRollback/commit
+    approval_test.go:287: fault=commit sqlstate=P0001 after_rollback={state:PENDING_APPROVAL version:1 portfolio:1 versions:1 approvals:0 intents:0 holds:0 outbox:0 created:1 revised:0 confirmed:0}
+--- PASS: TestApprovalFaultRollback/commit (0.08s)
+=== RUN   TestApprovalFaultRollback/revision_commit
+    approval_test.go:287: fault=revision_commit sqlstate=P0001 after_rollback={state:PENDING_APPROVAL version:1 portfolio:1 versions:1 approvals:0 intents:0 holds:0 outbox:0 created:1 revised:0 confirmed:0}
+--- PASS: TestApprovalFaultRollback/revision_commit (0.07s)
+--- PASS: TestApprovalFaultRollback (0.23s)
+=== RUN   TestReplayCapacityPartialOrderEvidence
+    capacity_ledger_test.go:103: partial_order=17 executed=0.3 remaining=0.5 old_proof_projected=280 current_proof_projected=250 kept_fee=0.08 decisions=5 approvals=2
+--- PASS: TestReplayCapacityPartialOrderEvidence (0.10s)
+=== RUN   TestReplayCapacityUnknownSellAndScope
+--- PASS: TestReplayCapacityUnknownSellAndScope (0.10s)
+=== RUN   TestReplayCapacityRiskAuditCommitFailure
+=== RUN   TestReplayCapacityRiskAuditCommitFailure/admit
+--- PASS: TestReplayCapacityRiskAuditCommitFailure/admit (0.09s)
+=== RUN   TestReplayCapacityRiskAuditCommitFailure/decline
+--- PASS: TestReplayCapacityRiskAuditCommitFailure/decline (0.07s)
+--- PASS: TestReplayCapacityRiskAuditCommitFailure (0.16s)
+=== RUN   TestReplayCapacityRequiresCheckableInputs
+--- PASS: TestReplayCapacityRequiresCheckableInputs (0.07s)
+=== RUN   TestReplayCapacityAuditsLargeRejectedNotional
+--- PASS: TestReplayCapacityAuditsLargeRejectedNotional (0.07s)
+=== RUN   TestReplayCapacityConcurrentProposals
+=== RUN   TestReplayCapacityConcurrentProposals/cash
+    capacity_test.go:224: case=cash row_lock_verified=true read_versions=1,2 second=INSUFFICIENT_CASH cash=49.9 base=0 projected=200 intents=1 reservations=1 decisions=2
+--- PASS: TestReplayCapacityConcurrentProposals/cash (0.10s)
+=== RUN   TestReplayCapacityConcurrentProposals/symbol_exposure
+    capacity_test.go:224: case=symbol_exposure row_lock_verified=true read_versions=1,2 second=SYMBOL_EXPOSURE_LIMIT cash=799.93 base=1.3 projected=270 intents=1 reservations=1 decisions=2
+--- PASS: TestReplayCapacityConcurrentProposals/symbol_exposure (0.09s)
+=== RUN   TestReplayCapacityConcurrentProposals/sell_quantity
+    capacity_test.go:224: case=sell_quantity row_lock_verified=true read_versions=1,2 second=INSUFFICIENT_ASSET cash=900 base=0.25 projected=100 intents=1 reservations=1 decisions=2
+--- PASS: TestReplayCapacityConcurrentProposals/sell_quantity (0.10s)
+=== RUN   TestReplayCapacityConcurrentProposals/inclusive_exposure
+    capacity_test.go:224: case=inclusive_exposure row_lock_verified=true read_versions=1,2 second=ALLOW cash=819.93 base=1.1 projected=250 intents=2 reservations=2 decisions=2
+--- PASS: TestReplayCapacityConcurrentProposals/inclusive_exposure (0.10s)
+=== RUN   TestReplayCapacityConcurrentProposals/cash_across_symbols
+    capacity_test.go:224: case=cash_across_symbols row_lock_verified=true read_versions=1,2 second=INSUFFICIENT_CASH cash=49.9 base=0 projected=100 intents=1 reservations=1 decisions=2
+--- PASS: TestReplayCapacityConcurrentProposals/cash_across_symbols (0.10s)
+=== RUN   TestReplayCapacityConcurrentProposals/unfilled_sell
+    capacity_test.go:224: case=unfilled_sell row_lock_verified=true read_versions=1,2 second=SYMBOL_EXPOSURE_LIMIT cash=760 base=0.9 projected=260 intents=1 reservations=1 decisions=2
+--- PASS: TestReplayCapacityConcurrentProposals/unfilled_sell (0.09s)
+--- PASS: TestReplayCapacityConcurrentProposals (0.58s)
+=== RUN   TestA15ArchiveAndA20Missing
+--- PASS: TestA15ArchiveAndA20Missing (0.07s)
+=== RUN   TestA26PortfolioAndBaseline
+    data_test.go:213: epoch=1 nav=35000 outside=BNB initial_btc=30000 pnl=-600 next_day_start=1795255202001
+--- PASS: TestA26PortfolioAndBaseline (0.07s)
+=== RUN   TestReadAPIAndNewsReplay
+--- PASS: TestReadAPIAndNewsReplay (0.07s)
+=== RUN   TestMigrationLockAndDrift
+--- PASS: TestMigrationLockAndDrift (0.20s)
+=== RUN   TestNewsFirstSeenIsPerVersion
+--- PASS: TestNewsFirstSeenIsPerVersion (0.08s)
+=== RUN   TestReplayDrawdownMigrationFindsHistoricalBreach
+    drawdown_migration_test.go:115: upgrade=007 first_breach=950 latest_nav=1005 halted_active=1 halted_archived=1 old_ready_aborted=1 released=25.025 historical_snapshots_preserved=16
+--- PASS: TestReplayDrawdownMigrationFindsHistoricalBreach (0.09s)
+=== RUN   TestReplayDrawdownPreservesInFlightAndSellReserves
+    drawdown_orders_test.go:69: initial_intents=6 auto_sells=0 ready_buys_aborted=1 retained_reservations=5 known_open_buys=1 unknown_sells=0.75 manual_sell=3.75
+--- PASS: TestReplayDrawdownPreservesInFlightAndSellReserves (0.10s)
+=== RUN   TestReplayDrawdownCompetesWithApproval
+=== RUN   TestReplayDrawdownCompetesWithApproval/approval_first
+    drawdown_orders_test.go:153: first=approval row_lock_verified=true final_intents=1 aborted=1 reserves=0
+--- PASS: TestReplayDrawdownCompetesWithApproval/approval_first (0.10s)
+=== RUN   TestReplayDrawdownCompetesWithApproval/observation_first
+    drawdown_orders_test.go:153: first=observation row_lock_verified=true final_intents=0 aborted=0 reserves=0
+--- PASS: TestReplayDrawdownCompetesWithApproval/observation_first (0.10s)
+--- PASS: TestReplayDrawdownCompetesWithApproval (0.20s)
+=== RUN   TestReplayDrawdownCompetesWithDispatchClaim
+=== RUN   TestReplayDrawdownCompetesWithDispatchClaim/claim_first
+    drawdown_orders_test.go:201: first=claim intent_lock_verified=true claim_rows=1 state=DISPATCHING reserved_usdt=25.025 aborts=0
+--- PASS: TestReplayDrawdownCompetesWithDispatchClaim/claim_first (0.10s)
+=== RUN   TestReplayDrawdownCompetesWithDispatchClaim/halt_first
+    drawdown_orders_test.go:201: first=halt intent_lock_verified=true claim_rows=0 state=ABORTED reserved_usdt=0 aborts=1
+--- PASS: TestReplayDrawdownCompetesWithDispatchClaim/halt_first (0.09s)
+--- PASS: TestReplayDrawdownCompetesWithDispatchClaim (0.19s)
+=== RUN   TestReplayDrawdownCannotBeOverriddenByCallback
+--- PASS: TestReplayDrawdownCannotBeOverriddenByCallback (0.07s)
+=== RUN   TestReplayDrawdownAcrossProcesses
+    drawdown_process_test.go:90: trip_process=54451 review_process=54458 baseline=1000 trip=950 rebound=1005 restarted_buy=DAILY_DRAWDOWN_HALT intents=0 reservations=0
+--- PASS: TestReplayDrawdownAcrossProcesses (0.11s)
+=== RUN   TestReplayDrawdownThresholdAndRebound
+    drawdown_test.go:112: mid=90.000000000000000001 nav=950.000000000000000005 pnl=-49.999999999999999995 version=1 halt_at=0 buy=ALLOW
+    drawdown_test.go:112: mid=90 nav=950 pnl=-50 version=3 halt_at=1795168801200 buy=DAILY_DRAWDOWN_HALT
+    drawdown_test.go:112: mid=89 nav=945 pnl=-55 version=3 halt_at=1795168801200 buy=DAILY_DRAWDOWN_HALT
+    drawdown_test.go:112: mid=101 nav=1005 pnl=5 version=3 halt_at=1795168801200 buy=DAILY_DRAWDOWN_HALT
+    drawdown_test.go:128: aborted_buy_release=25.025 sell_intent=2 manual_sell_usdt=202 verified_base=5 oversell=INSUFFICIENT_ASSET
+--- PASS: TestReplayDrawdownThresholdAndRebound (0.09s)
+=== RUN   TestReplayDrawdownUTCDayAndEpoch
+    drawdown_test.go:190: missing_baseline=DENY reconciled_baseline=950 next_day_baseline=1050 carry_halt=true archived_epoch=1 new_epoch=8 new_epoch_buy=ALLOW
+--- PASS: TestReplayDrawdownUTCDayAndEpoch (0.09s)
+=== RUN   TestReplayDrawdownTransactionRollback
+    drawdown_test.go:235: commit_failure=P0001 prior_ready=1 prior_hold=25.025 retry_same_intent=ABORTED
+--- PASS: TestReplayDrawdownTransactionRollback (0.07s)
+=== RUN   TestReplayDrawdownRequiresValidEvidence
+--- PASS: TestReplayDrawdownRequiresValidEvidence (0.06s)
+=== RUN   TestFakeBrokerFilledClientIDReuse
+    fake_broker_test.go:136: same_client_id=true submit_calls=2 broker_received=2 external_orders=2 external_order_ids=[1,2] fills=2
+--- PASS: TestFakeBrokerFilledClientIDReuse (0.01s)
+=== RUN   TestFakeBrokerPartialCancelAndRedelivery
+    fake_broker_test.go:203: cancel_receipts=1 status=CANCELED executed=0.4 fills=1 events=3 deliveries=5
+--- PASS: TestFakeBrokerPartialCancelAndRedelivery (0.01s)
+=== RUN   TestFakeBrokerEpochsAndScript
+--- PASS: TestFakeBrokerEpochsAndScript (0.01s)
+=== RUN   TestFakeBrokerConcurrentWireRequests
+--- PASS: TestFakeBrokerConcurrentWireRequests (0.01s)
+=== RUN   TestFakeBrokerLostResponseAcrossProcesses
+    fake_broker_test.go:470: client_exit=SIGKILL submit_calls=1 broker_received=1 external_orders=1 post_restart_submit_calls=0 lookups=2 first_lookup=BROKER_ORDER_NOT_FOUND final_order=PARTIALLY_FILLED fills=1 filled_quantity=0.25
+--- PASS: TestFakeBrokerLostResponseAcrossProcesses (0.02s)
+=== RUN   TestReplaySenderLostCommitReply
+    sender_commit_test.go:97: commit_reply_bytes_discarded=18 committed_claim=1 active_submits=0 receipts=0 external_orders=0 recovery=SUBMISSION_UNKNOWN lookups=1 holds=1
+--- PASS: TestReplaySenderLostCommitReply (0.09s)
+=== RUN   TestReplaySenderFailedCommit
+    sender_commit_test.go:123: rejected_commit=P0001 state_after_failure=READY active_submits_before_retry=0 committed_claims_after_retry=1 receipts=1 external_orders=1
+--- PASS: TestReplaySenderFailedCommit (0.09s)
+=== RUN   TestReplaySenderPriorOutcomeFailure
+    sender_commit_test.go:163: outcome_commit=P0001 original=SUBMISSION_UNKNOWN second=ABORTED active_submits=1 receipts=1 external_orders=1 intents=2 holds=1
+--- PASS: TestReplaySenderPriorOutcomeFailure (0.09s)
+=== RUN   TestReplaySenderRechecksReady
+=== RUN   TestReplaySenderRechecksReady/expired
+--- PASS: TestReplaySenderRechecksReady/expired (0.08s)
+=== RUN   TestReplaySenderRechecksReady/stale_oldest_quote
+--- PASS: TestReplaySenderRechecksReady/stale_oldest_quote (0.08s)
+=== RUN   TestReplaySenderRechecksReady/rules_changed
+--- PASS: TestReplaySenderRechecksReady/rules_changed (0.07s)
+=== RUN   TestReplaySenderRechecksReady/wrong_rule_venue
+--- PASS: TestReplaySenderRechecksReady/wrong_rule_venue (0.07s)
+=== RUN   TestReplaySenderRechecksReady/lower_cash
+--- PASS: TestReplaySenderRechecksReady/lower_cash (0.07s)
+=== RUN   TestReplaySenderRechecksReady/moved_price
+--- PASS: TestReplaySenderRechecksReady/moved_price (0.07s)
+=== RUN   TestReplaySenderRechecksReady/unmapped_order
+--- PASS: TestReplaySenderRechecksReady/unmapped_order (0.11s)
+=== RUN   TestReplaySenderRechecksReady/unverified_reservation
+--- PASS: TestReplaySenderRechecksReady/unverified_reservation (0.07s)
+--- PASS: TestReplaySenderRechecksReady (0.62s)
+=== RUN   TestReplaySenderHaltBeforeWake
+--- PASS: TestReplaySenderHaltBeforeWake (0.07s)
+=== RUN   TestReplaySenderExpiryAfterConfirmedCommit
+    sender_preflight_test.go:117: committed_claim=1 expired_before_transport=true active_submits=0 receipts=0 external_orders=0 intents=1 holds=0
+--- PASS: TestReplaySenderExpiryAfterConfirmedCommit (0.12s)
+=== RUN   TestReplaySenderFinalRuleReadUsesFreshClock
+--- PASS: TestReplaySenderFinalRuleReadUsesFreshClock (0.08s)
+=== RUN   TestReplaySenderCrashAndRestart
+=== RUN   TestReplaySenderCrashAndRestart/after_claim
+    sender_process_test.go:215: crash=after_claim exit=SIGKILL original_submits=0 restarted_submits=0 receipts=0 external_orders=0 fills=0 lookups=1 state=SUBMISSION_UNKNOWN intents=1 holds=1 reserved=60.06
+--- PASS: TestReplaySenderCrashAndRestart/after_claim (0.10s)
+=== RUN   TestReplaySenderCrashAndRestart/after_ack
+    sender_process_test.go:215: crash=after_ack exit=SIGKILL original_submits=1 restarted_submits=0 receipts=1 external_orders=1 fills=1 lookups=1 state=ACKNOWLEDGED intents=1 holds=1 reserved=60.06
+--- PASS: TestReplaySenderCrashAndRestart/after_ack (0.10s)
+--- PASS: TestReplaySenderCrashAndRestart (0.21s)
+=== RUN   TestReplaySenderAmbiguousRepliesKeepReserve
+=== RUN   TestReplaySenderAmbiguousRepliesKeepReserve/wrong_epoch
+--- PASS: TestReplaySenderAmbiguousRepliesKeepReserve/wrong_epoch (0.08s)
+=== RUN   TestReplaySenderAmbiguousRepliesKeepReserve/inconsistent_fill
+--- PASS: TestReplaySenderAmbiguousRepliesKeepReserve/inconsistent_fill (0.08s)
+=== RUN   TestReplaySenderAmbiguousRepliesKeepReserve/ambiguous_rejection
+--- PASS: TestReplaySenderAmbiguousRepliesKeepReserve/ambiguous_rejection (0.08s)
+=== RUN   TestReplaySenderAmbiguousRepliesKeepReserve/order_and_rejection
+--- PASS: TestReplaySenderAmbiguousRepliesKeepReserve/order_and_rejection (0.08s)
+--- PASS: TestReplaySenderAmbiguousRepliesKeepReserve (0.32s)
+=== RUN   TestReplaySenderChecksExistingMapping
+=== RUN   TestReplaySenderChecksExistingMapping/same
+--- PASS: TestReplaySenderChecksExistingMapping/same (0.07s)
+=== RUN   TestReplaySenderChecksExistingMapping/conflict
+--- PASS: TestReplaySenderChecksExistingMapping/conflict (0.08s)
+--- PASS: TestReplaySenderChecksExistingMapping (0.16s)
+=== RUN   TestReplaySenderTenDeliveries
+=== RUN   TestReplaySenderTenDeliveries/BUY
+    sender_test.go:155: side=BUY deliveries=10 active_submits=1 receipts=1 external_orders=1 fills=1 claims=1 intents=1 holds=1 reserved=60.06
+--- PASS: TestReplaySenderTenDeliveries/BUY (0.08s)
+=== RUN   TestReplaySenderTenDeliveries/SELL
+    sender_test.go:155: side=SELL deliveries=10 active_submits=1 receipts=1 external_orders=1 fills=1 claims=1 intents=1 holds=1 reserved=1
+--- PASS: TestReplaySenderTenDeliveries/SELL (0.09s)
+--- PASS: TestReplaySenderTenDeliveries (0.17s)
+=== RUN   TestReplaySenderDroppedReplyAndLookup
+    sender_test.go:204: lost_reply=UNKNOWN first_lookup=NOT_FOUND second_lookup=PARTIALLY_FILLED executed=0.2 active_submits=1 receipts=1 external_orders=1 intents=1 holds=1 reserved=60.06
+--- PASS: TestReplaySenderDroppedReplyAndLookup (0.09s)
+=== RUN   TestReplaySenderExplicitRejection
+    sender_test.go:222: response=explicit_reject active_submits=1 receipts=1 external_orders=0 intents=1 holds=0 released_usdt=60.06
+--- PASS: TestReplaySenderExplicitRejection (0.08s)
+=== RUN   TestReplaySenderOwnershipAndRecoveryMarker
+--- PASS: TestReplaySenderOwnershipAndRecoveryMarker (0.07s)
+=== RUN   TestReplaySenderReadsOlderOutbox
+    sender_upgrade_test.go:93: upgrade=008 orphan=SUBMISSION_UNKNOWN older_ready_sell=ACKNOWLEDGED foreign_ready_untouched=1 active_submits=1 receipts=1 external_orders=1 holds=3
+--- PASS: TestReplaySenderReadsOlderOutbox (0.10s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/integration	6.448s
+top_level_pass=49 subtest_pass=51 skipped=0
+{"http_reads": 4, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500", "halt_nav": "33250", "rebound_nav": "36000"}
+sh scripts/probe-image.sh
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
