@@ -46,7 +46,7 @@
 
 ## 查历史
 
-使用 `epoch-status "$KEY"` 获得前后两个周期号。`epoch-audit EPOCH KIND [AFTER]` 返回本账户指定周期的一页记录。类别可选 `proposals`、`orders`、`dispatch`、`fills`、`baselines`、`reviews`。每页最多 100 行，若有 `next_after`，将其传给下一次调用。命令适用于活动与归档周期。
+使用 `epoch-status "$KEY"` 获得前后两个周期号。`epoch-audit EPOCH KIND [AFTER]` 返回本账户指定周期的一页记录。类别可选 `proposals`、`orders`、`dispatch`、`fills`、`baselines`、`halts`、`reviews`。每页最多 100 行，若有 `next_after`，将其传给下一次调用。命令适用于活动与归档周期。
 
 ```sh
 bin/fin-agent -config "$CONFIG" epoch-audit "$OLD_EPOCH" orders

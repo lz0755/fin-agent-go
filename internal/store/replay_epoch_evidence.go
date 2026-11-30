@@ -38,7 +38,7 @@ func receiptMatches(scope broker.Scope, expected string, opening *broker.EpochRe
 	return expected != "" && opening.ID == expected && opening.Next == scope
 }
 
-func inventoryFor(ctx context.Context, reader ReplayReadClient, scope broker.Scope) (broker.ReplayInventory, error) {
+func inventoryFor(ctx context.Context, reader ReplayInventoryReader, scope broker.Scope) (broker.ReplayInventory, error) {
 	if reader == nil || reader.Scope() != scope {
 		return broker.ReplayInventory{}, evidence.ErrScope
 	}

@@ -35,10 +35,14 @@ func newEpochFixture(t *testing.T, script fakebroker.Script) epochFixture {
 
 func epochFixtureWithFunds(t *testing.T, script fakebroker.Script, cash, btc string) epochFixture {
 	t.Helper()
+	return epochFixtureAt(t, script, cash, btc, time.Now().UnixMilli()-30)
+}
+
+func epochFixtureAt(t *testing.T, script fakebroker.Script, cash, btc string, at int64) epochFixture {
+	t.Helper()
 	p, dsn := recoveryDatabase(t)
 	ar, accounts, fx := setupOn(t, p)
 	accounts.AccountID = "epoch-" + rand.Text()
-	at := time.Now().UnixMilli() - 30
 	a := seedCapacity(t, accounts, fx.Account, capacityBalances(cash, btc), at)
 	return epochFixture{senderForAccount(t, a, "BUY", "0.2", script), ar, dsn, recoveryConfig(t, accounts.AccountID, ar.Dir)}
 }

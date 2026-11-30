@@ -19,7 +19,7 @@ func (a Accounts) tripReplayDrawdown(ctx context.Context, tx pgx.Tx, epoch, obse
 	tag, err := tx.Exec(ctx, `INSERT INTO replay_drawdown_halts(mode,account_id,epoch,utc_day,triggered_at)
 		SELECT mode,account_id,epoch,utc_day,$4 FROM daily_baselines
 		WHERE mode=$1 AND account_id=$2 AND epoch=$3 AND start_at<=$4 AND utc_day=$5::text::date
-		AND replay_drawdown_reached(nav,$6::text::numeric) ON CONFLICT(epoch) DO NOTHING`,
+		AND replay_drawdown_reached(nav,$6::text::numeric) ON CONFLICT DO NOTHING`,
 		a.Mode, a.AccountID, epoch, observed, evidence.UTCDay(observed), nav)
 	if err != nil || tag.RowsAffected() == 0 {
 		return false, err
