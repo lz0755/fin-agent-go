@@ -25,7 +25,7 @@ func researchOperator(configFile, runtimeDir string) api.ResearchAction {
 			return out, err
 		}
 		cmd := exec.CommandContext(ctx, filepath.Join(filepath.Dir(exe), "fin-research-worker"), "-config", configFile, "-operator-session", string(bound), command, id, selection, runtimeDir)
-		cmd.Env = []string{"FIN_DATABASE_URL=" + os.Getenv("FIN_DATABASE_URL"), "GORACE=atexit_sleep_ms=0"}
+		cmd.Env = []string{"FIN_DATABASE_URL=" + os.Getenv("FIN_DATABASE_URL")}
 		body, err := cmd.Output()
 		if ctx.Err() != nil {
 			return out, ctx.Err()
@@ -36,9 +36,13 @@ func researchOperator(configFile, runtimeDir string) api.ResearchAction {
 		if err = config.Decode(body, &out); err != nil {
 			return out, err
 		}
-		if out.Status != 200 && (out.Status < 400 || out.Status > 599 || out.Code == "") {
+		switch {
+		case out.Status == 200 && out.Code == "" && out.Result.RunID != "":
+			return out, nil
+		case out.Status >= 400 && out.Status <= 599 && out.Code != "":
+			return out, nil
+		default:
 			return out, errors.New("invalid research worker response")
 		}
-		return out, nil
 	}
 }

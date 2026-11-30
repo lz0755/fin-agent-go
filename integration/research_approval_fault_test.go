@@ -3,16 +3,18 @@
 package integration
 
 import (
-	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
+	"sync/atomic"
 	"testing"
 	"time"
 
-	"errors"
+	"github.com/jackc/pgx/v5"
 	"github.com/lz0755/fin-agent-go/internal/config"
+	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/proposal"
 	"github.com/lz0755/fin-agent-go/internal/research"
 	"github.com/lz0755/fin-agent-go/internal/research/record"
@@ -24,25 +26,48 @@ import (
 func (f approvalDemo) killAtHandoff(t *testing.T, statement string, args ...string) {
 	t.Helper()
 	ctx := t.Context()
-	gate, err := f.archive.Pool.Begin(ctx)
+	gate := f.blockHandoff(t)
+	cmd := f.cmd(ctx, args...)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if cmd.ProcessState == nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+		}
+	}()
+	f.waitHandoffWrite(t, statement)
+	if err := cmd.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err == nil {
+		t.Fatal("worker did not die")
+	}
+	if err := gate.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (f approvalDemo) blockHandoff(t *testing.T) pgx.Tx {
+	t.Helper()
+	gate, err := f.archive.Pool.Begin(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer gate.Rollback(context.Background())
-	if _, err = gate.Exec(ctx, "LOCK TABLE research_approval_handoffs IN SHARE MODE"); err != nil {
+	t.Cleanup(func() { _ = gate.Rollback(context.Background()) })
+	if _, err = gate.Exec(t.Context(), "LOCK TABLE research_approval_handoffs IN SHARE MODE"); err != nil {
 		t.Fatal(err)
 	}
-	cmd := f.cmd(ctx, args...)
-	var diag bytes.Buffer
-	cmd.Stderr = &diag
-	if err = cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+	return gate
+}
+func (f approvalDemo) waitHandoffWrite(t *testing.T, statement string) {
+	t.Helper()
+	ctx := t.Context()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		var waiting bool
-		err = f.archive.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE $1 AND cardinality(pg_blocking_pids(pid))>0)`, statement+"%").Scan(&waiting)
+		err := f.archive.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE $1 AND cardinality(pg_blocking_pids(pid))>0)`, statement+"%").Scan(&waiting)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -54,15 +79,28 @@ func (f approvalDemo) killAtHandoff(t *testing.T, statement string, args ...stri
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if err = cmd.Process.Kill(); err != nil {
+
+}
+func (f approvalDemo) staleWhilePreparing(t *testing.T, id string) {
+	t.Helper()
+	f.fresh(t)
+	ctx := t.Context()
+	var clock atomic.Int64
+	clock.Store(time.Now().UnixMilli())
+	op := store.RiskResumer{Accounts: f.accounts, Owner: f.binding.OwnerID, RuntimeDir: f.runtime, Now: func() time.Time { return time.UnixMilli(clock.Load()) }}
+	w := research.ApprovalWorkflow{Archive: f.archive, Operator: op}
+	gate := f.blockHandoff(t)
+	done := make(chan error, 1)
+	go func() { _, err := w.Prepare(ctx, id, "60"); done <- err }()
+	f.waitHandoffWrite(t, "INSERT INTO research_approval_handoffs")
+	clock.Add(evidence.FreshMillis + 1)
+	if err := gate.Rollback(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err = cmd.Wait(); err == nil {
-		t.Fatal("worker did not die")
+	if err := <-done; !errors.Is(err, evidence.ErrStale) {
+		t.Fatal("expected stale observations at commit", err)
 	}
-	if err = gate.Rollback(ctx); err != nil {
-		t.Fatal(err)
-	}
+	f.counts(t, [7]int{})
 }
 
 func TestResearchApprovalFixedRecovery(t *testing.T) {
@@ -74,6 +112,7 @@ func TestResearchApprovalFixedRecovery(t *testing.T) {
 	f.eligible(t, id, filepath.Join(dir, "executor.sock"), "SELL")
 	service.stop(t, false)
 	prepare := []string{"prepare-research-approval", id, "60", f.runtime}
+	f.staleWhilePreparing(t, id)
 	f.fresh(t)
 	f.killAtHandoff(t, "INSERT INTO research_approval_handoffs", prepare...)
 	f.counts(t, [7]int{})
@@ -164,7 +203,7 @@ func TestResearchApprovalFixedRecovery(t *testing.T) {
 	if err != nil || stats.SubmitReceipts != 0 || stats.ExternalOrders != 0 {
 		t.Fatal(stats, err)
 	}
-	t.Log("side=SELL kill_after_checkpoint_rollback=true kill_after_ADK_resume_rollback=true retry_resolution=REJECTED quarantined_evidence_blocks_approval=true corrupted_checkpoint_rejected=true prepares=1 approvals=0 intents=0 holds=0 external_orders=0")
+	t.Log("side=SELL stale_at_publish_rollback=true kill_after_checkpoint_rollback=true kill_after_ADK_resume_rollback=true retry_resolution=REJECTED quarantined_evidence_blocks_approval=true corrupted_checkpoint_rejected=true prepares=1 approvals=0 intents=0 holds=0 external_orders=0")
 }
 
 func TestResearchApprovalFixedExpiry(t *testing.T) {
@@ -176,7 +215,10 @@ func TestResearchApprovalFixedExpiry(t *testing.T) {
 	f.eligible(t, id, filepath.Join(dir, "executor.sock"), "SELL")
 	service.stop(t, false)
 	f.fresh(t)
-	link := f.cli(t, "", "prepare-research-approval", id, "60", f.runtime)
+	var link store.ResearchHandoff
+	create := f.cmd(ctx, "prepare-research-approval", id, "60", f.runtime)
+	create.Env = append(create.Env, "TZ=Pacific/Auckland")
+	cliJSON(t, create, &link, "")
 	at := link.Expires - 1
 	op := store.RiskResumer{Accounts: f.accounts, Owner: f.binding.OwnerID, RuntimeDir: f.runtime, Now: func() time.Time { return time.UnixMilli(at) }}
 	w := research.ApprovalWorkflow{Archive: f.archive, Operator: op}
@@ -201,7 +243,7 @@ func TestResearchApprovalFixedExpiry(t *testing.T) {
 	foreign := evidenceFile(t, other)
 	cliJSON(t, recoveryCommand(ctx, f.dsn, foreign, "resume-research-approval", link.Initial.ProposalID, "1", f.runtime), nil, "SNAPSHOT_MISSING")
 	f.counts(t, [7]int{1, 1, 1, 0, 0, 0, 0})
-	t.Log("expiry_minus_one_ms=WAITING at_expiry=RESUMED resolution=EXPIRED business_approval_denied=true foreign_owner_denied=true approvals=0 intents=0 holds=0")
+	t.Log("worker_timezones_independent=true expiry_minus_one_ms=WAITING at_expiry=RESUMED resolution=EXPIRED business_approval_denied=true foreign_owner_denied=true approvals=0 intents=0 holds=0")
 }
 
 func TestResearchApprovalSessionAndLegacy(t *testing.T) {

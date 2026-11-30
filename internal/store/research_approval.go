@@ -45,8 +45,8 @@ func (r RiskResumer) WithResearchReview(ctx context.Context, fn func(pgx.Tx, pro
 	})
 }
 
-// CreateResearchProposal selects a fresh business quote and persists the same precheck
-// used by the operator console. Only the research service supplies side and symbol.
+// CreateResearchProposal selects a fresh quote and stages the initial terms. The caller
+// saves the precheck after the checkpoint, before committing the surrounding transaction.
 func (p Proposals) CreateResearchProposal(ctx context.Context, b proposal.Binding, runID, symbol, side, amount string) (proposal.Version, error) {
 	var empty proposal.Version
 	if p.tx == nil || !config.ValidIdentifier(runID) || (side != "BUY" && side != "SELL") {
@@ -86,11 +86,16 @@ func (p Proposals) CreateResearchProposal(ctx context.Context, b proposal.Bindin
 	if err != nil {
 		return empty, err
 	}
-	if err = saveProposalPreview(ctx, p.tx, v, p.nowMillis()); err != nil {
-		return empty, err
-	}
 	_, err = p.tx.Exec(ctx, "UPDATE proposal_heads SET research_run_id=$2 WHERE proposal_id=$1", v.Payload.ProposalID, runID)
 	return v, err
+}
+
+// SaveResearchPreview makes the fresh business precheck the last write before commit.
+func (p Proposals) SaveResearchPreview(ctx context.Context, v proposal.Version) error {
+	if p.tx == nil {
+		return evidence.ErrInvalid
+	}
+	return saveProposalPreview(ctx, p.tx, v, p.nowMillis())
 }
 
 func ReadResearchHandoff(ctx context.Context, tx pgx.Tx, b proposal.Binding, id string, byRun bool) (ResearchHandoff, error) {

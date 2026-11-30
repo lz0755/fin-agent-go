@@ -3,8 +3,10 @@ package record
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
@@ -23,6 +25,18 @@ func ApprovalEvidence(ctx context.Context, tx pgx.Tx, archive store.Archive, b p
 	cfg.MinConns = 0
 	cfg.MinIdleConns = 0
 	cfg.MaxConns = 2
+	// A CLI, web worker and later recovery process may use different local timezones.
+	// The report hash binds UTC instants independently of process presentation settings.
+	afterConnect := cfg.AfterConnect
+	cfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		if afterConnect != nil {
+			if err := afterConnect(ctx, conn); err != nil {
+				return err
+			}
+		}
+		conn.TypeMap().RegisterType(&pgtype.Type{Name: "timestamptz", OID: pgtype.TimestamptzOID, Codec: &pgtype.TimestamptzCodec{ScanLocation: time.UTC}})
+		return nil
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return Report{}, "", err

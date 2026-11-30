@@ -69,7 +69,10 @@ func (w ApprovalWorkflow) Prepare(ctx context.Context, runID, requested string) 
 			return err
 		}
 		result, err = store.ReadResearchHandoff(ctx, tx, b, runID, true)
-		return err
+		if err != nil {
+			return err
+		}
+		return book.SaveResearchPreview(ctx, v)
 	})
 	if err != nil {
 		return store.ResearchHandoff{}, err
