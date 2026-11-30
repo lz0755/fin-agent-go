@@ -46,12 +46,12 @@ func TestSingleResearchInputs(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			candidate := p
 			c.alter(&candidate)
-			if candidate.validate() == nil {
+			if candidate.Validate() == nil {
 				t.Fatal(candidate)
 			}
 		})
 	}
-	if err := p.validate(); err != nil {
+	if err := p.Validate(); err != nil {
 		t.Fatal(err)
 	}
 	fixture := `{"schema_version":"model-replay/v1","model":"fixture-model-v1","turns":[{"http_status":200,"response":{}}]}`

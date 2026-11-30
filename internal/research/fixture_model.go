@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,11 +22,13 @@ type ModelTurn struct {
 	HTTPStatus        int             `json:"http_status"`
 	DelayMS           int             `json:"delay_ms,omitempty"`
 	ExpectToolReplies []string        `json:"expect_tool_replies,omitempty"`
+	ExpectToolText    string          `json:"expect_tool_text,omitempty"`
 	Response          json.RawMessage `json:"response"`
 }
 type ModelFixture struct {
-	turns []ModelTurn
-	hash  string
+	turns   []ModelTurn
+	hash    string
+	version string
 }
 
 func ReadModelFixture(r io.Reader) (ModelFixture, error) {
@@ -38,15 +41,15 @@ func ReadModelFixture(r io.Reader) (ModelFixture, error) {
 	if err != nil {
 		return ModelFixture{}, err
 	}
-	if wire.Version != "model-replay/v1" || wire.Model != singleModel || len(wire.Turns) < 1 || len(wire.Turns) > 8 {
+	if (wire.Version != "model-replay/v1" && wire.Version != "model-replay/v2") || wire.Model != singleModel || len(wire.Turns) < 1 || len(wire.Turns) > 8 {
 		return ModelFixture{}, errors.New("INVALID_MODEL_FIXTURE")
 	}
 	for _, t := range wire.Turns {
-		if t.HTTPStatus < 200 || t.HTTPStatus > 599 || t.DelayMS < 0 || t.DelayMS > 120000 || len(t.Response) == 0 || len(t.Response) > 40<<10 || len(t.ExpectToolReplies) > 12 {
+		if t.HTTPStatus < 200 || t.HTTPStatus > 599 || t.DelayMS < 0 || t.DelayMS > 120000 || len(t.Response) == 0 || len(t.Response) > 40<<10 || len(t.ExpectToolReplies) > 12 || len(t.ExpectToolText) > 256 || t.ExpectToolText != "" && len(t.ExpectToolReplies) == 0 {
 			return ModelFixture{}, errors.New("INVALID_MODEL_FIXTURE")
 		}
 	}
-	return ModelFixture{wire.Turns, evidence.Hash(b)}, nil
+	return ModelFixture{turns: wire.Turns, hash: evidence.Hash(b), version: wire.Version}, nil
 }
 
 // The offline model uses the pinned Eino adapter. This transport consumes fixed
@@ -107,16 +110,27 @@ func (f *replayTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	meter.RequestHash, meter.RequestBytes = evidence.Hash(data), len(data)
 	if turn.ExpectToolReplies != nil {
 		var ids []string
+		seenText := turn.ExpectToolText == ""
 		for i := len(input.Messages) - 1; i >= 0 && input.Messages[i].Role == "tool"; i-- {
 			var content string
 			if json.Unmarshal(input.Messages[i].Content, &content) != nil || !json.Valid([]byte(content)) {
 				return nil, errors.New("INVALID_FIXTURE_TOOL_MESSAGE")
 			}
+			if strings.Contains(content, turn.ExpectToolText) {
+				seenText = true
+			}
 			ids = append(ids, input.Messages[i].CallID)
 		}
 		slices.Reverse(ids)
-		if !slices.Equal(ids, turn.ExpectToolReplies) {
+		if !seenText || !slices.Equal(ids, turn.ExpectToolReplies) {
 			return nil, errors.New("FIXTURE_TOOL_REPLY_MISMATCH")
+		}
+	}
+	if turn.ExpectToolText != "" {
+		for _, message := range input.Messages {
+			if message.Role != "tool" && strings.Contains(string(message.Content), turn.ExpectToolText) {
+				return nil, errors.New("FIXTURE_TOOL_ROLE_MISMATCH")
+			}
 		}
 	}
 	if turn.DelayMS > 0 {

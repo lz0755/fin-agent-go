@@ -75,14 +75,7 @@ func connectTools(ctx context.Context, a store.Archive, accounts store.Accounts,
 }
 func (t *researchTools) close() { t.client.Close(); t.server.Close() }
 
-type toolObservation struct {
-	CallID    string             `json:"tool_call_id"`
-	Arguments json.RawMessage    `json:"arguments"`
-	Result    json.RawMessage    `json:"result,omitempty"`
-	Receipt   *tools.NewsReceipt `json:"news_receipt,omitempty"`
-	Job       string             `json:"compute_job_id,omitempty"`
-	Attempt   string             `json:"compute_run_id,omitempty"`
-}
+type toolObservation = tools.Observation
 type researchFacts struct {
 	receipts        []tools.NewsReceipt
 	bars            map[string]bool

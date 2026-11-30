@@ -1,0 +1,60 @@
+{
+  "schema_version": "model-replay/v2",
+  "model": "fixture-model-v1",
+  "turns": [
+    {
+      "http_status": 200,
+      "response": {
+        "model": "fixture-model-v1",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "tool_calls",
+            "message": {
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "id": "quote",
+                  "type": "function",
+                  "function": {
+                    "name": "market_get_quote",
+                    "arguments": "{\"symbol\":\"BTCUSDT\"}"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 80,
+          "completion_tokens": 20,
+          "total_tokens": 100
+        }
+      }
+    },
+    {
+      "http_status": 200,
+      "response": {
+        "model": "fixture-model-v1",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"status\":\"COMPLETE\",\"action\":\"BUY\",\"summary\":\"A directional view requires additional indicators.\",\"citations\":[],\"warnings\":[],\"missing\":[],\"numeric_claims\":[]}"
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 80,
+          "completion_tokens": 20,
+          "total_tokens": 100
+        }
+      },
+      "expect_tool_replies": [
+        "quote"
+      ]
+    }
+  ]
+}
