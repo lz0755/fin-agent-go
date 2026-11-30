@@ -19,6 +19,7 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/proposal"
+	"github.com/lz0755/fin-agent-go/internal/research/record"
 	"github.com/lz0755/fin-agent-go/internal/risk"
 	"github.com/lz0755/fin-agent-go/internal/store"
 	consoleweb "github.com/lz0755/fin-agent-go/web"
@@ -69,6 +70,7 @@ func (s Server) OperatorHandler(readToken, operatorToken string, operator store.
 	if operator.Accounts.Mode != config.Replay || !config.ValidIdentifier(operator.Owner) || !config.ValidIdentifier(operator.Accounts.AccountID) || !filepath.IsAbs(operator.RuntimeDir) || operator.Reader == nil {
 		return nil, evidence.ErrScope
 	}
+	operator.ResearchCheck = record.ProposalResearchCheck(s.Archive)
 	app := &operatorWeb{operator: operator, secret: sha256.Sum256([]byte(operatorToken)), sessions: make(map[[32]byte]operatorSession)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/operator/login", app.login)
@@ -84,6 +86,10 @@ func (s Server) OperatorHandler(readToken, operatorToken string, operator store.
 	})
 	mux.HandleFunc("GET /api/proposals/{id}", func(w http.ResponseWriter, r *http.Request) {
 		v, err := app.operator.ConsoleProposal(r.Context(), sessionFor(r).Binding, r.PathValue("id"))
+		operatorReply(w, v, err)
+	})
+	mux.HandleFunc("GET /api/proposals/{id}/research", func(w http.ResponseWriter, r *http.Request) {
+		v, err := app.operator.ResearchHandoff(r.Context(), sessionFor(r).Binding, r.PathValue("id"), false)
 		operatorReply(w, v, err)
 	})
 	for path, action := range map[string]string{"/api/proposals/fixed": "fixed", "/api/proposals/manual-reduction": "manual-reduction", "/api/proposals/{id}/revisions": "revise", "/api/proposals/{id}/approve": "approve", "/api/proposals/{id}/reject": "reject", "/api/orders/{id}/cancel": "cancel"} {
@@ -363,7 +369,7 @@ func operatorReply(w http.ResponseWriter, value any, err error) {
 		respond(w, 409, map[string]string{"error": reason.Error()})
 		return
 	}
-	for _, e := range []error{proposal.ErrTerms, proposal.ErrRules, proposal.ErrReference, proposal.ErrIntegrity, proposal.ErrExpired, proposal.ErrTime, store.ErrProposalDecided, store.ErrOrderNotOpen, store.ErrCancelPending, store.ErrRiskReview, store.ErrRiskVersion} {
+	for _, e := range []error{proposal.ErrTerms, proposal.ErrRules, proposal.ErrReference, proposal.ErrIntegrity, proposal.ErrExpired, proposal.ErrTime, store.ErrProposalDecided, store.ErrResearchIneligible, store.ErrOrderNotOpen, store.ErrCancelPending, store.ErrRiskReview, store.ErrRiskVersion} {
 		if errors.Is(err, e) {
 			respond(w, 409, map[string]string{"error": e.Error()})
 			return

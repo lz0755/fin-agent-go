@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -20,7 +21,7 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/tools"
 )
 
-const usage = "fin-agent [-config FILE] run-research BINDINGS BUDGET MODEL_FIXTURE SOCKET | run-dual-research BINDINGS BUDGET ROLE_FIXTURE SOCKET | research-run RUN_ID | research-report RUN_ID | cancel-research RUN_ID"
+const usage = "fin-agent [-config FILE] run-research BINDINGS BUDGET MODEL_FIXTURE SOCKET | run-dual-research BINDINGS BUDGET ROLE_FIXTURE SOCKET | research-run RUN_ID | research-report RUN_ID | cancel-research RUN_ID | prepare-research-approval RUN_ID USDT RUNTIME_DIR | research-approval RUN_ID | resume-research-approval PROPOSAL_ID VERSION RUNTIME_DIR"
 
 func main() {
 	if err := run(); err != nil {
@@ -53,6 +54,12 @@ func run() error {
 	defer pool.Close()
 	archive := store.Archive{Pool: pool, Dir: c.SnapshotDir, Mode: c.Mode}
 	accounts := store.Accounts{Pool: pool, Mode: c.Mode, AccountID: c.AccountID}
+	switch args[0] {
+	case "prepare-research-approval", "research-approval", "resume-research-approval":
+		ctx, cancel := context.WithTimeout(root, 15*time.Second)
+		defer cancel()
+		return approvalCommand(ctx, archive, store.RiskResumer{Accounts: accounts, Owner: c.OwnerID}, args)
+	}
 	return researchCommand(root, archive, accounts, args)
 }
 
@@ -65,6 +72,39 @@ func researchInput[T any](path string, read func(io.Reader) (T, error)) (T, erro
 	value, err := read(f)
 	return value, errors.Join(err, f.Close())
 }
+func approvalCommand(ctx context.Context, a store.Archive, op store.RiskResumer, args []string) error {
+	var link store.ResearchHandoff
+	var err error
+	if len(args) == 4 {
+		op.RuntimeDir = args[3]
+	}
+	w := research.ApprovalWorkflow{Archive: a, Operator: op}
+	switch {
+	case len(args) == 4 && args[0] == "prepare-research-approval":
+		link, err = w.Prepare(ctx, args[1], args[2])
+	case len(args) == 4 && args[0] == "resume-research-approval":
+		version, e := strconv.ParseInt(args[2], 10, 64)
+		if e != nil || version < 1 {
+			return evidence.ErrInvalid
+		}
+		link, err = w.Resume(ctx, args[1], version)
+	case len(args) == 2 && args[0] == "research-approval":
+		b, e := op.ConsoleBinding(ctx)
+		if e != nil {
+			return e
+		}
+		link, err = op.ResearchHandoff(ctx, b, args[1], true)
+	default:
+		return errors.New(usage)
+	}
+	if link.RunID != "" {
+		if e := json.NewEncoder(os.Stdout).Encode(link); e != nil {
+			return e
+		}
+	}
+	return err
+}
+
 func researchCommand(ctx context.Context, a store.Archive, accounts store.Accounts, args []string) error {
 	j := research.Journal{Pool: a.Pool, Account: accounts.AccountID}
 	if len(args) == 2 {

@@ -268,7 +268,7 @@ func (r RiskResumer) ConsoleWrite(ctx context.Context, session proposal.Binding,
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		book := Proposals{Pool: r.Accounts.Pool, Now: r.Now, tx: tx}
+		book := Proposals{Pool: r.Accounts.Pool, Now: r.Now, tx: tx, ResearchCheck: r.ResearchCheck}
 		result = ConsoleReceipt{Key: in.Key, Action: action, ProposalID: id}
 		err = r.applyConsoleAction(ctx, tx, book, b, version, action, id, intentID, in, &result)
 		if err != nil {
@@ -352,12 +352,17 @@ func (r RiskResumer) applyConsoleAction(ctx context.Context, tx pgx.Tx, book Pro
 	if err != nil {
 		return err
 	}
-	pre, err := previewProposal(ctx, tx, v, r.nowMillis())
+	err = saveProposalPreview(ctx, tx, v, r.nowMillis())
+	result.ProposalID, result.Version, result.State = v.Payload.ProposalID, v.Payload.Version, pending
+	return err
+}
+
+func saveProposalPreview(ctx context.Context, tx pgx.Tx, v proposal.Version, at int64) error {
+	pre, err := previewProposal(ctx, tx, v, at)
 	if err != nil {
 		return err
 	}
 	_, err = tx.Exec(ctx, "INSERT INTO replay_proposal_previews(proposal_id,version,payload_hash,facts) VALUES($1,$2,$3,$4)", v.Payload.ProposalID, v.Payload.Version, v.PayloadHash, pre)
-	result.ProposalID, result.Version, result.State = v.Payload.ProposalID, v.Payload.Version, pending
 	return err
 }
 

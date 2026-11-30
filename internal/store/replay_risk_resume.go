@@ -20,6 +20,7 @@ import (
 
 // RiskResumer binds the actor, runtime fence and read-only venue to the server configuration.
 type RiskResumer struct {
+	ResearchCheck     ResearchCheck
 	sessionEpoch      int64
 	Accounts          Accounts
 	Owner, RuntimeDir string
@@ -130,8 +131,15 @@ func lockRecoveryGuard(dir *os.File, how int) (*os.File, error) {
 }
 
 func (r RiskResumer) withReview(ctx context.Context, work func(pgx.Tx, proposal.Binding, int64, *os.File) error) error {
+	if r.Reader == nil {
+		return evidence.ErrScope
+	}
+	return r.withLockedPortfolio(ctx, work)
+}
+
+func (r RiskResumer) withLockedPortfolio(ctx context.Context, work func(pgx.Tx, proposal.Binding, int64, *os.File) error) error {
 	a := r.Accounts
-	if a.Mode != config.Replay || !config.ValidIdentifier(a.AccountID) || !config.ValidIdentifier(r.Owner) || r.Reader == nil || !filepath.IsAbs(r.RuntimeDir) {
+	if a.Mode != config.Replay || !config.ValidIdentifier(a.AccountID) || !config.ValidIdentifier(r.Owner) || !filepath.IsAbs(r.RuntimeDir) {
 		return evidence.ErrScope
 	}
 	if err := requireLocalDatabase(a.Pool.Config().ConnConfig); err != nil {
