@@ -105,6 +105,33 @@ jobs:
           path: bin/offline-candidate-runs/*/fin-agent-go-offline-v1-linux-amd64.zip
           if-no-files-found: error
           compression-level: 0
+      - name: Retrieve the uploaded candidate and verify its transport digest
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fin-agent-go-offline-v1-linux-amd64
+          path: ${{ runner.temp }}/offline-candidate-download
+          digest-mismatch: error
+      - name: Match the retrieved application ZIP to the successful browser run
+        run: |
+          python3 -I -B - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          directory = Path(os.environ["RUNNER_TEMP"]) / "offline-candidate-download"
+          archive, = directory.rglob("fin-agent-go-offline-v1-linux-amd64.zip")
+          result_path, = Path("bin/offline-candidate-runs").glob("*/result.json")
+          run = json.loads(result_path.read_text())
+          with archive.open("rb") as content:
+              digest = hashlib.file_digest(content, "sha256").hexdigest()
+          size = archive.stat().st_size
+          if run["status"] != "PASS" or (digest, size) != (run["archive_sha256"], run["archive_bytes"]):
+              raise SystemExit("downloaded ZIP differs from the tested package")
+          receipt = {"status": "PASS", "archive_sha256": digest, "archive_bytes": size}
+          result_path.with_name("download.json").write_text(json.dumps(receipt, indent=2) + "\n")
+          print(digest, archive.name)
+          PY
       - name: Save packaging receipts and original demo events
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,0 +1,163 @@
+{
+  "schema": "offline-candidate-qualification/v1",
+  "date_utc": "2026-11-30",
+  "source_commit": "ecd9395be308a43eaf82712dce9d929d9c0233a4",
+  "packaging_commit": "85ac0174de8d169ba29d7f5f6c43224fc7e6457a",
+  "hosted": {
+    "ci_run": 46520254729,
+    "artifacts": {
+      "fin-agent-go-offline-v1-linux-amd64": {
+        "id": 15427716827,
+        "bytes": 36614989,
+        "sha256": "ce822f700b389b555253276418de76aab9c4d892b68d62434560f9291927b6f0",
+        "expires_at": "2027-02-28T21:46:35Z"
+      },
+      "offline-candidate-verification": {
+        "id": 15427407449,
+        "bytes": 6348,
+        "sha256": "13b8765e704d8ce01ac12eaf43f9ee0a683c5a7de81043d74563ded5185670e9",
+        "expires_at": "2027-02-28T21:46:35Z"
+      }
+    },
+    "source": "ecd9395be308a43eaf82712dce9d929d9c0233a4",
+    "archive_sha256": "39c27563296ff57602ada7cb2feb23552566b421abfe09ec85fd278012fd84ca",
+    "archive_bytes": 36614771,
+    "ci_tools": {
+      "go": "go1.27.4",
+      "node": "v24.11.1",
+      "npm": "11.6.2"
+    },
+    "same_payloads_on_development_host": [
+      "web/assets/console.js",
+      "bin/fin-agent",
+      "bin/capability",
+      "bin/fin-research-worker",
+      "bin/compute-executor",
+      "bin/replay-demo"
+    ],
+    "independent_hash_identical_kit_startup": {
+      "http_reads": 4,
+      "checkpoint": "RESUMED",
+      "report": "fixture-quote-1|counter:BTCUSDT",
+      "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d",
+      "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7",
+      "epoch": 1,
+      "baseline": "35000",
+      "nav_after_restart": "34500",
+      "pnl": "-500",
+      "halt_nav": "33250",
+      "rebound_nav": "36000"
+    },
+    "ci_download_receipt": null,
+    "browser_demo": {
+      "approve": {
+        "demo": "approved_cancelled",
+        "broker_submits": "1",
+        "external_orders": "1",
+        "remaining_holds": "0",
+        "cancel_receipts": "1",
+        "status": "CANCELED",
+        "released": "45.04575075_USDT",
+        "fills": "0"
+      },
+      "reject": {
+        "demo": "rejected",
+        "broker_submits": "0",
+        "external_orders": "0",
+        "remaining_holds": "0"
+      }
+    }
+  },
+  "installed_payload_sha256": {
+    "web/assets/console.js": "079be740a4391dc35dcea7f8449e8c16d6d3ee22f4e03540369db86d622bdd90",
+    "bin/fin-agent": "cab03b0bbaaf9a89c0f9d2f0f9bcd627ad9fc6d18d9cea09c656674260d357a8",
+    "bin/capability": "7ba1d2a56a803444f471cfede7d61c5baf10b0c956957c69be82ee195b152b9d",
+    "bin/fin-research-worker": "7d32ab232cd582a5f7736cce8c8f8a09790af9a1c24d118e30e1a75a53a977b1",
+    "bin/compute-executor": "509e8613123626004f6c1609ec7ca9d478f2d1c1de7bfa7908ef8e9d4cc9a235",
+    "bin/replay-demo": "9288f0276f79178fa1b453a638cab9688797f12855af969b5fa6b566b6b434a4"
+  },
+  "fresh_development_checkout": {
+    "checkout": "85ac0174de8d169ba29d7f5f6c43224fc7e6457a",
+    "source": "ecd9395be308a43eaf82712dce9d929d9c0233a4",
+    "archive_sha256": "d096296ef58efc4712c8d23d345b9e296e7eb90b7103ee444f3274aa4e3f12b2",
+    "source_commits": 107,
+    "archive_bytes": 36614773,
+    "modified_payload_rejected": true,
+    "identical_rebuild": true,
+    "payloads": 6,
+    "startup": "PASS"
+  },
+  "development_tools": {
+    "go": "go1.27.4",
+    "node": "v24.22.3",
+    "npm": "11.19.1"
+  },
+  "limited_host_full_demo": {
+    "packaging_commit": "9d115c60196d0df5143935fcff2c92e266f44e0b",
+    "runtime_source": "ecd9395be308a43eaf82712dce9d929d9c0233a4",
+    "environment": "Docker 29.9.2, cgroup driver none, CPU/memory/swap/PID controls unavailable",
+    "startup": {
+      "status": "PASS",
+      "receipt": {
+        "http_reads": 4,
+        "checkpoint": "RESUMED",
+        "report": "fixture-quote-1|counter:BTCUSDT",
+        "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d",
+        "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7",
+        "epoch": 1,
+        "baseline": "35000",
+        "nav_after_restart": "34500",
+        "pnl": "-500",
+        "halt_nav": "33250",
+        "rebound_nav": "36000"
+      }
+    },
+    "browser_demo": "FAIL",
+    "failed_step": "browser_demo",
+    "published_archives": 0,
+    "demo_go_test_sha256": "d7a58fe521e802923a96127aeadb90c9c340841053f783c7c52383c0718a0962",
+    "failed_path_outputs": [
+      {
+        "test": "TestReplayConsoleControlledDemo/approve",
+        "output": "controlled_demo_test.go:129: controlled demo requires a verified fixed calculation INSUFFICIENT_EVIDENCE PARTIAL"
+      },
+      {
+        "test": "TestReplayConsoleControlledDemo/reject",
+        "output": "controlled_demo_test.go:129: controlled demo requires a verified fixed calculation INSUFFICIENT_EVIDENCE PARTIAL"
+      }
+    ]
+  },
+  "github_issue_review_audit_at_utc": "2026-11-30T21:47Z",
+  "github_issue_review_audit": {
+    "all_issues": 0,
+    "pull_requests": 35,
+    "open_drafts": 35,
+    "review_threads": 0,
+    "review_events": 0,
+    "conversation_comments": 0
+  },
+  "ci_toolchain_local_rebuild": {
+    "tools": {
+      "go": "go1.27.4",
+      "node": "v24.11.1",
+      "npm": "11.6.2"
+    },
+    "files_in_zip": 21,
+    "archive_bytes": 36614771,
+    "archive_sha256": "39c27563296ff57602ada7cb2feb23552566b421abfe09ec85fd278012fd84ca",
+    "matches_ci_receipt": true,
+    "second_startup": {
+      "http_reads": 4,
+      "checkpoint": "RESUMED",
+      "report": "fixture-quote-1|counter:BTCUSDT",
+      "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d",
+      "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7",
+      "epoch": 1,
+      "baseline": "35000",
+      "nav_after_restart": "34500",
+      "pnl": "-500",
+      "halt_nav": "33250",
+      "rebound_nav": "36000"
+    }
+  }
+}

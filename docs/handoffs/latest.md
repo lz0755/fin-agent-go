@@ -1,7 +1,7 @@
-# M7 交付材料与最终核对
+# 离线版交接
 
-M7-T01 至 T03 的 A 层已验收。`README.md` 提供临时操作台、自动研究演示和持久回放入口。干净检出按配置样例启动 Compose，重启后从原账户读回 35,000 USDT 及两份快照。基础操作页面与隔离恢复已复验。[运行手册](../operations/README.md) · [交付验证](../verification/M7-T03.md) · [实测结果](../operations/results.md)
+`offline-v1` 的应用固定在 `ecd9395be308a43eaf82712dce9d929d9c0233a4`。可从交付包启动 Linux/amd64 程序，或用随附的 Git bundle 独立克隆源码及升级历史。已归档原始 CI、快照标识、真实模型验收以外的工程测量和故障记录。[交付包与命令](../../releases/offline-v1/README.md) · [最终复验](../verification/M7-T04.md)
 
-**下一独立工作包为 M7-T04 最终 Gate 与版本归档。** 核对可复现的源码、工具链、镜像、数据库迁移和冻结快照标识，对照 M0 至 M7 的任务及 A01–A26 原始证据。列出 P0/P1 状态、已接受的处置与待决条件，明确归档版本及其可用范围。发布资格依实际 Gate 判定。[原计划](../project-plan.md#1410-m7-交付与运行验收) · [M7 状态](../verification/M7.md)
+34 个原计划工作包均有离线证据。完整任务状态为 25 项 DONE、9 项 BLOCKED。M0 至 M7 的完整 Gate 仍受外部条件和阶段依赖约束。在 `replay` 中可运行研究、人工审批、委托、撤单及恢复，外部采集入口和相应验收范围见运行手册。[逐包对照](../../releases/offline-v1/work-packages.tsv) · [风险与 Gate](../../releases/offline-v1/GATES.md)
 
-完整 Gate M7 为 BLOCKED。真实模型、真实新闻及 Testnet 验收保留，独立研究签核为 0/24。[前置 M6](../verification/M6.md)
+后续验收需要独立研究评阅人核对 24 份样本、项目负责人给定模型与费用边界、取得真实新闻录制证据，以及在授权的 Testnet 账户上按范围核对。独立签核当前为 0/24。保留原始版本，取得新证据后分别更新相应层级与 Gate。[评阅表](../../evals/reviews/research-corpus-v1.csv) · [测量与条件](../operations/results.md)
