@@ -38,9 +38,15 @@ var (
 // Slot locks live on dedicated PostgreSQL connections. The separate, short
 // transaction lock serializes admissions and reservations across both workers.
 func (l *Lease) Close() {
+	if l.owner.IsClosed() {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	// Closing a hijacked connection also releases all session-owned slot locks.
+	// A TCP close can return before PostgreSQL processes Terminate. On an
+	// orderly shutdown, acknowledge release on this dedicated session first.
+	// Session loss still releases its locks server-side after process death.
+	_, _ = l.owner.Exec(ctx, "SELECT pg_advisory_unlock_all()")
 	_ = l.owner.Close(ctx)
 }
 

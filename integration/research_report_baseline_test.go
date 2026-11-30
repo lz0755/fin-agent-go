@@ -170,6 +170,28 @@ func TestResearchReportFixedBaseline(t *testing.T) {
 	f := researchDemo(t)
 	b := frozenBaseline(t)
 	dir := computeRuntime(t)
-	launchCompute(t, f.dsn, f.cfg, dir, "../bin/compute-executor")
+	executor := launchCompute(t, f.dsn, f.cfg, dir, "../bin/compute-executor")
 	measureSample(t, f, b, b.Cases[0], filepath.Join(dir, "executor.sock"))
+	executor.stop(t, false)
+
+	const id = "baseline-directional"
+	original := fetchReport(t, f, id)
+	if original.ReportStatus != "VERIFIED" || len(original.Observations) != 3 {
+		t.Fatal(original.ReportStatus, original.Issues)
+	}
+	calculation := original.Observations[2]
+	tag, err := f.archive.Pool.Exec(t.Context(), `UPDATE calculation_jobs SET cleanup_status='QUARANTINED' WHERE job_id=$1 AND run_id=$2`, calculation.Job, calculation.Attempt)
+	if err != nil || tag.RowsAffected() != 1 {
+		t.Fatal(tag, err)
+	}
+	p := fetchReport(t, f, id)
+	if p.Status != "COMPLETED" || p.ReportStatus != "UNVERIFIABLE" || p.Decision != nil || len(p.Observations) != 2 ||
+		p.Checks.Claims != 2 || p.Checks.Supported != 1 || p.Totals != original.Totals || p.EventCursor != original.EventCursor {
+		t.Fatal(p.Status, p.ReportStatus, p.Checks, p.Issues)
+	}
+	var attempts int
+	if err := f.archive.Pool.QueryRow(t.Context(), "SELECT count(*) FROM calculation_jobs").Scan(&attempts); err != nil || attempts != 1 {
+		t.Fatal(attempts, err)
+	}
+	t.Log("executor_stopped=true verified_before_quarantine=true attempts=1 quarantined_result_withheld=true surviving_claims=1/2")
 }
