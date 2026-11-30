@@ -75,8 +75,8 @@ def install_images(src, env):
 
 def boot(src, env, dest):
     with (dest / "startup.log").open("x") as log:
-        smoke = subprocess.run(["sh", "-ec", REPLAY_DB + 'python3 -I -B scripts/restart-probe.py "$root" "$tmpdir"'],
-                               cwd=src, env=env, text=True, stdout=subprocess.PIPE, stderr=log, timeout=240)
+        smoke = subprocess.run(["timeout", "--kill-after=30s", "240s", "sh", "-ec", REPLAY_DB + 'python3 -I -B scripts/restart-probe.py "$root" "$tmpdir"'],
+                               cwd=src, env=env, text=True, stdout=subprocess.PIPE, stderr=log)
         log.write(smoke.stdout)
     smoke.check_returncode()
     return json.loads(smoke.stdout.splitlines()[-1])
@@ -93,10 +93,10 @@ def regression(src, env, dest):
     pattern = "^(" + "|".join(map(re.escape, names)) + ")$"
     raw = dest / "go-test.jsonl"
     with (dest / "regression.log").open("x") as log:
-        result = subprocess.run(["sh", "-ec", REPLAY_DB +
+        result = subprocess.run(["timeout", "--kill-after=30s", "900s", "sh", "-ec", REPLAY_DB +
                                  'python3 -I -B scripts/go-tests.py --events "$1" -tags=integration,install_drill -run "$2" ./integration',
                                  "install-recovery", raw, pattern], cwd=src, env=env, stdout=log,
-                                stderr=subprocess.STDOUT, timeout=900)
+                                stderr=subprocess.STDOUT)
     states = {name: [] for name in names}
     upgrade = None
     skipped = []
