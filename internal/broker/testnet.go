@@ -1,4 +1,4 @@
-// Package broker contains only the Binance Spot Testnet read API.
+// Package broker defines order contracts and provides read-only Binance Spot Testnet queries.
 package broker
 
 import (
