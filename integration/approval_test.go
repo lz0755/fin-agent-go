@@ -32,6 +32,22 @@ type approvalCase struct {
 
 func replayClock(ms int64) func() time.Time { return func() time.Time { return time.UnixMilli(ms) } }
 
+func manualTerms(t *testing.T) (proposal.Draft, proposal.RuleSnapshot) {
+	t.Helper()
+	data, err := os.ReadFile("../evals/fixtures/proposal-v1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Draft proposal.Draft        `json:"draft"`
+		Rules proposal.RuleSnapshot `json:"rules"`
+	}
+	if err := json.Unmarshal(data, &f); err != nil {
+		t.Fatal(err)
+	}
+	return f.Draft, f.Rules
+}
+
 func newApprovalCase(t *testing.T, side string) approvalCase {
 	t.Helper()
 	_, accounts, recording := setup(t)
@@ -45,21 +61,11 @@ func newApprovalCase(t *testing.T, side string) approvalCase {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile("../evals/fixtures/proposal-v1.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var f struct {
-		Draft proposal.Draft        `json:"draft"`
-		Rules proposal.RuleSnapshot `json:"rules"`
-	}
-	if err := json.Unmarshal(data, &f); err != nil {
-		t.Fatal(err)
-	}
-	f.Draft.Side = side
+	draft, rules := manualTerms(t)
+	draft.Side = side
 	b := proposal.Binding{OwnerID: "operator-1", AccountID: accounts.AccountID, Epoch: state.Epoch, Environment: config.Replay}
 	book := store.Proposals{Pool: accounts.Pool, Now: replayClock(recording.AsOf)}
-	v, err := book.Create(t.Context(), b, "manual-1", f.Draft, f.Rules)
+	v, err := book.Create(t.Context(), b, "manual-1", draft, rules)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +75,7 @@ func newApprovalCase(t *testing.T, side string) approvalCase {
 	}
 	r := store.ReviewedRisk{Binding: b, Reference: v.Reference(), PolicyVersion: "fixture-risk-v1",
 		PortfolioVersion: state.Version, AccountAsOf: snap.ObservedAt, QuoteAsOf: snap.Quotes[0].SourceTime, FeeBufferUSDT: fee}
-	return approvalCase{book, accounts, b, v, f.Rules, r, snap}
+	return approvalCase{book, accounts, b, v, rules, r, snap}
 }
 
 // The fixture supplies a frozen final risk decision. The full §9 policy is a separate work package.

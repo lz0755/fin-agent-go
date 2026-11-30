@@ -78,7 +78,8 @@ func (v Version) Reference() Reference {
 	return Reference{v.Payload.ProposalID, v.Payload.Version, v.PayloadHash}
 }
 
-func (p Payload) amounts() (decimal.Decimal, decimal.Decimal, error) {
+// Amounts returns the canonical limit price and base quantity covered by the payload hash.
+func (p Payload) Amounts() (decimal.Decimal, decimal.Decimal, error) {
 	price, e1 := evidence.ParseAmount(p.LimitPrice, false)
 	qty, e2 := evidence.ParseAmount(p.Quantity, false)
 	if e1 != nil || e2 != nil || price.String() != p.LimitPrice || qty.String() != p.Quantity {
@@ -88,7 +89,7 @@ func (p Payload) amounts() (decimal.Decimal, decimal.Decimal, error) {
 }
 
 func (p Payload) GrossNotional() (string, error) {
-	price, qty, err := p.amounts()
+	price, qty, err := p.Amounts()
 	if err != nil {
 		return "", err
 	}
@@ -128,7 +129,7 @@ func makeVersion(id string, number int64, b Binding, issuedAt int64, d Draft, sn
 		LimitPrice: price.String(), Quantity: qty.String(), IssuedAt: issuedAt, ExpiresAt: issuedAt + validityMillis,
 	}
 	// A rounded price or quote-derived quantity may exceed the wire format's digit limits.
-	if _, _, err := p.amounts(); err != nil {
+	if _, _, err := p.Amounts(); err != nil {
 		return Version{}, err
 	}
 	hash, err := p.digest()
@@ -150,7 +151,7 @@ func (v Version) CheckReference(ref Reference, b Binding) error {
 		!evidence.ValidTime(p.IssuedAt) || !evidence.ValidTime(p.ExpiresAt) || p.ExpiresAt != p.IssuedAt+validityMillis {
 		return ErrIntegrity
 	}
-	if _, _, err := p.amounts(); err != nil {
+	if _, _, err := p.Amounts(); err != nil {
 		return ErrIntegrity
 	}
 	hash, err := p.digest()
@@ -186,7 +187,7 @@ func (v Version) CheckReview(ref Reference, b Binding, now int64, snapshot RuleS
 	if err != nil {
 		return err
 	}
-	price, qty, err := v.Payload.amounts()
+	price, qty, err := v.Payload.Amounts()
 	if err != nil {
 		return err
 	}
