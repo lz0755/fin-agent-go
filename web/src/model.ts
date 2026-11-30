@@ -1,3 +1,12 @@
+export class ApiError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+  ) {
+    super(code)
+  }
+}
+
 export interface Binding {
   owner_id: string
   account_id: string
@@ -27,6 +36,8 @@ export interface Summary {
   expires_at: number
 }
 export interface Card {
+  research_run_id?: string
+  research_as_of?: number
   payload: Binding &
     Omit<Summary, 'state' | 'payload_hash'> & {
       issued_at: number
@@ -129,6 +140,10 @@ export const labels: Record<string, string> = {
   SELL: '卖出',
 }
 export const errors: Record<string, string> = {
+  RESEARCH_NOT_FOUND: '当前账户周期中找不到该研究。',
+  RESEARCH_PROPOSAL_INELIGIBLE: '研究证据尚不足以生成或确认提案。',
+  RESEARCH_CHECKPOINT_INVALID: '研究检查点无法核验，请查看已保存的业务决定。',
+  ACCOUNT_PREDATES_QUOTE: '行情已更新，请先取得与报价一致的账户快照。',
   LOGIN_FAILED: '操作令牌无效。',
   SESSION_REQUIRED: '请重新登录。',
   SESSION_EPOCH_CHANGED: '账户已换期，请重新登录后核对当前账户。',

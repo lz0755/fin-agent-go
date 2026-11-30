@@ -11,12 +11,15 @@ import (
 
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/research/record"
+	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
 const researchEventsPattern = "GET /api/research-runs/{id}/events"
 
 func researchError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, store.ErrConsoleEpoch):
+		operatorReply(w, nil, err)
 	case errors.Is(err, record.ErrNotFound):
 		respond(w, 404, map[string]string{"error": record.ErrNotFound.Error()})
 	case errors.Is(err, record.ErrCursor):
@@ -55,10 +58,13 @@ func eventCursor(h http.Header) (int64, error) {
 	}
 	return n, nil
 }
-func eventPage(ctx context.Context, j record.Reader, id string, after int64) (record.EventPage, error) {
+
+type researchPage func(context.Context, string, int64) (record.EventPage, error)
+
+func eventPage(ctx context.Context, readPage researchPage, id string, after int64) (record.EventPage, error) {
 	read, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	return j.Events(read, id, after)
+	return readPage(read, id, after)
 }
 func flushProgress(w http.ResponseWriter, ctrl *http.ResponseController, page record.EventPage) error {
 	if err := ctrl.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil && !errors.Is(err, http.ErrNotSupported) {
@@ -82,13 +88,16 @@ func flushProgress(w http.ResponseWriter, ctrl *http.ResponseController, page re
 	return ctrl.Flush()
 }
 func (s Server) researchEvents(w http.ResponseWriter, r *http.Request) {
+	serveResearchEvents(w, r, s.researchReader().Events)
+}
+func serveResearchEvents(w http.ResponseWriter, r *http.Request, readPage researchPage) {
 	after, err := eventCursor(r.Header)
 	if err != nil {
 		researchError(w, err)
 		return
 	}
-	j, id := s.researchReader(), r.PathValue("id")
-	page, err := eventPage(r.Context(), j, id, after)
+	id := r.PathValue("id")
+	page, err := eventPage(r.Context(), readPage, id, after)
 	if err != nil {
 		researchError(w, err)
 		return
@@ -127,7 +136,7 @@ func (s Server) researchEvents(w http.ResponseWriter, r *http.Request) {
 			case <-tick.C:
 			}
 		}
-		page, err = eventPage(r.Context(), j, id, after)
+		page, err = eventPage(r.Context(), readPage, id, after)
 		if err != nil {
 			return
 		}

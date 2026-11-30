@@ -1,6 +1,6 @@
 GO ?= go
 PG_IMAGE = postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
-.PHONY: prepare fmt fmt-check build test-unit test-offline probe-image probe-proposal probe-capacity probe-drawdown probe-sender probe-reconciliation probe-fills probe-cancels probe-stream probe-restore probe-epochs probe-resume probe-indicators test-indicators test-job-contract test-job-lifecycle test-sandbox test-research-tools test-evidence-replay test-single-agent test-research-reports test-dual-agent test-research-approval web-build web-check demo-console check
+.PHONY: prepare fmt fmt-check build test-unit test-offline probe-image probe-proposal probe-capacity probe-drawdown probe-sender probe-reconciliation probe-fills probe-cancels probe-stream probe-restore probe-epochs probe-resume probe-indicators test-indicators test-job-contract test-job-lifecycle test-sandbox test-research-tools test-evidence-replay test-single-agent test-research-reports test-dual-agent test-research-approval test-research-console web-build web-check demo-console check
 
 prepare:
 	npm --prefix web ci --ignore-scripts --no-audit --no-fund
@@ -17,6 +17,9 @@ fmt-check:
 web-build:
 	npm --prefix web run check
 	npm --prefix web run build
+
+test-research-console: build
+	sh scripts/test-offline.sh -run '^TestReplayConsoleResearch'
 
 web-check: build
 	sh scripts/test-offline.sh -run '^TestReplayConsole'

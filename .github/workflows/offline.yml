@@ -26,4 +26,4 @@ jobs:
           GOSUMDB: 'off'
           GOTOOLCHAIN: local
           GOFLAGS: '-race -p=4'
-        run: make test-sandbox test-research-tools test-evidence-replay test-single-agent test-research-reports test-dual-agent test-research-approval
+        run: make test-sandbox test-research-tools test-evidence-replay test-single-agent test-research-reports test-dual-agent test-research-approval test-research-console

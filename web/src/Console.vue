@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import ResearchPanel from './ResearchPanel.vue'
+import { runID } from './research'
 import {
+  ApiError,
   businessError,
   money,
   stateLabel,
@@ -14,10 +17,11 @@ import {
   type Session,
 } from './model'
 
-type Page = 'overview' | 'proposals' | 'orders' | 'risk'
+type Page = 'research' | 'overview' | 'proposals' | 'orders' | 'risk'
 type Confirm = { title: string; detail: string; path: string; data: Params }
 const nav: { id: Page; label: string; icon: string }[] = [
   { id: 'overview', label: '账户概览', icon: '▦' },
+  { id: 'research', label: '研究工作台', icon: '◫' },
   { id: 'proposals', label: '提案审批', icon: '≡' },
   { id: 'orders', label: '订单记录', icon: '⇄' },
   { id: 'risk', label: '风险恢复', icon: '◇' },
@@ -46,6 +50,8 @@ const reduce = ref(false),
   qty = ref(''),
   now = ref(Date.now())
 const last = ref<{ path: string; data: Params; key: string; binding: string }>()
+const researchID = ref(''),
+  researchRefresh = ref(0)
 const currentPage = computed(() => nav.find((n) => n.id === page.value)!.label)
 const halted = computed(() => !!board.value?.account.drawdown?.halt_at)
 const blocked = computed(
@@ -83,15 +89,8 @@ let poll: ReturnType<typeof setInterval>,
   clockOffset = 0,
   sequence = 0
 
-class ApiError extends Error {
-  constructor(
-    readonly code: string,
-    readonly status: number,
-  ) {
-    super(code)
-  }
-}
 async function api<T>(path: string, body?: object): Promise<T> {
+  const requestSession = session.value
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body) {
     headers['Content-Type'] = 'application/json'
@@ -107,7 +106,11 @@ async function api<T>(path: string, body?: object): Promise<T> {
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
     const code = data.error ?? 'HTTP_' + response.status
-    if (response.status === 401 && path != '/api/operator/login') {
+    if (
+      response.status === 401 &&
+      path != '/api/operator/login' &&
+      session.value === requestSession
+    ) {
       session.value = undefined
       board.value = undefined
       card.value = undefined
@@ -135,6 +138,7 @@ async function loadBoard() {
   }
 }
 async function refresh() {
+  researchRefresh.value++
   resetMessages()
   try {
     await loadBoard()
@@ -168,25 +172,63 @@ async function logout() {
     last.value = undefined
     reduce.value = false
     page.value = 'overview'
+    researchID.value = ''
+    route('overview')
     resetMessages()
   } catch (e) {
     report(e)
   }
 }
+function route(next: Page, id = '') {
+  history.replaceState(null, '', '#' + next + (id ? '/' + id : ''))
+}
+function restoreRoute() {
+  const [section, id, extra] = location.hash.slice(1).split('/')
+  if (extra !== undefined || (id && !runID.test(id))) return
+  if (section === 'proposals' && id) {
+    void openCard(id)
+    return
+  }
+  if (section === 'research') {
+    openResearch(id || '')
+    return
+  }
+  if (nav.some((n) => n.id === section)) navigate(section as Page)
+}
+function openResearch(id: string) {
+  researchID.value = id
+  navigate('research')
+}
 function navigate(next: Page) {
   page.value = next
+  route(
+    next,
+    next === 'research'
+      ? researchID.value
+      : next === 'proposals'
+        ? card.value?.payload.proposal_id
+        : '',
+  )
   resetMessages()
   dialog.value = undefined
   reduce.value = false
 }
+let cardRequest = 0
 async function openCard(id: string) {
+  const request = ++cardRequest
+  const scope = binding()
+  route('proposals', id)
+  card.value = undefined
   page.value = 'proposals'
   reduce.value = false
   dialog.value = undefined
   amount.value = ''
   try {
-    card.value = await api<Card>('/api/proposals/' + encodeURIComponent(id))
+    const selected = await api<Card>('/api/proposals/' + encodeURIComponent(id))
+    if (request === cardRequest && scope === binding() && page.value === 'proposals')
+      card.value = selected
   } catch (e) {
+    if (request !== cardRequest || scope !== binding() || page.value !== 'proposals') return
     card.value = undefined
     report(e)
   }
@@ -195,6 +237,7 @@ function binding() {
   return JSON.stringify(session.value?.binding)
 }
 function restorePending() {
+  restoreRoute()
   last.value = undefined
   try {
     const raw = sessionStorage.getItem('fin-pending-action')
@@ -315,8 +358,9 @@ function revise() {
     })
 }
 function openReduce() {
-  navigate('proposals')
+  cardRequest++
   card.value = undefined
+  navigate('proposals')
   reduce.value = true
   price.value = ''
   qty.value = ''
@@ -553,6 +597,19 @@ onUnmounted(() => {
             </p>
           </section>
         </template>
+        <ResearchPanel
+          v-if="page === 'research'"
+          :key="binding()"
+          :run="researchID"
+          :request="api"
+          :refresh="researchRefresh"
+          :observed="board.server_time"
+          :now="now"
+          :blocked="blocked || !!last"
+          @select="openResearch"
+          @open-card="openCard"
+          @orders="navigate('orders')"
+        />
         <template v-if="page === 'proposals'">
           <div class="workgrid">
             <section class="panel proposals">
@@ -633,7 +690,11 @@ onUnmounted(() => {
                 <dt>行情数据时间</dt>
                 <dd>{{ utc(card.preview?.quote_as_of) }}</dd>
                 <dt>研究数据时间</dt>
-                <dd>无（人工提案）</dd>
+                <dd v-if="card.research_run_id">
+                  {{ utc(card.research_as_of) }}
+                  <button @click="openResearch(card.research_run_id)">查看关联研究</button>
+                </dd>
+                <dd v-else>无（人工提案）</dd>
                 <dt>到期时间</dt>
                 <dd>{{ utc(card.payload.expires_at) }}</dd>
                 <dt>有效期</dt>

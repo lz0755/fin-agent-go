@@ -3,6 +3,8 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 
+import { checkStudy } from './research-browser-check.mjs'
+
 const chunks = []
 for await (const chunk of process.stdin) chunks.push(chunk)
 const { origin, token, screenshotDir, scenario } = JSON.parse(Buffer.concat(chunks))
@@ -61,11 +63,14 @@ try {
   await page.getByLabel('操作令牌').fill(token)
   await btn('登录').click()
   await page.getByRole('heading', { name: '账户概览' }).waitFor()
-  assert.equal(await page.locator('.nav-value strong').textContent(), '1,000')
+  if (!scenario.startsWith('study-'))
+    assert.equal(await page.locator('.nav-value strong').textContent(), '1,000')
   const [cookie] = await context.cookies()
   assert.equal(cookie.name, '__Host-fin_operator')
   assert.ok(cookie.httpOnly && cookie.secure && cookie.sameSite === 'Strict')
-  if (scenario === 'drawdown') {
+  if (scenario.startsWith('study-')) {
+    await checkStudy({ page, context, origin, scenario, btn, nav, clickReply, screenshot })
+  } else if (scenario === 'drawdown') {
     await page.getByText('日内亏损已触发熔断，新增买入暂停。', { exact: false }).waitFor()
     await nav('提案审批')
     const denial = await clickReply('载入固定提案', '/api/proposals/fixed', 409)

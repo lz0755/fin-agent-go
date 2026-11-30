@@ -65,9 +65,14 @@ func newApprovalDemo(t *testing.T) approvalDemo {
 }
 func (f approvalDemo) fresh(t *testing.T) {
 	t.Helper()
+	if err := f.observeAt(t.Context(), time.Now().Add(-time.Millisecond).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+}
+func (f approvalDemo) observeAt(ctx context.Context, at int64) error {
 	s := f.data.Account
 	s.Quotes = append([]evidence.Quote{}, s.Quotes...)
-	s.ObservedAt = time.Now().Add(-time.Millisecond).UnixMilli()
+	s.ObservedAt = at
 	s.Balances = capacityBalances("50000", "0.1")
 	s.OpenOrders = []ledger.Order{}
 	for i := range s.Quotes {
@@ -77,9 +82,7 @@ func (f approvalDemo) fresh(t *testing.T) {
 		}
 		q.SourceTime, q.ReceivedAt = s.ObservedAt-1, s.ObservedAt
 	}
-	if err := f.accounts.Record(t.Context(), s, s.ObservedAt, true); err != nil {
-		t.Fatal(err)
-	}
+	return f.accounts.Record(ctx, s, s.ObservedAt, true)
 }
 func (f approvalDemo) cmd(ctx context.Context, args ...string) *exec.Cmd {
 	c := recoveryCommand(ctx, f.dsn, f.cfg, args...)
