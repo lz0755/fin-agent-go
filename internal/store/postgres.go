@@ -60,9 +60,20 @@ func Open(ctx context.Context, dsn string, localOnly bool) (*pgxpool.Pool, error
 
 // Migrate serializes concurrent starters. DDL and its recorded digest commit together.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
-	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+	return migrate(ctx, pool, false)
+}
+
+func migrate(ctx context.Context, db interface {
+	Begin(context.Context) (pgx.Tx, error)
+}, restoring bool) error {
+	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(781350106812)"); err != nil {
 			return err
+		}
+		if !restoring {
+			if err := requireOrdinaryDatabase(ctx, tx); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
 			return err

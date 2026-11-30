@@ -47,7 +47,7 @@ func (p Proposals) RequestReplayCancel(ctx context.Context, b proposal.Binding, 
 	}
 	var out CancelRequest
 	err := pgx.BeginTxFunc(ctx, p.Pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
-		if _, err := lockPortfolio(ctx, tx, b); err != nil {
+		if _, err := lockActionPortfolio(ctx, tx, b); err != nil {
 			return err
 		}
 		var state string

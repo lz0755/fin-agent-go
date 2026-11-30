@@ -27,6 +27,13 @@ until docker exec "$cid" sh -ec 'test "$(cat /proc/1/comm)" = postgres && pg_isr
 done
 docker exec "$cid" createdb -U postgres fixture_exchange
 docker exec -i "$cid" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d fixture_exchange < internal/testutil/fakebroker/schema.sql
+# Use the exact server-matched PostgreSQL clients for real backups. Only the temporary fixture socket is reachable.
+mkdir "$tmpdir/tools"
+for tool in pg_dump pg_restore; do
+    printf '#!/bin/sh\nexec docker exec -i -e PGHOST=/socket -e PGUSER -e PGDATABASE -e PGPORT -e PGSSLMODE %s %s "$@"\n' "$cid" "$tool" > "$tmpdir/tools/$tool"
+    chmod 700 "$tmpdir/tools/$tool"
+done
+export PATH="$tmpdir/tools:$PATH"
 export FIN_FAKE_BROKER_DATABASE_URL="host=$tmpdir/socket dbname=fixture_exchange user=postgres sslmode=disable"
 export FIN_TEST_DATABASE_URL="host=$tmpdir/socket dbname=finagent user=postgres sslmode=disable"
 export FIN_DATABASE_URL="$FIN_TEST_DATABASE_URL"

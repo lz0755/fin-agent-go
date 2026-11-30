@@ -55,6 +55,13 @@ func lockPortfolio(ctx context.Context, tx pgx.Tx, b proposal.Binding) (int64, e
 	return version, err
 }
 
+func lockActionPortfolio(ctx context.Context, tx pgx.Tx, b proposal.Binding) (int64, error) {
+	if err := requireOrdinaryDatabase(ctx, tx); err != nil {
+		return 0, err
+	}
+	return lockPortfolio(ctx, tx, b)
+}
+
 func readHead(ctx context.Context, db rowReader, b proposal.Binding, id string) (ProposalHead, error) {
 	var h ProposalHead
 	var raw []byte
@@ -103,7 +110,7 @@ func auditProposal(ctx context.Context, tx pgx.Tx, v proposal.Version, action st
 func (p Proposals) Create(ctx context.Context, b proposal.Binding, id string, d proposal.Draft, rules proposal.RuleSnapshot) (proposal.Version, error) {
 	var v proposal.Version
 	err := pgx.BeginTxFunc(ctx, p.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		if _, err := lockPortfolio(ctx, tx, b); err != nil {
+		if _, err := lockActionPortfolio(ctx, tx, b); err != nil {
 			return err
 		}
 		var err error
@@ -129,7 +136,7 @@ func (p Proposals) Create(ctx context.Context, b proposal.Binding, id string, d 
 // Every writer locks the active account epoch first, then reads the current head in a new statement.
 func (p Proposals) onSelection(ctx context.Context, b proposal.Binding, ref proposal.Reference, work func(pgx.Tx, ProposalHead, int64) error) error {
 	return pgx.BeginTxFunc(ctx, p.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		portfolio, err := lockPortfolio(ctx, tx, b)
+		portfolio, err := lockActionPortfolio(ctx, tx, b)
 		if err != nil {
 			return err
 		}

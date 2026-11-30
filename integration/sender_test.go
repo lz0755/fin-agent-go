@@ -72,6 +72,11 @@ func newSenderFixtureAt(t *testing.T, side string, script fakebroker.Script, at 
 		qty = "1"
 	}
 	a := newNamedCapacityAccount(t, "s-"+rand.Text(), balances, at)
+	return senderForAccount(t, a, side, qty, script)
+}
+
+func senderForAccount(t *testing.T, a capacityAccount, side, qty string, script fakebroker.Script) senderFixture {
+	t.Helper()
 	p := a.create(t, "send", atPar(side, qty))
 	i, err := p.confirm(t.Context(), a.book)
 	if err != nil {
@@ -86,12 +91,12 @@ func newSenderFixtureAt(t *testing.T, side string, script fakebroker.Script, at 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = book.SetOpeningBalances(t.Context(), balances); err != nil {
+	if err = book.SetOpeningBalances(t.Context(), a.snapshot.Balances); err != nil {
 		t.Fatal(err)
 	}
 	client, socket, _ := listenBook(t, book, scope)
 	clock := new(atomic.Int64)
-	clock.Store(at + 1)
+	clock.Store(a.snapshot.ObservedAt + 1)
 	cfg := store.ReplaySenderConfig{Accounts: a.accounts, RuntimeDir: t.TempDir(), Now: func() time.Time { return time.UnixMilli(clock.Load()) }, Rules: replayRules(a.rules)}
 	return senderFixture{a: a, cfg: cfg, exchange: book, venue: &countedVenue{Client: client}, socket: socket, event: event, intent: i, clock: clock}
 }

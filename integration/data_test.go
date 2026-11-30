@@ -52,7 +52,11 @@ func isolatedPool(t *testing.T) *pgxpool.Pool {
 
 func setup(t *testing.T) (store.Archive, store.Accounts, store.Fixture) {
 	t.Helper()
-	pool := isolatedPool(t)
+	return setupOn(t, isolatedPool(t))
+}
+
+func setupOn(t *testing.T, pool *pgxpool.Pool) (store.Archive, store.Accounts, store.Fixture) {
+	t.Helper()
 	if err := store.Migrate(t.Context(), pool); err != nil {
 		t.Fatal(err)
 	}

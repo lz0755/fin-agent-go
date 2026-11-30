@@ -24,7 +24,7 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
-const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | capture-market | capture-account [--reconciled] | capture-news QUERY"
+const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | capture-market | capture-account [--reconciled] | capture-news QUERY"
 
 func output(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
 
@@ -131,8 +131,11 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if (args[0] == "reconcile-replay" || args[0] == "reconciliation" || args[0] == "fills" || args[0] == "orders" || args[0] == "request-cancel") && c.Mode != config.Replay {
-		return evidence.ErrScope
+	switch args[0] {
+	case "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
+		if c.Mode != config.Replay {
+			return evidence.ErrScope
+		}
 	}
 	root, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -146,6 +149,50 @@ func run() error {
 	a := store.Archive{Pool: pool, Dir: c.SnapshotDir, Mode: c.Mode}
 	accounts := store.Accounts{Pool: pool, Mode: c.Mode, AccountID: c.AccountID}
 	switch {
+	case len(args) == 2 && args[0] == "backup-replay":
+		m, err := a.BackupReplay(root, c.AccountID, args[1])
+		if err != nil {
+			return err
+		}
+		return output(m)
+	case len(args) == 3 && args[0] == "restore-replay":
+		r, err := a.RestoreReplay(root, c.AccountID, args[1], args[2])
+		if r.Required {
+			if e := output(r); e != nil {
+				return e
+			}
+		}
+		return err
+	case len(args) == 2 && args[0] == "recovery-status":
+		state, err := accounts.RecoveryStatus(ctx, args[1])
+		if err != nil {
+			return err
+		}
+		return output(state)
+	case len(args) == 3 && args[0] == "review-restored-replay":
+		state, err := accounts.RestoreStatus(ctx)
+		if err != nil {
+			return err
+		}
+		if state == nil || state.Phase != "ISOLATED" {
+			return store.ErrRestoreIncomplete
+		}
+		reader, err := replayclient.Dial(args[1], broker.Scope{Venue: c.Mode.Venue(), AccountID: c.AccountID, Epoch: state.Epoch})
+		if err != nil {
+			return err
+		}
+		r, err := store.ReviewRestoredReplay(ctx, accounts, args[2], reader)
+		if err != nil {
+			return err
+		}
+		if err = output(r); err != nil {
+			return err
+		}
+		switch r.Check.Result {
+		case "CONSISTENT", "FILLS_RECONCILED", "ORDERS_RECONCILED":
+			return nil
+		}
+		return store.ErrRestoreIncomplete
 	case len(args) == 1 && args[0] == "migrate":
 		return store.Migrate(ctx, pool)
 	case len(args) == 1 && args[0] == "serve":
