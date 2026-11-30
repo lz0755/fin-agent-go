@@ -25,6 +25,8 @@ make demo-console
 
 运行 `make test-performance` 可测量研究时延、订单提交与未知结果恢复时间，并按作业查阅排队、内存及容器回收记录。[测量口径与复现命令](docs/performance.md) · [实测报告](docs/verification/M6-T04.md)
 
+运行 `make test-install-recovery` 可从两个已提交版本重新编译，在独立空库中演练首次启动、旧库升级与同版本共同恢复，并复核 A20、A25。[安装与恢复演练](docs/install-recovery.md)
+
 ## 调用只读研究工具
 
 `bin/fin-agent serve-research-mcp` 提供已收盘 K 线、报价、归档新闻、账户快照和固定指标五个 MCP 工具。研究截止时间、账户和可用快照由服务端绑定。运行 `make test-research-tools` 可通过官方客户端复现历史读取、权限和计算结果。仓库附带可直接用于 24 根 BTCUSDT 回放夹具的绑定文件。[启动示例与工具参数](docs/research-tools.md)
