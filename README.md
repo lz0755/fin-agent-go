@@ -27,6 +27,8 @@ make demo-console
 
 运行 `make test-install-recovery` 可从两个已提交版本重新编译，在独立空库中演练首次启动、旧库升级与同版本共同恢复，并复核 A20、A25。[安装与恢复演练](docs/install-recovery.md)
 
+运行 `make test-bounded-run` 可在 60 秒的回放窗口中观察研究取消、订单断线与部分成交、进程重启和容器回收。窗口参数、委托范围和费用上限在运行前固定。[运行方法与停止条件](docs/bounded-operations.md)
+
 ## 调用只读研究工具
 
 `bin/fin-agent serve-research-mcp` 提供已收盘 K 线、报价、归档新闻、账户快照和固定指标五个 MCP 工具。研究截止时间、账户和可用快照由服务端绑定。运行 `make test-research-tools` 可通过官方客户端复现历史读取、权限和计算结果。仓库附带可直接用于 24 根 BTCUSDT 回放夹具的绑定文件。[启动示例与工具参数](docs/research-tools.md)

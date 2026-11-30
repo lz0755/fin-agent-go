@@ -79,3 +79,12 @@ jobs:
           name: offline-install-recovery
           path: bin/install-recovery-runs/
           if-no-files-found: error
+      - name: Exercise the preregistered operating window and fault limits
+        run: make test-bounded-run
+      - name: Save the bounded operating plan, observations and original events
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-bounded-operations
+          path: bin/bounded-runs/
+          if-no-files-found: warn
