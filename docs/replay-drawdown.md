@@ -46,7 +46,7 @@ bin/fin-agent -config "$CONFIG" epoch-audit "$EPOCH" halts
 
 ## 本机操作 API
 
-`serve-operator SOCKET RUNTIME_DIR` 使用配置中的回环地址、账户和操作者。通过运行环境分别注入 `FIN_API_TOKEN` 与 `FIN_OPERATOR_TOKEN`，两者须不同且各至少 32 字节。只读客户端继续使用原令牌。普通 `serve` 仅开放读取路径。下列操作使用 `Authorization: Bearer <FIN_OPERATOR_TOKEN>`。POST 请求的媒体类型为 `application/json`。请求体中的环境、账号、套接字和目录字段会被拒绝。
+`serve-operator SOCKET RUNTIME_DIR` 使用配置中的回环地址、账户和操作者。通过运行环境分别注入 `FIN_API_TOKEN` 与 `FIN_OPERATOR_TOKEN`，两者须不同且各至少 32 字节。只读客户端继续使用原令牌。普通 `serve` 仅开放读取路径。浏览器可在本机 `/console/` 登录后进入「风险恢复」。命令行客户端调用下列恢复操作时使用 `Authorization: Bearer <FIN_OPERATOR_TOKEN>`。POST 请求的媒体类型为 `application/json`。请求体中的环境、账号、套接字和目录字段会被拒绝。
 
 | HTTP 请求 | 输入或用途 |
 | --- | --- |

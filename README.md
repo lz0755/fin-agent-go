@@ -1,17 +1,26 @@
 # fin-agent-go
 
-单用户 Go 投研与现货模拟盘系统。当前分支可离线查看行情、新闻证据、余额、开放订单和 UTC 日初基线，也可预览固定人工提案，并验证审批、风控、模拟订单发送与故障恢复。阶段验收与外部联调状态见[里程碑](docs/milestones.md)。
+单用户 Go 投研与现货模拟盘系统。当前分支提供本机回放操作台，可查看持仓、修改并审批固定提案、人工限价减仓、撤单及显式恢复熔断。审批与独立模拟交易所均可离线验收。真实模型、新闻录制和 Testnet 联调保留。[里程碑](docs/milestones.md)
+
+## 运行本机操作台
+
+```sh
+make prepare
+make demo-console
+```
+
+在本机打开 `http://127.0.0.1:8080/console/`，用终端提示的私有文件中的令牌登录。演示初始净值为 1,000 USDT，关闭时回收临时账户和数据库。要自动复现浏览器操作，可运行 `make web-check`。[操作手册](docs/operator-console.md) · [离线验收](docs/verification/M2-T06d.md)
 
 ## 从干净环境运行验收
 
-开发环境使用 Linux/amd64、Go 1.27.4、GNU Make、Python 3（含 pip）和支持 BuildKit 的 Docker Engine。运行演示数据库还需 Docker Compose v2。
+开发环境使用 Linux/amd64、Go 1.27.4、Node.js 24、npm、GNU Make、Python 3（含 pip）和支持 BuildKit 的 Docker Engine。浏览器验收需要本机 Chrome 或 Chromium。常驻开发数据库使用 Docker Compose v2。
 
 ```sh
 make prepare
 make check test-offline probe-image
 ```
 
-`prepare` 下载锁定的 Go 模块、PostgreSQL 镜像和按哈希校验的 Python wheels，再构建本机指标镜像。第二条命令编译两个程序，运行测试与 vet，在禁网 PostgreSQL 容器中验证事务，并在新进程恢复研究和账户。独立的十进制估值断言、指标金标准和测试数量会显示在终端。离线验收自行创建和回收临时数据库，日常开发数据库不参与。
+`prepare` 安装锁定的 npm 包，下载 Go 模块、PostgreSQL 镜像和按哈希校验的 Python wheels，再构建本机指标镜像。第二条命令编译前端和 Go 程序，运行测试与 vet，在禁网 PostgreSQL 容器中验证事务，并在新进程恢复研究和账户。独立的十进制估值断言、指标金标准和测试数量会显示在终端。离线验收自行创建和回收临时数据库，日常开发数据库不参与。
 
 `make test-offline` 还会建立独立的模拟交易所账本，运行受理后断连、进程终止、延迟查单、部分成交和已成交 ID 再用的样例。[Broker 契约](docs/broker-contract.md)
 

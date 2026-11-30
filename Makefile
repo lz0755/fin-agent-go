@@ -1,19 +1,30 @@
 GO ?= go
 PG_IMAGE = postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
-.PHONY: prepare fmt fmt-check build test-unit test-offline probe-image probe-proposal probe-capacity probe-drawdown probe-sender probe-reconciliation probe-fills probe-cancels probe-stream probe-restore probe-epochs probe-resume check
+.PHONY: prepare fmt fmt-check build test-unit test-offline probe-image probe-proposal probe-capacity probe-drawdown probe-sender probe-reconciliation probe-fills probe-cancels probe-stream probe-restore probe-epochs probe-resume web-build web-check demo-console check
 
 prepare:
+	npm --prefix web ci --ignore-scripts --no-audit --no-fund
 	$(GO) mod download all
 	docker pull $(PG_IMAGE)
 	sh scripts/prepare-image.sh
 
 fmt:
-	gofmt -w cmd internal integration migrations/migrations.go
+	gofmt -w cmd internal integration migrations/migrations.go web/assets.go
 
 fmt-check:
-	@test -z "$$(gofmt -l cmd internal integration migrations/migrations.go)" || (gofmt -l cmd internal integration migrations/migrations.go && exit 1)
+	@test -z "$$(gofmt -l cmd internal integration migrations/migrations.go web/assets.go)" || (gofmt -l cmd internal integration migrations/migrations.go web/assets.go && exit 1)
 
-build:
+web-build:
+	npm --prefix web run check
+	npm --prefix web run build
+
+web-check: build
+	sh scripts/test-offline.sh -run '^TestReplayConsole'
+
+demo-console: build
+	sh scripts/demo-console.sh
+
+build: web-build
 	mkdir -p bin
 	$(GO) build -mod=readonly -o bin/ ./cmd/...
 

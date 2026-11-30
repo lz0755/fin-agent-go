@@ -46,7 +46,7 @@ func (p Proposals) RequestReplayCancel(ctx context.Context, b proposal.Binding, 
 		return CancelRequest{}, err
 	}
 	var out CancelRequest
-	err := pgx.BeginTxFunc(ctx, p.Pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+	err := p.transaction(ctx, func(tx pgx.Tx) error {
 		if _, err := lockActionPortfolio(ctx, tx, b); err != nil {
 			return err
 		}
