@@ -25,6 +25,9 @@ until docker exec "$cid" sh -ec 'test "$(cat /proc/1/comm)" = postgres && pg_isr
     if [ "$count" -ge 60 ]; then docker logs --tail 12 "$cid"; exit 1; fi
     sleep 1
 done
+docker exec "$cid" createdb -U postgres fixture_exchange
+docker exec -i "$cid" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d fixture_exchange < internal/testutil/fakebroker/schema.sql
+export FIN_FAKE_BROKER_DATABASE_URL="host=$tmpdir/socket dbname=fixture_exchange user=postgres sslmode=disable"
 export FIN_TEST_DATABASE_URL="host=$tmpdir/socket dbname=finagent user=postgres sslmode=disable"
 export FIN_DATABASE_URL="$FIN_TEST_DATABASE_URL"
 export GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off

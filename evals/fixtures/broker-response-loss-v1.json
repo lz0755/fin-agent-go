@@ -1,0 +1,6 @@
+{
+  "submits": [
+    {"reply": "drop_after_accept", "hidden_lookups": 1}
+  ],
+  "cancels": ["drop_after_accept"]
+}

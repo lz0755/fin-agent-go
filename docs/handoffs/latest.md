@@ -1,9 +1,9 @@
-# M0、M1 首阶段交接
+# M2-T01 离线夹具交接
 
-当前可在 Go 1.27.4 上运行本机回放。构建和测试入口是 `make prepare` 与 `make check test-offline probe-image`。运行自己的开发数据库和 API 见 [README](../../README.md)。数据和账户写入都由本机命令发起；HTTP 入口为只读。
+Go 1.27.4 的首批底座已在 M0、M1 验证。新工作包提供 `broker.Orders` 契约和单账户周期的 FakeBroker。测试通过私有 Unix socket 访问服务，模拟交易所在独立 PostgreSQL 数据库中保留订单、成交、脚本进度和接收次数。业务程序、研究工具、配置样例均没有接入新的提交入口。[Broker 契约](../broker-contract.md)
 
-M0 验证了 Eino 并发图、ADK 恢复、官方 MCP、OpenAI 兼容适配器的固定 HTTP 响应和受限镜像。M1 验证了 A15 的收盘边界、A20 的快照缺失、A26 的多资产与日内重启。迁移和账户行锁在 PostgreSQL 17.6 上执行。重复导入、证据内容更新、哈希损坏和同一时点的冲突快照均有断言。[M0 验证](../verification/M0.md) · [M1 验证](../verification/M1.md)
+复现命令为 `make prepare` 及 `make check test-offline probe-image`。冻结脚本把第一次已受理的提交回包丢弃，第一轮查单暂不可见。提交探针被 SIGKILL 后又出现 0.25 的外部成交，新进程在两次查单后读到了同一外部订单和成交，主动提交数为 0。另一个样例用相同 ClientOrderID 得到两个不同外部订单号。[M2 验证](../verification/M2.md)
 
-本次没有真实模型、签名 Testnet 账户、付费新闻或委托结果。真实世界新闻与行情的连续时点样本尚未积累。完整 M0、M1 Gate 保留 BLOCKED；M2 至 M7 保留 NOT_RUN。账户、模型和预算均无须粘贴到仓库或聊天。
+M0、M1 完整 Gate 继续保留 BLOCKED。M2-T01 离线工作包为 DONE，Gate M2 为 NOT_RUN。业务审批、发送屏障、余额和敞口预留、对账及旧备份隔离需要按 M2-T02 至 T06 实施。M3–M7 完整 Gate 仍为 NOT_RUN。[里程碑](../milestones.md)
 
-最小待验任务是 M0-T02 的真实模型协议及费用核验，以及 M0-T03 的只读 Testnet 核对。项目负责人开放对应条件后可分别执行，记录版本、时钟、原始错误分类与费用。在继续离线开发的情形，下一份独立工作包可准备 M2-T01 的 FakeBroker 故障夹具，保留跨进程外部效果和已成交 ClientOrderID 可再次受理的样本。进入交易实现仍按[里程碑](../milestones.md)的前置 Gate 判断。
+真实模型、签名 Testnet 账户、付费新闻与委托仍待项目负责人开放对应条件。离线下一份独立输入可准备 M2-T02 的规范化审批载荷、哈希和过期边界夹具。完整交易实现遵循 M1 的进入条件。此前的数据底座与运行证据见 [M0](../verification/M0.md) 和 [M1](../verification/M1.md)。
