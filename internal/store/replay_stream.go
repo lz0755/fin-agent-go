@@ -154,12 +154,12 @@ func (s *ReplaySender) streamStatus(ctx context.Context, state, reason string, r
 		if err := s.quarantine(ctx, tx, at, fault); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO replay_stream_status(epoch,state,reason,observed_at,connections,failures,retry_after_ms,ready_cursor)
-            VALUES($1,$2,$3,$4,($2='CONNECTED')::int,($2 IN ('DISCONNECTED','QUARANTINED'))::int,$5,$6)
-            ON CONFLICT(epoch) DO UPDATE SET state=EXCLUDED.state,reason=EXCLUDED.reason,observed_at=EXCLUDED.observed_at,
+		_, err := tx.Exec(ctx, `INSERT INTO replay_stream_status(epoch,state,reason,observed_at,connections,failures,retry_after_ms,ready_cursor,worker_instance)
+            VALUES($1,$2,$3,$4,($2='CONNECTED')::int,($2 IN ('DISCONNECTED','QUARANTINED'))::int,$5,$6,$7)
+            ON CONFLICT(epoch) DO UPDATE SET worker_instance=EXCLUDED.worker_instance,state=EXCLUDED.state,reason=EXCLUDED.reason,observed_at=EXCLUDED.observed_at,
             connections=replay_stream_status.connections+EXCLUDED.connections,failures=replay_stream_status.failures+EXCLUDED.failures,
             retry_after_ms=EXCLUDED.retry_after_ms,ready_cursor=COALESCE(EXCLUDED.ready_cursor,replay_stream_status.ready_cursor)`,
-			s.scope.Epoch, state, reason, at, retry.Milliseconds(), ready)
+			s.scope.Epoch, state, reason, at, retry.Milliseconds(), ready, s.streamInstance)
 		if err != nil || state == "STOPPED" {
 			return err
 		}
@@ -169,6 +169,31 @@ func (s *ReplaySender) streamStatus(ctx context.Context, state, reason string, r
 		s.startup = StartupCheck{CheckedAt: at, Result: "ACCOUNT_RECHECK_REQUIRED"}
 	}
 	return err
+}
+
+// Keep the last diagnostic accurate if pgx closed the pinned session while stopping an in-flight query.
+func (s *ReplaySender) stopStream(ctx context.Context) error {
+	if err := s.streamStatus(ctx, "STOPPED", "WORKER_STOPPED", 0, nil, nil); err == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.checkRuntime(); err != nil {
+		return err
+	}
+	if s.pool == nil {
+		return ErrSenderStopped
+	}
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := requireOrdinaryDatabase(ctx, tx); err != nil {
+			return err
+		}
+		// This can only update the diagnostic written by this worker. It never reacquires a send claim.
+		_, err := tx.Exec(ctx, `UPDATE replay_stream_status st SET state='STOPPED',reason='WORKER_STOPPED',observed_at=$3,retry_after_ms=0
+			FROM account_epochs e WHERE e.epoch=st.epoch AND e.active AND e.account_id=$4 AND e.mode='replay'
+			AND st.epoch=$1 AND st.worker_instance=$2`, s.scope.Epoch, s.streamInstance, s.now().UnixMilli(), s.scope.AccountID)
+		return err
+	})
 }
 
 // A live frame can overlap independently recovered history. Verify overlapping payloads against the

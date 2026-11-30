@@ -46,4 +46,6 @@
 | `capture-account --reconciled` | 在操作者核对后，为缺少有效日初数据的当天建立一次基线 |
 | `capture-news QUERY` | 用 `FIN_TAVILY_KEY` 向固定 Tavily 搜索端点发起一次 basic 请求，保存本次真实接收时刻和原始字节 |
 
+在 replay 账户完成一次换期后，余额观察绑定独立交易所的账户、周期和开户回执。可用 `import-replay-quotes FILE` 录入 JSON 数组，每项包含 `symbol`、`venue`、`bid`、`ask`、`bid_qty`、`ask_qty`、`source_time`、`received_at`。金额为十进制字符串，时间为 Unix 毫秒。搭配 `observe-replay SOCKET` 可记录同源账户的新快照。旧的未绑定账户文件不能覆盖新周期。[换期与历史查询](replay-epochs.md)
+
 Testnet 和新闻客户端拒绝重定向。查询失败保留限流、鉴权、时钟偏差、服务不可用等原因。A 层协议验证只说明本地实现对冻结输入的行为。真实账户只读核验、真实新闻录制及模型费用核验均待执行。

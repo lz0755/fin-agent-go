@@ -44,10 +44,10 @@ func (a Archive) Import(ctx context.Context, accounts Accounts, f Fixture) (Impo
 	if err != nil {
 		return out, err
 	}
-	if err = a.SaveQuotes(ctx, f.Account.Quotes, f.AsOf); err != nil {
-		return out, err
+	if len(f.Account.Quotes) == 0 {
+		return out, evidence.ErrInvalid
 	}
-	if err = accounts.Record(ctx, f.Account, f.AsOf, false); err != nil {
+	if err = accounts.record(ctx, 0, f.Account, f.AsOf, false, f.Account.Quotes); err != nil {
 		return out, err
 	}
 	return ImportResult{Dataset: d.ID, News: news.ID}, nil

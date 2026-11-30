@@ -40,7 +40,7 @@ func (s *ReplaySender) lookup(ctx context.Context, eventID int64) (Intent, error
 
 // RunReconciliation services due reads and escalation deadlines until shutdown. A broker
 // read failure is saved on its intent. An ownership or persistence failure stops the loop.
-func (s *ReplaySender) RunReconciliation(ctx context.Context) error {
+func (s *ReplaySender) RunReconciliation(ctx context.Context) (result error) {
 	s.mu.Lock()
 	if s.running {
 		s.mu.Unlock()
@@ -58,7 +58,9 @@ func (s *ReplaySender) RunReconciliation(ctx context.Context) error {
 			if ctx.Err() != nil {
 				save, done := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 				defer done()
-				_ = s.streamStatus(save, "STOPPED", "WORKER_STOPPED", 0, nil, nil)
+				if err := s.stopStream(save); err != nil && (result == nil || errors.Is(result, context.Canceled)) {
+					result = err
+				}
 			}
 		}()
 	}

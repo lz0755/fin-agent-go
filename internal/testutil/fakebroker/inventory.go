@@ -18,7 +18,7 @@ func (b *Book) SetOpeningBalances(ctx context.Context, balances []ledger.Balance
 		return err
 	}
 	return b.change(ctx, func(s *state) error {
-		if s.SubmitReceipts != 0 {
+		if s.SubmitReceipts != 0 || s.OpenedBy != nil {
 			return evidence.ErrConflict
 		}
 		s.OpeningBalances = append([]ledger.Balance{}, balances...)
@@ -51,6 +51,7 @@ func (b *Book) inventory(ctx context.Context) (broker.ReplayInventory, error) {
 	if err != nil {
 		return result, err
 	}
+	result.OpenedBy, result.RetiredBy = s.OpenedBy, s.RetiredBy
 	free, locked, err := openingFunds(s.OpeningBalances)
 	if err != nil {
 		return result, err
