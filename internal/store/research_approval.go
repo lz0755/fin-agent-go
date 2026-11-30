@@ -45,25 +45,24 @@ func (r RiskResumer) WithResearchReview(ctx context.Context, fn func(pgx.Tx, pro
 	})
 }
 
-// CreateResearchProposal selects a fresh quote and stages the initial terms. The caller
-// saves the precheck after the checkpoint, before committing the surrounding transaction.
-func (p Proposals) CreateResearchProposal(ctx context.Context, b proposal.Binding, runID, symbol, side, amount string) (proposal.Version, error) {
-	var empty proposal.Version
-	if p.tx == nil || !config.ValidIdentifier(runID) || (side != "BUY" && side != "SELL") {
-		return empty, evidence.ErrInvalid
+// CreateResearchProposal stages the terms and their research pause together. Recheck
+// the locked account against current prices after the pause is written, before publishing.
+func (p Proposals) CreateResearchProposal(ctx context.Context, b proposal.Binding, runID, symbol, side, amount string, pause func(proposal.Version) error) error {
+	if p.tx == nil || pause == nil || !config.ValidIdentifier(runID) || (side != "BUY" && side != "SELL") {
+		return evidence.ErrInvalid
 	}
 	var raw []byte
 	var at int64
 	err := p.tx.QueryRow(ctx, `SELECT payload,observed_at FROM account_snapshots WHERE mode=$1 AND account_id=$2 AND epoch=$3 ORDER BY observed_at DESC LIMIT 1`, b.Environment, b.AccountID, b.Epoch).Scan(&raw, &at)
 	if err != nil {
-		return empty, err
+		return err
 	}
 	snap, err := resumeSnapshot(raw, at)
 	if err != nil {
-		return empty, err
+		return err
 	}
 	if _, err = checkResumePrices(ctx, p.tx, snap, p.nowMillis()); err != nil {
-		return empty, err
+		return err
 	}
 	draft := proposal.Draft{Symbol: symbol, Side: side, QuoteAmount: amount}
 	for _, q := range snap.Quotes {
@@ -76,26 +75,27 @@ func (p Proposals) CreateResearchProposal(ctx context.Context, b proposal.Bindin
 		}
 	}
 	if draft.LimitPrice == "" {
-		return empty, evidence.ErrMissing
+		return evidence.ErrMissing
 	}
 	rules, err := proposal.ReplayRules(symbol)
 	if err != nil {
-		return empty, err
+		return err
 	}
 	v, err := p.Create(ctx, b, "p-"+rand.Text(), draft, rules)
 	if err != nil {
-		return empty, err
+		return err
 	}
-	_, err = p.tx.Exec(ctx, "UPDATE proposal_heads SET research_run_id=$2 WHERE proposal_id=$1", v.Payload.ProposalID, runID)
-	return v, err
-}
-
-// SaveResearchPreview makes the fresh business precheck the last write before commit.
-func (p Proposals) SaveResearchPreview(ctx context.Context, v proposal.Version) error {
-	if p.tx == nil {
-		return evidence.ErrInvalid
+	if _, err = p.tx.Exec(ctx, "UPDATE proposal_heads SET research_run_id=$2 WHERE proposal_id=$1", v.Payload.ProposalID, runID); err != nil {
+		return err
 	}
-	return saveProposalPreview(ctx, p.tx, v, p.nowMillis())
+	if err = pause(v); err != nil {
+		return err
+	}
+	checkedAt := p.nowMillis()
+	if _, err = checkResumePrices(ctx, p.tx, snap, checkedAt); err != nil {
+		return err
+	}
+	return saveProposalPreview(ctx, p.tx, v, checkedAt)
 }
 
 func ReadResearchHandoff(ctx context.Context, tx pgx.Tx, b proposal.Binding, id string, byRun bool) (ResearchHandoff, error) {

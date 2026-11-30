@@ -50,34 +50,34 @@ func (w ApprovalWorkflow) Prepare(ctx context.Context, runID, requested string) 
 		if err != nil {
 			return err
 		}
-		v, err := book.CreateResearchProposal(ctx, b, runID, report.Spec.Scope.Symbol, report.Decision.Action, amount.String())
-		if err != nil {
-			return err
-		}
-		saved, err := savedApproval(report, hash, v.Reference(), b)
-		if err != nil {
-			return err
-		}
-		cp := approvalCheckpoint{tx: tx, key: rand.Text()}
-		interrupt, err := interruptApproval(ctx, &cp, saved)
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO research_approval_handoffs(run_id,proposal_id,initial_version,initial_hash,report_hash,requested_usdt,workflow_version,checkpoint_id,interrupt_id,checkpoint_hash)
-            VALUES($1,$2,$3,$4,$5,$6::text::numeric,$7,$8,$9,$10)`, runID, v.Payload.ProposalID, v.Payload.Version, v.PayloadHash, hash, amount.String(), approvalWorkflow, cp.key, interrupt, cp.hash)
+		err = book.CreateResearchProposal(ctx, b, runID, report.Spec.Scope.Symbol, report.Decision.Action, amount.String(), func(v proposal.Version) error {
+			return saveResearchPause(ctx, tx, report, hash, amount.String(), v)
+		})
 		if err != nil {
 			return err
 		}
 		result, err = store.ReadResearchHandoff(ctx, tx, b, runID, true)
-		if err != nil {
-			return err
-		}
-		return book.SaveResearchPreview(ctx, v)
+		return err
 	})
 	if err != nil {
 		return store.ResearchHandoff{}, err
 	}
 	return result, nil
+}
+
+func saveResearchPause(ctx context.Context, tx pgx.Tx, report record.Report, hash, amount string, v proposal.Version) error {
+	saved, err := savedApproval(report, hash, v.Reference(), v.Payload.Binding)
+	if err != nil {
+		return err
+	}
+	cp := approvalCheckpoint{tx: tx, key: rand.Text()}
+	interrupt, err := interruptApproval(ctx, &cp, saved)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO research_approval_handoffs(run_id,proposal_id,initial_version,initial_hash,report_hash,requested_usdt,workflow_version,checkpoint_id,interrupt_id,checkpoint_hash)
+            VALUES($1,$2,$3,$4,$5,$6::text::numeric,$7,$8,$9,$10)`, report.ID, v.Payload.ProposalID, v.Payload.Version, v.PayloadHash, hash, amount, approvalWorkflow, cp.key, interrupt, cp.hash)
+	return err
 }
 
 func (w ApprovalWorkflow) resolution(link store.ResearchHandoff) string {

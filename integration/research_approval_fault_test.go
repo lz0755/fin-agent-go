@@ -21,7 +21,7 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
-// Pause the actual worker on its last write, after ADK persisted or consumed
+// Pause the actual worker on the handoff write, after ADK persisted or consumed
 // the checkpoint. Killing the process here tests both sides of the transaction.
 func (f approvalDemo) killAtHandoff(t *testing.T, statement string, args ...string) {
 	t.Helper()
@@ -61,6 +61,7 @@ func (f approvalDemo) blockHandoff(t *testing.T) pgx.Tx {
 	}
 	return gate
 }
+
 func (f approvalDemo) waitHandoffWrite(t *testing.T, statement string) {
 	t.Helper()
 	ctx := t.Context()
@@ -79,9 +80,9 @@ func (f approvalDemo) waitHandoffWrite(t *testing.T, statement string) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-
 }
-func (f approvalDemo) staleWhilePreparing(t *testing.T, id string) {
+
+func (f approvalDemo) staleWhilePreparing(t *testing.T, id string, replaceQuote bool) {
 	t.Helper()
 	f.fresh(t)
 	ctx := t.Context()
@@ -93,12 +94,28 @@ func (f approvalDemo) staleWhilePreparing(t *testing.T, id string) {
 	done := make(chan error, 1)
 	go func() { _, err := w.Prepare(ctx, id, "60"); done <- err }()
 	f.waitHandoffWrite(t, "INSERT INTO research_approval_handoffs")
-	clock.Add(evidence.FreshMillis + 1)
+	want := store.ResumeIssue("ACCOUNT_NOT_FRESH")
+	if replaceQuote {
+		q := f.data.Account.Quotes[0]
+		if q.Symbol != "BTCUSDT" {
+			t.Fatal(q)
+		}
+		now := time.Now().UnixMilli()
+		q.Bid, q.Ask = "60099", "60101"
+		q.SourceTime, q.ReceivedAt = now, now
+		if err := f.archive.SaveQuotes(ctx, []evidence.Quote{q}, now); err != nil {
+			t.Fatal(err)
+		}
+		clock.Store(now)
+		want = store.ResumeIssue("ACCOUNT_PREDATES_QUOTE")
+	} else {
+		clock.Add(evidence.FreshMillis + 1)
+	}
 	if err := gate.Rollback(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-done; !errors.Is(err, evidence.ErrStale) {
-		t.Fatal("expected stale observations at commit", err)
+	if err := <-done; !errors.Is(err, want) {
+		t.Fatalf("publishing stale terms returned %v, want %v", err, want)
 	}
 	f.counts(t, [7]int{})
 }
@@ -112,7 +129,8 @@ func TestResearchApprovalFixedRecovery(t *testing.T) {
 	f.eligible(t, id, filepath.Join(dir, "executor.sock"), "SELL")
 	service.stop(t, false)
 	prepare := []string{"prepare-research-approval", id, "60", f.runtime}
-	f.staleWhilePreparing(t, id)
+	t.Run("age", func(t *testing.T) { f.staleWhilePreparing(t, id, false) })
+	t.Run("replacement-quote", func(t *testing.T) { f.staleWhilePreparing(t, id, true) })
 	f.fresh(t)
 	f.killAtHandoff(t, "INSERT INTO research_approval_handoffs", prepare...)
 	f.counts(t, [7]int{})
@@ -130,7 +148,7 @@ func TestResearchApprovalFixedRecovery(t *testing.T) {
 	url := "/api/proposals/" + h.Initial.ProposalID
 	var card store.ProposalCard
 	client.check(t, "GET", url, nil, 200, &card)
-	if card.Payload.Side != "SELL" || card.Payload.LimitPrice != f.data.Account.Quotes[0].Bid {
+	if card.Payload.Side != "SELL" || card.Payload.LimitPrice != businessBid || card.Payload.Quantity != "0.00075" {
 		t.Fatal(card.Payload)
 	}
 	action := store.ConsoleAction{Key: "reject", Number: 1, Hash: h.Initial.PayloadHash}
@@ -203,7 +221,7 @@ func TestResearchApprovalFixedRecovery(t *testing.T) {
 	if err != nil || stats.SubmitReceipts != 0 || stats.ExternalOrders != 0 {
 		t.Fatal(stats, err)
 	}
-	t.Log("side=SELL stale_at_publish_rollback=true kill_after_checkpoint_rollback=true kill_after_ADK_resume_rollback=true retry_resolution=REJECTED quarantined_evidence_blocks_approval=true corrupted_checkpoint_rejected=true prepares=1 approvals=0 intents=0 holds=0 external_orders=0")
+	t.Log("side=SELL current_bid=60049 quantity=0.00075 stale_at_publish_rollback=true changed_quote_at_publish_rollback=true kill_after_checkpoint_rollback=true kill_after_ADK_resume_rollback=true retry_resolution=REJECTED quarantined_evidence_blocks_approval=true corrupted_checkpoint_rejected=true prepares=1 approvals=0 intents=0 holds=0 external_orders=0")
 }
 
 func TestResearchApprovalFixedExpiry(t *testing.T) {

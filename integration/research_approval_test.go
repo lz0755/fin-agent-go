@@ -24,6 +24,11 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/testutil/fakebroker"
 )
 
+const (
+	businessBid = "60049"
+	businessAsk = "60051"
+)
+
 type approvalDemo struct {
 	researchFixture
 	runtime, socket string
@@ -67,6 +72,9 @@ func (f approvalDemo) fresh(t *testing.T) {
 	s.OpenOrders = []ledger.Order{}
 	for i := range s.Quotes {
 		q := &s.Quotes[i]
+		if q.Symbol == "BTCUSDT" {
+			q.Bid, q.Ask = businessBid, businessAsk
+		}
 		q.SourceTime, q.ReceivedAt = s.ObservedAt-1, s.ObservedAt
 	}
 	if err := f.accounts.Record(t.Context(), s, s.ObservedAt, true); err != nil {
@@ -198,14 +206,15 @@ func TestResearchApprovalFixedLifecycle(t *testing.T) {
 	}
 	var card store.ProposalCard
 	c.check(t, "GET", url, nil, 200, &card)
-	if card.Payload.Side != "BUY" || card.Preview == nil || card.Reference() != link.Initial {
+	if card.Payload.Side != "BUY" || card.Payload.LimitPrice != businessAsk || card.Payload.Quantity != "0.001" || card.Preview == nil || card.Reference() != link.Initial {
 		t.Fatal(card)
 	}
 	f.fresh(t)
 	c.check(t, "POST", url+"/revisions", store.ConsoleAction{Key: "revise", Number: 1, Hash: link.Initial.PayloadHash, Amount: "60"}, 200, nil)
 	f.cli(t, proposal.ErrReference.Error(), "resume-research-approval", pid, "1", f.runtime)
 	c.check(t, "GET", url, nil, 200, &card)
-	if card.Payload.Version != 2 || card.PayloadHash == link.Initial.PayloadHash {
+	gross, err := card.Payload.GrossNotional()
+	if err != nil || card.Payload.Version != 2 || card.PayloadHash == link.Initial.PayloadHash || card.Payload.Quantity != "0.00075" || gross != "45.03825" {
 		t.Fatal(card)
 	}
 	f.fresh(t)
@@ -263,5 +272,5 @@ func TestResearchApprovalFixedLifecycle(t *testing.T) {
 		t.Fatal(stats, err)
 	}
 	f.counts(t, [7]int{1, 1, 1, 1, 1, 1, 1})
-	t.Logf("concurrent_prepares=6 proposal_versions=2 workflow_checkpoints=1 concurrent_resumes=6 state=%s intent=%s active_submits=%d receipts=%d external_orders=%d intents=1 reservations=1", resumed.Resolution, resumed.Intent.State, f.venue.submits.Load(), stats.SubmitReceipts, stats.ExternalOrders)
+	t.Logf("concurrent_prepares=6 side=BUY current_ask=60051 v2_quantity=0.00075 v2_gross_usdt=45.03825 proposal_versions=2 workflow_checkpoints=1 concurrent_resumes=6 state=%s intent=%s active_submits=%d receipts=%d external_orders=%d intents=1 reservations=1", resumed.Resolution, resumed.Intent.State, f.venue.submits.Load(), stats.SubmitReceipts, stats.ExternalOrders)
 }
