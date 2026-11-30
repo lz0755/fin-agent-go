@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/lz0755/fin-agent-go/internal/research"
@@ -13,6 +15,16 @@ import (
 
 func run() error {
 	args := os.Args[1:]
+	if len(args) > 0 && args[0] == "compute-indicators" {
+		if len(args) != 3 {
+			return fmt.Errorf("usage: capability compute-indicators CONFIG DATASET_ID")
+		}
+		root, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		ctx, cancel := context.WithTimeout(root, 30*time.Second)
+		defer cancel()
+		return probeIndicators(ctx, args[1], args[2], os.Stdout)
+	}
 	if len(args) > 0 && args[0] == "preview-proposal" {
 		if len(args) != 2 {
 			return fmt.Errorf("usage: capability preview-proposal FIXTURE.json")
