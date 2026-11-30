@@ -161,9 +161,11 @@ func (p Proposals) Confirm(ctx context.Context, b proposal.Binding, ref proposal
 		}
 		// Quote-only snapshots can advance the observation time without changing the portfolio version.
 		var latestAccount int64
-		if err := tx.QueryRow(ctx, `SELECT observed_at FROM account_snapshots
-			WHERE mode=$1 AND account_id=$2 AND epoch=$3 ORDER BY observed_at DESC LIMIT 1`,
-			b.Environment, b.AccountID, b.Epoch).Scan(&latestAccount); err != nil {
+		var protection risk.Drawdown
+		if err := tx.QueryRow(ctx, `SELECT s.observed_at,`+drawdownColumns+` FROM account_risk_observations s
+			WHERE s.mode=$1 AND s.account_id=$2 AND s.epoch=$3 ORDER BY s.observed_at DESC LIMIT 1`,
+			b.Environment, b.AccountID, b.Epoch).Scan(&latestAccount, &protection.BaselineAt, &protection.BaselineNAV,
+			&protection.HaltAt, &protection.HaltBaselineAt, &protection.HaltBaselineNAV, &protection.HaltNAV); err != nil {
 			return err
 		}
 		finalAt := p.nowMillis()
@@ -178,6 +180,9 @@ func (p Proposals) Confirm(ctx context.Context, b proposal.Binding, ref proposal
 		}
 		if reviewed.AccountAsOf != latestAccount {
 			return evidence.ErrStale
+		}
+		if err := reviewed.applyReplayDrawdown(protection, h.Version.Payload.Side, finalAt); err != nil {
+			return err
 		}
 		if reviewed.capacity != nil && reviewed.capacity.Reason != risk.Allow {
 			// Commit only this negative decision. Return its business reason after COMMIT succeeds.
