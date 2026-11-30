@@ -25,6 +25,8 @@ make check test-offline probe-image
 
 运行 `make probe-reconciliation` 可复现未决订单的退避查单、超过 60 秒的人工核对提示以及真实命令行进程重启。已有回放账本可用 `bin/fin-agent reconciliation` 或 `GET /api/reconciliation` 查看未决数量、预留、上次结果和下次查询时间。[运行说明](docs/replay-reconciliation.md) · [验收记录](docs/verification/M2-T04b.md)
 
+运行 `make probe-fills` 可复现部分成交的预留变化、同号成交去重及停机恢复。用 `bin/fin-agent fills` 或 `GET /api/fills` 可查看回放账户的逐笔成交、实际费用、各资产净变动和剩余预留。[成交账本](docs/replay-fills.md) · [验收记录](docs/verification/M2-T05a.md)
+
 ## 预览订单提案
 
 ```sh

@@ -79,6 +79,7 @@ func (b *Book) inventory(ctx context.Context) (broker.ReplayInventory, error) {
 	for _, entry := range s.Orders {
 		o := entry.Order
 		if !live(o) {
+			result.ClosedOrders = append(result.ClosedOrders, o)
 			continue
 		}
 		q, e1 := evidence.ParseAmount(o.Quantity, false)

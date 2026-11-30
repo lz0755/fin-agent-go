@@ -27,12 +27,14 @@ func reviewReplayCapacity(ctx context.Context, db RiskReader, v proposal.Version
 	if err != nil || v.Payload.Side != "BUY" || r.capacity.Reason != risk.Allow {
 		return r, err
 	}
-	err = db.QueryRow(ctx, `SELECT check_id,result FROM replay_startup_checks
-	    WHERE epoch=$1 ORDER BY check_id DESC LIMIT 1`, v.Payload.Epoch).Scan(&r.capacity.StartupCheckID, &r.capacity.StartupResult)
+	var check StartupCheck
+	err = db.QueryRow(ctx, `SELECT check_id,result,snapshot_at FROM replay_startup_checks
+	    WHERE epoch=$1 ORDER BY check_id DESC LIMIT 1`, v.Payload.Epoch).Scan(&r.capacity.StartupCheckID, &check.Result, &check.SnapshotAt)
+	r.capacity.StartupResult = check.Result
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, nil
 	}
-	if err == nil && r.capacity.StartupResult != "CONSISTENT" {
+	if err == nil && !check.allows("BUY", r.AccountAsOf) {
 		r.capacity.Reason = risk.ReconciliationRequired
 	}
 	return r, err
@@ -89,7 +91,9 @@ func readRiskHolds(ctx context.Context, db RiskReader, b proposal.Binding, ownIn
 		JOIN order_intents i USING(approval_id)
 		LEFT JOIN reservations r USING(intent_id) LEFT JOIN intent_order_mappings m USING(intent_id)
 		WHERE h.mode=$1 AND h.account_id=$2 AND h.epoch=$3 AND i.intent_id<>$4
-		AND (r.intent_id IS NOT NULL OR i.state IN ('READY','DISPATCHING','SUBMISSION_UNKNOWN','ACKNOWLEDGED'))
+		AND (r.intent_id IS NOT NULL OR i.state IN ('READY','DISPATCHING','SUBMISSION_UNKNOWN') OR
+		    (i.state='ACKNOWLEDGED' AND NOT EXISTS (SELECT 1 FROM replay_fill_settlements f
+		        WHERE f.intent_id=i.intent_id AND f.settled_quantity=f.original_quantity)))
 		ORDER BY i.intent_id`, b.Environment, b.AccountID, b.Epoch, ownIntent)
 	if err != nil {
 		return nil, err

@@ -244,8 +244,21 @@ func (b *Book) cancel(ctx context.Context, ref broker.OrderRef) (broker.External
 
 // Fill is a fixture control, available only to the test owner.
 func (b *Book) Fill(ctx context.Context, ref broker.OrderRef, quantity, price string) (broker.Fill, error) {
+	return b.fill(ctx, ref, quantity, price, "0", "USDT", 0)
+}
+
+// FillAt supplies an explicit exchange timestamp and commission for settlement scenarios.
+func (b *Book) FillAt(ctx context.Context, ref broker.OrderRef, quantity, price, commission, asset string, at int64) (broker.Fill, error) {
+	if !evidence.ValidTime(at) {
+		return broker.Fill{}, evidence.ErrInvalid
+	}
+	return b.fill(ctx, ref, quantity, price, commission, asset, at)
+}
+
+func (b *Book) fill(ctx context.Context, ref broker.OrderRef, quantity, price, commission, asset string, at int64) (broker.Fill, error) {
 	var fill broker.Fill
-	if !ref.Valid(false) {
+	fee, feeErr := evidence.ParseAmount(commission, true)
+	if !ref.Valid(false) || feeErr != nil || !ledger.ValidAsset(asset) {
 		return fill, evidence.ErrInvalid
 	}
 	q, err := evidence.ParseAmount(quantity, false)
@@ -280,8 +293,16 @@ func (b *Book) Fill(ctx context.Context, ref broker.OrderRef, quantity, price st
 		if total.Equal(size) {
 			o.Status = "FILLED"
 		}
+		// Spot trade IDs are local to a symbol. Keep older ledgers' existing IDs when appending.
+		var previous int64
+		for n := len(s.Events) - 1; n >= 0; n-- {
+			if f := s.Events[n].Fill; f != nil && f.Symbol == o.Symbol {
+				previous = f.TradeID
+				break
+			}
+		}
 		s.TradeCount++
-		fill = broker.Fill{Scope: b.scope, Symbol: o.Symbol, OrderID: o.ID, TradeID: s.TradeCount, Price: p.String(), Quantity: q.String(), Commission: "0", CommissionAsset: "USDT"}
+		fill = broker.Fill{Scope: b.scope, Symbol: o.Symbol, OrderID: o.ID, TradeID: previous + 1, Price: p.String(), Quantity: q.String(), Commission: fee.String(), CommissionAsset: asset, TradeTime: at}
 		s.emit(*o, &fill)
 		return nil
 	})

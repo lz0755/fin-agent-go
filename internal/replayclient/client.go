@@ -159,6 +159,9 @@ func (c *Client) Fills(ctx context.Context, r broker.OrderRef) ([]broker.Fill, e
 	if err != nil {
 		return nil, err
 	}
+	if out == nil {
+		return nil, broker.ErrUnavailable
+	}
 	for _, f := range out {
 		if f.Scope != c.scope || f.Symbol != r.Symbol || f.OrderID != r.OrderID || f.TradeID < 1 {
 			return nil, broker.ErrUnavailable
@@ -171,7 +174,7 @@ func (c *Client) Events(ctx context.Context, after int64, limit int) ([]broker.D
 	if err != nil {
 		return nil, err
 	}
-	if len(out) > limit {
+	if out == nil || len(out) > limit {
 		return nil, broker.ErrUnavailable
 	}
 	for i, d := range out {

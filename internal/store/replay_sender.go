@@ -27,6 +27,7 @@ type ReplayReadClient interface {
 	Scope() broker.Scope
 	Lookup(context.Context, broker.OrderRef) (broker.ExternalOrder, error)
 	Inventory(context.Context) (broker.ReplayInventory, error)
+	Events(context.Context, int64, int) ([]broker.Delivery, error)
 }
 
 type ReplayOrderClient interface {

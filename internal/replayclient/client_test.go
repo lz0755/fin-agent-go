@@ -47,3 +47,24 @@ func TestWriteResponseClassification(t *testing.T) {
 		})
 	}
 }
+
+func TestReplayReadListsRequireArrays(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		want error
+	}{{"null", broker.ErrUnavailable}, {"[]", nil}} {
+		t.Run(tc.body, func(t *testing.T) {
+			c := Client{scope: broker.Scope{Venue: config.Replay.Venue(), AccountID: "fixture", Epoch: 1}, http: &http.Client{Transport: transportFunc(func(*http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(tc.body))}, nil
+			})}}
+			_, err := c.Events(t.Context(), 0, 100)
+			if !errors.Is(err, tc.want) {
+				t.Fatal(err)
+			}
+			_, err = c.Fills(t.Context(), broker.OrderRef{Symbol: "BTCUSDT", OrderID: 1})
+			if !errors.Is(err, tc.want) {
+				t.Fatal(err)
+			}
+		})
+	}
+}

@@ -89,14 +89,16 @@ type Fill struct {
 	Quantity        string `json:"quantity"`
 	Commission      string `json:"commission"`
 	CommissionAsset string `json:"commission_asset"`
+	TradeTime       int64  `json:"trade_time,omitempty"` // Older replay records have no exchange timestamp.
 }
 
 // ReplayInventory is one atomic read of the independent fixture ledger.
 type ReplayInventory struct {
-	Scope      Scope            `json:"scope"`
-	Balances   []ledger.Balance `json:"balances"`
-	OpenOrders []ExternalOrder  `json:"open_orders"`
-	Fills      []Fill           `json:"fills"`
+	Scope        Scope            `json:"scope"`
+	Balances     []ledger.Balance `json:"balances"`
+	OpenOrders   []ExternalOrder  `json:"open_orders"`
+	ClosedOrders []ExternalOrder  `json:"closed_orders,omitempty"`
+	Fills        []Fill           `json:"fills"`
 }
 
 type OrderEvent struct {
