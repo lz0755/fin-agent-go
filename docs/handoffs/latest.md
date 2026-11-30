@@ -1,9 +1,7 @@
-# M3 固定计算沙箱交接
+# M4-T01 只读研究工具交接
 
-M0–M3 的可独立运行部分已完成。M3 的 A16–A21 全部离线通过。M3-T04 补上持续输出、真实内存超限、原始失败回执、同时运行的健康作业以及故障后的正常计算。各实例销毁后已从 Docker 和输入目录分别复查。[M3 阶段证据](../verification/M3.md) · [A18 实测](../verification/M3-T04.md)
+本机回放服务现可提供 `market.get_closed_bars`、`market.get_quote`、`news.search`、`account.get_snapshot` 和 `analysis.compute_indicators`。`fin-agent serve-research-mcp` 接受由服务端读取的研究绑定文件和固定执行器的 Unix socket 绝对路径。示例绑定与 M1 的 24 根 BTCUSDT 夹具匹配。服务使用专用 `FIN_MCP_TOKEN`。[启动与调用示例](../research-tools.md) · [示例绑定](../../deploy/research-replay.json)
 
-已有回放部署先运行 `bin/fin-agent -config deploy/replay.json migrate`。从原私有运行目录启动 `bin/compute-executor`，再用 `bin/fin-agent -config deploy/replay.json compute-indicators SOCKET JOB_ID DATASET_ID` 提交。`SOCKET` 取 `executor.sock` 的绝对路径。生产 CLI 校验同一运行的回执、归档与结果，从该次回执可查询挂载文件身份、退出原因、资源读数和清理结果。[操作说明](../compute-jobs.md)
+M4-T01 离线 PASS。A15 覆盖带正确文件哈希的未收盘 K 线。A22 已验证新闻文本和调用参数无法增加工具权限。正常、预热不足、计算失败的回执均经过正式 MCP 和 M3 执行器验证。服务在真实 PostgreSQL 锁竞争下执行并发上限和超时，释放名额后可继续读取。本机 Docker 缺少 cgroup 委派，数值成功路径取自实施配额的 CI。[测试证据](../verification/M4-T01.md)
 
-准备好锁定依赖后，`make test-sandbox` 在有完整 cgroup 委派的 Linux Docker 上复现整个 M3。本机 rootless Docker 能验证迁移、配额无法执行时的拒绝行为和部分回收。资源故障与进程生命周期的真实验收在 Ubuntu CI 上完成。[验收命令与边界](../verification/M3-T04.md)
-
-下一离线工作包是 **M4-T01 正式只读 MCP 工具**。绑定服务端账户、环境和 as_of，封装已验收的行情、新闻、账户和固定指标读取，覆盖输入 Schema、返回大小及越权拒绝。完整 M0–M3 等待项目负责人保留的外部条件和前置 Gate，M4–M7 为 NOT_RUN。[计划书 M4](../project-plan.md#147-m4-单-agent-基线) · [里程碑](../milestones.md)
+下一离线包是 **M4-T02 证据归一化与快照回放**。沿用现有 `evidence_id`、归档哈希、抓取与首次观察时刻，实现可核对的引用与历史可用性等级，覆盖缺失或内容不匹配的引用。完整 M0–M3 仍有预留的外部验收和前置依赖，完整 M4–M7 为 NOT_RUN。[阶段索引](../verification/M4.md) · [里程碑](../milestones.md)

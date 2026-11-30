@@ -21,9 +21,16 @@ var ErrIndicatorResult = errors.New("INVALID_INDICATOR_RESULT")
 //go:embed indicators-v1.schema.json
 var indicatorSchema []byte
 
-var resolvedSchema = sync.OnceValues(func() (*jsonschema.Resolved, error) {
+// ResultSchema returns an independent copy of the installed indicator contract.
+func ResultSchema() (*jsonschema.Schema, error) {
 	var schema jsonschema.Schema
-	if err := json.Unmarshal(indicatorSchema, &schema); err != nil {
+	err := json.Unmarshal(indicatorSchema, &schema)
+	return &schema, err
+}
+
+var resolvedSchema = sync.OnceValues(func() (*jsonschema.Resolved, error) {
+	schema, err := ResultSchema()
+	if err != nil {
 		return nil, err
 	}
 	return schema.Resolve(nil)

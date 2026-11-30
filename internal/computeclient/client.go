@@ -103,6 +103,13 @@ func readReply(ctx context.Context, client *http.Client, method, path string, bo
 // Calculate verifies a successful POST against its exact clean attempt and the
 // caller's independently resolved archive. Reuse of a job name cannot redirect the read.
 func Calculate(parent context.Context, socket string, archive store.Archive, job, dataset string) (Result, error) {
+	return CalculateWithParameters(parent, socket, archive, job, dataset, map[string]json.RawMessage{})
+}
+
+func CalculateWithParameters(parent context.Context, socket string, archive store.Archive, job, dataset string, parameters map[string]json.RawMessage) (Result, error) {
+	if !analysis.ValidParameters(parameters) {
+		return Result{}, evidence.ErrInvalid
+	}
 	if archive.Mode != config.Replay || !filepath.IsAbs(socket) || !config.ValidIdentifier(job) || !evidence.DigestPattern.MatchString(dataset) {
 		return Result{}, evidence.ErrScope
 	}
@@ -113,7 +120,7 @@ func Calculate(parent context.Context, socket string, archive store.Archive, job
 		deadline = end.UTC()
 	}
 	body, err := json.Marshal(analysis.JobRequest{JobID: job, DatasetID: dataset, ToolID: analysis.FixedToolID,
-		Parameters: map[string]json.RawMessage{}, Deadline: deadline})
+		Parameters: parameters, Deadline: deadline})
 	if err != nil {
 		return Result{}, err
 	}

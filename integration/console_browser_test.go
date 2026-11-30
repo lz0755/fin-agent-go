@@ -25,6 +25,10 @@ import (
 
 func consoleListener(t *testing.T, f epochFixture) (string, string) {
 	t.Helper()
+	return replayListener(t, f.cfgFile)
+}
+func replayListener(t *testing.T, cfgFile string) (string, string) {
+	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -33,7 +37,7 @@ func consoleListener(t *testing.T, f epochFixture) (string, string) {
 	if err = l.Close(); err != nil {
 		t.Fatal(err)
 	}
-	c, err := config.Load(f.cfgFile)
+	c, err := config.Load(cfgFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +46,7 @@ func consoleListener(t *testing.T, f epochFixture) (string, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(f.cfgFile, raw, 0600); err != nil {
+	if err = os.WriteFile(cfgFile, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
 	return "http://" + addr, addr
