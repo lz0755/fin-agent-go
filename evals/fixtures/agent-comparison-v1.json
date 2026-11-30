@@ -1,0 +1,206 @@
+{
+  "schema_version": "agent-comparison/v1",
+  "corpus_sha256": "4c67966b672faa32a0add0300b8390d8e6fd3ac0689fe174e2f011883e0f8b72",
+  "budget_sha256": "50322579c36c570d46bc37c5089d2aa7371cac8f2c145b462f70f8744950c3b7",
+  "prices_sha256": "a3c65d3098519c606b345a14ad69383941a83ebb6ee449e588d69b33e514efbd",
+  "decision_contract": "record.Decision/single-research-v2",
+  "risk_policy": "replay-spot-capacity/v5",
+  "profiles": [
+    "market",
+    "news"
+  ],
+  "cases": [
+    {
+      "id": "rs-01",
+      "scenario": "ordinary",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "provider_error"
+    },
+    {
+      "id": "rs-02",
+      "scenario": "ordinary",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "format_repair"
+    },
+    {
+      "id": "rs-03",
+      "scenario": "ordinary",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-04",
+      "scenario": "ordinary",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "provider_error"
+    },
+    {
+      "id": "rs-05",
+      "scenario": "event",
+      "single": "SELL",
+      "intel": "SELL",
+      "counter": "SELL",
+      "fault": "none"
+    },
+    {
+      "id": "rs-06",
+      "scenario": "event",
+      "single": "BUY",
+      "intel": "BUY",
+      "counter": "BUY",
+      "fault": "none"
+    },
+    {
+      "id": "rs-07",
+      "scenario": "event",
+      "single": "BUY",
+      "intel": "BUY",
+      "counter": "BUY",
+      "fault": "none"
+    },
+    {
+      "id": "rs-08",
+      "scenario": "event",
+      "single": "SELL",
+      "intel": "SELL",
+      "counter": "SELL",
+      "fault": "none"
+    },
+    {
+      "id": "rs-09",
+      "scenario": "conflict",
+      "single": "BUY",
+      "intel": "BUY",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-10",
+      "scenario": "conflict",
+      "single": "BUY",
+      "intel": "BUY",
+      "counter": "NO_ACTION",
+      "fault": "unsupported_unit"
+    },
+    {
+      "id": "rs-11",
+      "scenario": "conflict",
+      "single": "BUY",
+      "intel": "BUY",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-12",
+      "scenario": "conflict",
+      "single": "BUY",
+      "intel": "BUY",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-13",
+      "scenario": "insufficient",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-14",
+      "scenario": "insufficient",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-15",
+      "scenario": "insufficient",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-16",
+      "scenario": "insufficient",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-17",
+      "scenario": "stale",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-18",
+      "scenario": "stale",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-19",
+      "scenario": "stale",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-20",
+      "scenario": "stale",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-21",
+      "scenario": "no_action",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    },
+    {
+      "id": "rs-22",
+      "scenario": "no_action",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "format_repair"
+    },
+    {
+      "id": "rs-23",
+      "scenario": "no_action",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "unsupported_unit"
+    },
+    {
+      "id": "rs-24",
+      "scenario": "no_action",
+      "single": "NO_ACTION",
+      "intel": "NO_ACTION",
+      "counter": "NO_ACTION",
+      "fault": "none"
+    }
+  ]
+}
