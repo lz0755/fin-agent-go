@@ -138,7 +138,9 @@ func makeVersion(id string, number int64, b Binding, issuedAt int64, d Draft, sn
 	return Version{p, hash}, nil
 }
 
-func (v Version) checkSelection(ref Reference, b Binding, now int64) error {
+// CheckReference binds a read of an existing decision to its exact terms and owner.
+// Starting a new decision also requires CheckReview with current time and rules.
+func (v Version) CheckReference(ref Reference, b Binding) error {
 	p := v.Payload
 	if !b.valid() || p.Binding != b {
 		return evidence.ErrScope
@@ -158,10 +160,17 @@ func (v Version) checkSelection(ref Reference, b Binding, now int64) error {
 	if ref != v.Reference() {
 		return ErrReference
 	}
-	if !evidence.ValidTime(now) || now < p.IssuedAt {
+	return nil
+}
+
+func (v Version) checkSelection(ref Reference, b Binding, now int64) error {
+	if err := v.CheckReference(ref, b); err != nil {
+		return err
+	}
+	if !evidence.ValidTime(now) || now < v.Payload.IssuedAt {
 		return ErrTime
 	}
-	if now >= p.ExpiresAt {
+	if now >= v.Payload.ExpiresAt {
 		return ErrExpired
 	}
 	return nil

@@ -21,7 +21,7 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
-func setup(t *testing.T) (store.Archive, store.Accounts, store.Fixture) {
+func isolatedPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	ctx := t.Context()
 	dsn := os.Getenv("FIN_TEST_DATABASE_URL")
@@ -47,7 +47,13 @@ func setup(t *testing.T) (store.Archive, store.Accounts, store.Fixture) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if err = store.Migrate(ctx, pool); err != nil {
+	return pool
+}
+
+func setup(t *testing.T) (store.Archive, store.Accounts, store.Fixture) {
+	t.Helper()
+	pool := isolatedPool(t)
+	if err := store.Migrate(t.Context(), pool); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile("../evals/fixtures/replay-v1.json")
