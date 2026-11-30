@@ -24,6 +24,10 @@ type cleanupReport struct {
 func (e *Engine) stopContainer(ctx context.Context, id, owner, run string) (r cleanupReport) {
 	opts := client.ContainerInspectOptions{}
 	info, err := e.docker.ContainerInspect(ctx, id, opts)
+	// A stale recorded ID is insufficient proof that the pre-registered name is free.
+	if errdefs.IsNotFound(err) && owner != "" && id != "fin-compute-"+run {
+		info, err = e.docker.ContainerInspect(ctx, "fin-compute-"+run, opts)
+	}
 	if errdefs.IsNotFound(err) {
 		r.absent = true
 		return

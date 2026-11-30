@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -54,6 +55,15 @@ func TestComputeLifecycleRecoveredInventory(t *testing.T) {
 	cancelled := evidence.Hash([]byte(dir + "cancelled"))[:32]
 	insert(interrupted, "queued-before-crash", false)
 	insert(cancelled, "cancel-before-crash", true)
+	stale := evidence.Hash([]byte(dir + "stale-id"))[:32]
+	staleID := string(dockerContract(t, "create", "--pull=never", "--network=none", "--read-only", "--cap-drop=ALL", "--user", "65532:65532",
+		"--label", "fin-agent.compute=v1", "--label", "fin-agent.worker="+owner, "--label", "fin-agent.run="+stale,
+		"--name", "fin-compute-"+stale, string(ref)))
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", staleID).Run() })
+	insert(stale, "stale-container-id", false)
+	if _, err = db.Exec(t.Context(), "UPDATE calculation_jobs SET state='PREPARING',docker_planned=true,container_id=$3 WHERE worker_id=$1 AND run_id=$2", owner, stale, strings.Repeat("0", 64)); err != nil {
+		t.Fatal(err)
+	}
 	p := launchCompute(t, dsn, cfg, dir, "../bin/compute-executor")
 	prev := awaitJob(t, p.client, "queued-before-crash", interrupted, "FAILED", "CLEAN")
 	if prev.Error != compute.ErrInterrupted.Error() || prev.StartedAt != nil {
@@ -63,6 +73,8 @@ func TestComputeLifecycleRecoveredInventory(t *testing.T) {
 	if !prev.CancelRequested || prev.StartedAt != nil || prev.Error != compute.ErrCancelled.Error() {
 		t.Fatal(prev)
 	}
+	recovered := awaitJob(t, p.client, "stale-container-id", stale, "FAILED", "CLEAN")
+	assertRemoved(t, dir, recovered)
 	if actualContainer(t, containerRun, false) != "" {
 		t.Fatal("orphaned created container still present")
 	}
@@ -100,7 +112,7 @@ func TestComputeLifecycleRecoveredInventory(t *testing.T) {
 	if _, err = os.Stat(input); !os.IsNotExist(err) {
 		t.Fatal("orphan directory remains", err)
 	}
-	t.Log("real_created_orphan_removed=true orphan_directory_quarantined=true durable_reason_after_retry=UNEXPECTED_INPUT_ENTRY queued_job=FAILED pending_cancel=CANCELLED jobs_reexecuted=0")
+	t.Log("real_created_orphan_removed=true stale_container_id_resolved_by_name=true orphan_directory_quarantined=true durable_reason_after_retry=UNEXPECTED_INPUT_ENTRY queued_job=FAILED pending_cancel=CANCELLED jobs_reexecuted=0")
 }
 
 func TestComputeLifecycleUnavailableDaemonRetainsInputs(t *testing.T) {
