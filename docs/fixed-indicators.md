@@ -39,4 +39,4 @@ bin/capability compute-indicators deploy/replay.json 922d561dc5cdc5389e670e1a64a
 
 本工作包复用 M1 的规范 JSON 作为计算输入，因此本版本的 `input_sha256` 与 DatasetID 相同。开发探针按本机 image ID 启动固定入口，使用当前本地 Docker Unix socket、禁网、非 root 和只读根文件系统。探针将每次 stdout 和 stderr 分别限为 256 KiB 和 64 KiB。原 M0 布林带能力样例仍可用 `make probe-image` 单独运行。
 
-仅运行独立数值与坏输入检查可用 `make test-indicators`。`make probe-indicators` 还会逐一验证 30 个归档窗口、同一输入的进程重跑、10,000 根上界以及已有 M1 数据集。正式作业入队、数据传递与隔离验收属于 M3-T02，生命周期和资源故障属于 T03、T04。[冻结输入](../evals/fixtures/indicators-v1.json) · [独立参考程序](../evals/reference/indicators_v1.py) · [验收记录](verification/M3-T01.md)
+仅运行独立数值与坏输入检查可用 `make test-indicators`。`make probe-indicators` 还会逐一验证 30 个归档窗口、同一输入的进程重跑、10,000 根上界以及已有 M1 数据集。正式作业通过独立执行器读取 Parquet，原始归档和挂载文件分别绑定哈希。生命周期和资源故障由 T03、T04 接续。[作业入口与参数](compute-jobs.md) · [冻结输入](../evals/fixtures/indicators-v1.json) · [独立参考程序](../evals/reference/indicators_v1.py) · [验收记录](verification/M3-T01.md)

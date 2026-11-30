@@ -3,7 +3,6 @@ package compute
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"os"
@@ -65,25 +64,45 @@ func (s *Service) reserve(ctx context.Context, id string) (func(), error) {
 	}
 }
 
-func (s *Service) Run(ctx context.Context, r Request) (Result, error) {
-	if err := r.validate(); err != nil {
-		return Result{}, err
+type snapshot struct {
+	id      string
+	raw     []byte
+	dataset evidence.Dataset
+}
+
+func readSnapshot(ctx context.Context, a store.Archive, id string) (snapshot, error) {
+	_, raw, err := a.Read(ctx, "dataset", id)
+	if err != nil {
+		return snapshot{}, err
 	}
-	return s.execute(ctx, r, true)
+	var d evidence.Dataset
+	if err = jsonv2.Unmarshal(raw, &d, jsonv2.RejectUnknownMembers(true)); err != nil {
+		return snapshot{}, evidence.ErrCorrupt
+	}
+	return snapshot{id, raw, d}, nil
 }
 
 // ArchiveProbe preserves the A16 developer probe's raw JSON byte/hash contract.
-// Only Run is registered on the private worker socket.
-func (s *Service) ArchiveProbe(ctx context.Context, id string) (analysis.Indicators, error) {
-	if !evidence.DigestPattern.MatchString(id) {
-		return analysis.Indicators{}, evidence.ErrInvalid
+// Verify the archive before looking for an image or even requiring the Docker CLI.
+func ArchiveProbe(parent context.Context, a store.Archive, id string) (analysis.Indicators, error) {
+	ctx, cancel := context.WithTimeout(parent, RunTimeout)
+	defer cancel()
+	data, err := readSnapshot(ctx, a, id)
+	if err != nil {
+		return analysis.Indicators{}, err
 	}
-	r := Request{JobID: "probe-" + strings.ToLower(rand.Text()), DatasetID: id, ToolID: ToolID, Parameters: map[string]json.RawMessage{}, Deadline: time.Now().Add(RunTimeout)}
-	result, err := s.execute(ctx, r, false)
-	return result.Indicators, err
+	engine, err := InstalledEngine(ctx)
+	if err != nil {
+		return analysis.Indicators{}, err
+	}
+	defer engine.Close()
+	return engine.calculate(ctx, "probe-"+strings.ToLower(rand.Text()), data, false)
 }
 
-func (s *Service) execute(parent context.Context, r Request, formal bool) (result Result, err error) {
+func (s *Service) Run(parent context.Context, r Request) (result Result, err error) {
+	if err = r.validate(); err != nil {
+		return Result{}, err
+	}
 	if !r.Deadline.After(time.Now()) {
 		return Result{}, ErrDeadline
 	}
@@ -107,23 +126,31 @@ func (s *Service) execute(parent context.Context, r Request, formal bool) (resul
 			result = Result{}
 		}
 	}()
-	meta, raw, err := s.archive.Read(ctx, "dataset", r.DatasetID)
+	data, err := readSnapshot(ctx, s.archive, r.DatasetID)
 	if err != nil {
 		return Result{}, err
 	}
-	var d evidence.Dataset
-	if err = jsonv2.Unmarshal(raw, &d, jsonv2.RejectUnknownMembers(true)); err != nil {
-		return Result{}, evidence.ErrCorrupt
+	indicators, err := s.engine.calculate(ctx, r.JobID, data, true)
+	if err != nil {
+		return Result{}, err
 	}
+	return Result{r.JobID, indicators}, nil
+}
 
+func (e *Engine) calculate(ctx context.Context, job string, data snapshot, formal bool) (result analysis.Indicators, err error) {
 	dir, err := os.MkdirTemp("/tmp", "fin-compute-input-")
 	if err != nil {
-		return Result{}, err
+		return analysis.Indicators{}, err
 	}
 	defer func() {
-		// Retain a failed-to-remove container's data for the lifecycle reaper.
+		// Preserve the bind source when container removal could not be confirmed.
 		if !errors.Is(err, ErrCleanup) {
-			err = errors.Join(err, os.RemoveAll(dir))
+			if cleanupErr := os.RemoveAll(dir); cleanupErr != nil {
+				err = errors.Join(ErrCleanup, err, cleanupErr)
+			}
+		}
+		if err != nil {
+			result = analysis.Indicators{}
 		}
 	}()
 	name := "bars.parquet"
@@ -133,29 +160,25 @@ func (s *Service) execute(parent context.Context, r Request, formal bool) (resul
 	path := filepath.Join(dir, name)
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
-		return Result{}, err
+		return analysis.Indicators{}, err
 	}
-	inputHash := r.DatasetID
-	args := []string{r.DatasetID, meta.Venue}
+	inputHash := data.id
+	args := []string{data.id, data.dataset.Venue}
 	if formal {
-		inputHash, err = writeParquet(ctx, f, r.DatasetID, d)
+		inputHash, err = writeParquet(ctx, f, data.id, data.dataset)
 		args = append(args, inputHash)
 	} else {
-		_, err = f.Write(raw)
+		_, err = f.Write(data.raw)
 	}
 	if err == nil {
 		err = f.Chmod(0444)
 	}
 	if err = errors.Join(err, f.Close()); err != nil {
-		return Result{}, err
+		return analysis.Indicators{}, err
 	}
-	out, err := s.engine.run(ctx, r.JobID, inputFile{path, "/input/" + name, args}, formal)
+	out, err := e.run(ctx, job, inputFile{path, "/input/" + name, args}, formal)
 	if err != nil {
-		return Result{}, err
+		return analysis.Indicators{}, err
 	}
-	indicators, err := analysis.DecodeMountedIndicators(out, r.DatasetID, inputHash, d)
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{r.JobID, indicators}, nil
+	return analysis.DecodeMountedIndicators(out, data.id, inputHash, data.dataset)
 }

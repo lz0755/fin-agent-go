@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -209,7 +210,8 @@ func TestComputeContractA19Isolation(t *testing.T) {
 	var requests []compute.Request
 	responses := make(chan outcome, 2)
 	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
+	var jobs sync.WaitGroup
+	defer func() { cancel(); jobs.Wait() }()
 	for _, symbol := range []string{"BTCUSDT", "ETHUSDT"} {
 		d := fixture.Dataset
 		d.Symbol = symbol
@@ -219,7 +221,7 @@ func TestComputeContractA19Isolation(t *testing.T) {
 		}
 		req := computeRequest(m.ID)
 		requests = append(requests, req)
-		go func() { r, err := service.Run(ctx, req); responses <- outcome{r, err} }()
+		jobs.Go(func() { r, err := service.Run(ctx, req); responses <- outcome{r, err} })
 	}
 	// Wait for both fixed, short-lived fixture containers to be running at once.
 	end := time.Now().Add(20 * time.Second)
@@ -304,6 +306,33 @@ func TestComputeContractA19Isolation(t *testing.T) {
 		}
 	}
 	t.Log("concurrent_containers=2 private_inputs=2 visible_files_per_job=1 cpu=1 ram=1GiB extra_swap=0 pids=64 tmpfs=128MiB net=lo seccomp=2 privileges=0 foreign_mounts=0 queue_timeout=true")
+}
+
+func TestComputeContractMaximumParquetWindow(t *testing.T) {
+	db, _ := recoveryDatabase(t)
+	a, _, _ := setupOn(t, db)
+	engine := computeEngine(t, "fixed-indicators")
+	service := compute.NewService(a, engine)
+	prices := make([]string, 10000)
+	for i := range prices {
+		prices[i] = "100.000000000000000001"
+	}
+	prices[len(prices)-1] = "100.000000000000000002"
+	d := indicatorBars(t, 1735689600000, indicatorSeries{Symbol: "ETHUSDT", Closes: prices}, len(prices))
+	m, err := a.SaveDataset(t.Context(), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := service.Run(t.Context(), computeRequest(m.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := result.Indicators
+	if got.Window.Rows != 10000 || got.Quality != "OK" || got.InputHash == m.ID || got.Metrics.RSI == nil || *got.Metrics.RSI != 100 ||
+		got.Metrics.Volatility == nil || *got.Metrics.Volatility <= 0 {
+		t.Fatal(got)
+	}
+	t.Logf("parquet_rows=10000 last_price_increment=1e-18 RSI=100 volatility=%.17g", *got.Metrics.Volatility)
 }
 
 func TestComputeContractA21ZeroExit(t *testing.T) {

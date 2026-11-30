@@ -3,12 +3,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"os"
+
 	"github.com/lz0755/fin-agent-go/internal/compute"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/store"
-	"io"
-	"os"
 )
 
 func probeIndicators(ctx context.Context, configPath, id string, output io.Writer) error {
@@ -28,12 +29,7 @@ func probeIndicators(ctx context.Context, configPath, id string, output io.Write
 	}
 	defer db.Close()
 	archive := store.Archive{Pool: db, Dir: c.SnapshotDir, Mode: c.Mode}
-	engine, err := compute.InstalledEngine(ctx)
-	if err != nil {
-		return err
-	}
-	defer engine.Close()
-	result, err := compute.NewService(archive, engine).ArchiveProbe(ctx, id)
+	result, err := compute.ArchiveProbe(ctx, archive, id)
 	if err != nil {
 		return err
 	}
