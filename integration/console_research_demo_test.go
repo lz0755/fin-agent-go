@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
@@ -18,9 +19,17 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/research/record"
 )
 
-// Run the command used by make demo-research-console in another fresh pair of
-// databases. Capture the generated token through the launcher’s local file.
-func TestReplayConsoleResearchPublishedDemo(t *testing.T) {
+type publishedDemo struct {
+	origin string
+	token  string
+	dir    string
+	stop   func()
+	stderr *bytes.Buffer
+}
+
+// Each launcher owns its databases and performs the same startup as the interactive demo.
+func startPublishedDemo(t *testing.T) publishedDemo {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -29,8 +38,8 @@ func TestReplayConsoleResearchPublishedDemo(t *testing.T) {
 	if err = listener.Close(); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 65*time.Second)
-	defer cancel()
+	ctx, cancel := context.WithTimeout(t.Context(), 110*time.Second)
+	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, "sh", "scripts/demo-console.sh", "--research")
 	cmd.Dir = ".."
 	cmd.Env = append(os.Environ(), "FIN_DEMO_LISTEN="+addr, "GORACE=atexit_sleep_ms=0")
@@ -56,11 +65,14 @@ func TestReplayConsoleResearchPublishedDemo(t *testing.T) {
 		_ = cmd.Wait()
 		close(done)
 	}()
-	defer func() { cancel(); <-done }()
+	stop := func() { cancel(); <-done }
+	t.Cleanup(stop)
 	origin := "http://" + addr
 	var token []byte
+	var dir string
 	select {
 	case file := <-path:
+		dir = filepath.Dir(file)
 		token, err = os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
@@ -85,7 +97,12 @@ func TestReplayConsoleResearchPublishedDemo(t *testing.T) {
 		case <-time.After(25 * time.Millisecond):
 		}
 	}
-	client := (consoleClient{origin: origin}).login(t, string(token))
+	return publishedDemo{origin: origin, token: string(token), dir: dir, stop: stop, stderr: &diag}
+}
+
+func TestReplayConsoleResearchPublishedDemo(t *testing.T) {
+	demo := startPublishedDemo(t)
+	client := (consoleClient{origin: demo.origin}).login(t, demo.token)
 	var runs []record.RunSummary
 	client.check(t, "GET", "/api/operator/research-runs", nil, 200, &runs)
 	if len(runs) != 2 {

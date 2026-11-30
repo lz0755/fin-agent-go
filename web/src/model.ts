@@ -69,6 +69,10 @@ export interface Order {
   booked_quantity: string
   reserved_asset?: string
   reserved_amount: string
+  release_asset?: string
+  terminal_released_amount?: string
+  release_check_id?: number
+  cancel_request_id?: number
   cancel_state: string
 }
 export interface Board {

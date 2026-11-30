@@ -23,6 +23,19 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/testutil/fakebroker"
 )
 
+// Only this temporary replay launcher prints outbound calls for the demo ledger.
+type demoOrderClient struct{ *replayclient.Client }
+
+func (c demoOrderClient) Submit(ctx context.Context, order broker.LimitOrder) (broker.ExternalOrder, error) {
+	fmt.Fprintf(os.Stderr, "replay_sender submit client_order_id=%s symbol=%s\n", order.ClientOrderID, order.Symbol)
+	return c.Client.Submit(ctx, order)
+}
+
+func (c demoOrderClient) Cancel(ctx context.Context, ref broker.OrderRef) (broker.ExternalOrder, error) {
+	fmt.Fprintf(os.Stderr, "replay_sender cancel order_id=%d symbol=%s\n", ref.OrderID, ref.Symbol)
+	return c.Client.Cancel(ctx, ref)
+}
+
 func quotes(at int64) []evidence.Quote {
 	var out []evidence.Quote
 	for _, symbol := range []string{"BTCUSDT", "ETHUSDT"} {
@@ -128,7 +141,7 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	worker, err := store.OpenReplaySender(ctx, store.ReplaySenderConfig{Accounts: accounts, RuntimeDir: args[2], Rules: proposal.ReplayRules}, client)
+	worker, err := store.OpenReplaySender(ctx, store.ReplaySenderConfig{Accounts: accounts, RuntimeDir: args[2], Rules: proposal.ReplayRules}, demoOrderClient{client})
 	if err != nil {
 		return err
 	}

@@ -27,6 +27,7 @@ type ReplayOrder struct {
 	ReservedAmount  string `json:"reserved_amount"`
 	ReleaseAsset    string `json:"release_asset,omitempty"`
 	ReleasedAmount  string `json:"terminal_released_amount,omitempty"`
+	ReleaseCheckID  int64  `json:"release_check_id,omitempty"`
 }
 
 type OrderReport struct {
@@ -57,7 +58,7 @@ func (a Accounts) orders(ctx context.Context, owner string) (OrderReport, error)
 		rows, err := tx.Query(ctx, `SELECT i.intent_id,i.state,terms->>'symbol',terms->>'side',terms->>'limit_price',terms->>'quantity',
                 COALESCE(m.external_order_id,0),COALESCE(t.status,q.reply->>'status',CASE WHEN f.qty>0 THEN 'PARTIALLY_FILLED' END,d.facts->>'status',''),
                 trim_scale(COALESCE(f.qty,0))::text,COALESCE(q.request_id,0),COALESCE(q.state,'NONE'),COALESCE(q.reason,''),COALESCE(q.origin,''),
-                COALESCE(r.asset,''),trim_scale(COALESCE(r.amount,0))::text,COALESCE(z.asset,''),COALESCE(trim_scale(z.amount)::text,''),count(*) OVER()
+                COALESCE(r.asset,''),trim_scale(COALESCE(r.amount,0))::text,COALESCE(z.asset,''),COALESCE(trim_scale(z.amount)::text,''),COALESCE(z.check_id,0),count(*) OVER()
             FROM proposal_heads h JOIN approvals a USING(proposal_id) JOIN order_intents i USING(approval_id)
             JOIN proposal_versions v ON (v.proposal_id,v.version,v.payload_hash)=(a.proposal_id,a.version,a.payload_hash)
             CROSS JOIN LATERAL (SELECT convert_from(v.payload,'UTF8')::jsonb AS terms) payload
@@ -73,7 +74,7 @@ func (a Accounts) orders(ctx context.Context, owner string) (OrderReport, error)
 		defer rows.Close()
 		for rows.Next() {
 			var o ReplayOrder
-			if err = rows.Scan(&o.IntentID, &o.IntentState, &o.Symbol, &o.Side, &o.LimitPrice, &o.Quantity, &o.ExternalOrderID, &o.ExternalStatus, &o.BookedQuantity, &o.RequestID, &o.CancelState, &o.CancelReason, &o.Origin, &o.ReservedAsset, &o.ReservedAmount, &o.ReleaseAsset, &o.ReleasedAmount, &out.Total); err != nil {
+			if err = rows.Scan(&o.IntentID, &o.IntentState, &o.Symbol, &o.Side, &o.LimitPrice, &o.Quantity, &o.ExternalOrderID, &o.ExternalStatus, &o.BookedQuantity, &o.RequestID, &o.CancelState, &o.CancelReason, &o.Origin, &o.ReservedAsset, &o.ReservedAmount, &o.ReleaseAsset, &o.ReleasedAmount, &o.ReleaseCheckID, &out.Total); err != nil {
 				return err
 			}
 			out.Recent = append(out.Recent, o)

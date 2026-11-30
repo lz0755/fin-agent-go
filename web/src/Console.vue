@@ -778,8 +778,17 @@ onUnmounted(() => {
                     >
                   </td>
                   <td>{{ o.quantity }} / {{ o.booked_quantity }}</td>
-                  <td>{{ o.reserved_amount }} {{ o.reserved_asset }}</td>
-                  <td>{{ stateLabel(o.cancel_state) }}</td>
+                  <td>
+                    {{ o.reserved_amount }} {{ o.reserved_asset }}
+                    <small v-if="o.release_check_id">
+                      核对 #{{ o.release_check_id }} · 已释放 {{ o.terminal_released_amount }}
+                      {{ o.release_asset }}
+                    </small>
+                  </td>
+                  <td>
+                    <span>{{ stateLabel(o.cancel_state) }}</span>
+                    <small v-if="o.cancel_request_id">撤单请求 #{{ o.cancel_request_id }}</small>
+                  </td>
                   <td>
                     <button v-if="canCancel(o)" :disabled="busy || blocked" @click="cancelOrder(o)">
                       {{ o.intent_state === 'READY' ? '终止待发' : '申请撤单' }}</button
