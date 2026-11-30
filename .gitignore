@@ -6,3 +6,5 @@
 /.coverage/
 /sandbox-image/*.iid
 /sandbox-image/wheels/
+/web/node_modules/
+/web/assets/console.js

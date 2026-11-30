@@ -20,10 +20,20 @@ import (
 
 // RiskResumer binds the actor, runtime fence and read-only venue to the server configuration.
 type RiskResumer struct {
+	sessionEpoch      int64
 	Accounts          Accounts
 	Owner, RuntimeDir string
 	Reader            func(broker.Scope) (ReplayInventoryReader, error)
 	Now               func() time.Time // Server-owned replay clock. The operator CLI and HTTP listener use wall time.
+}
+
+// ForSession pins subsequent actions to the authenticated browser's original account epoch.
+func (r RiskResumer) ForSession(b proposal.Binding) (RiskResumer, error) {
+	if b.Epoch < 1 || b.OwnerID != r.Owner || b.AccountID != r.Accounts.AccountID || b.Environment != r.Accounts.Mode {
+		return r, evidence.ErrScope
+	}
+	r.sessionEpoch = b.Epoch
+	return r, nil
 }
 
 func (r RiskResumer) nowMillis() int64 {
@@ -83,7 +93,7 @@ func (r RiskResumer) status(ctx context.Context, db rowReader, key string) (Resu
 		return v, evidence.ErrInvalid
 	}
 	err := db.QueryRow(ctx, `SELECT account_id,epoch,halt_at,actor,request_key,review_hash,observed_at,checked_at,portfolio_version
-        FROM replay_risk_resumes WHERE mode=$1 AND account_id=$2 AND actor=$3 AND request_key=$4`, a.Mode, a.AccountID, r.Owner, key).
+        FROM replay_risk_resumes WHERE mode=$1 AND account_id=$2 AND actor=$3 AND request_key=$4 AND ($5::bigint=0 OR epoch=$5)`, a.Mode, a.AccountID, r.Owner, key, r.sessionEpoch).
 		Scan(&v.Account, &v.Epoch, &v.HaltAt, &v.Actor, &v.Key, &v.Hash, &v.ObservedAt, &v.CheckedAt, &v.Version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return v, evidence.ErrMissing
@@ -148,6 +158,9 @@ func (r RiskResumer) withReview(ctx context.Context, work func(pgx.Tx, proposal.
 		}
 		if err != nil {
 			return err
+		}
+		if r.sessionEpoch != 0 && r.sessionEpoch != b.Epoch {
+			return ErrConsoleEpoch
 		}
 		version, err := lockActionPortfolio(ctx, tx, b)
 		if err != nil {

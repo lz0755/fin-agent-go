@@ -23,6 +23,14 @@ var ErrProposalDecided = errors.New("PROPOSAL_ALREADY_DECIDED")
 type Proposals struct {
 	Pool *pgxpool.Pool
 	Now  func() time.Time
+	tx   pgx.Tx // Set only when an operator receipt and the business action share a transaction.
+}
+
+func (p Proposals) transaction(ctx context.Context, fn func(pgx.Tx) error) error {
+	if p.tx != nil {
+		return fn(p.tx)
+	}
+	return pgx.BeginTxFunc(ctx, p.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, fn)
 }
 
 func (p Proposals) nowMillis() int64 {
@@ -113,7 +121,7 @@ func auditProposal(ctx context.Context, tx pgx.Tx, v proposal.Version, action st
 
 func (p Proposals) Create(ctx context.Context, b proposal.Binding, id string, d proposal.Draft, rules proposal.RuleSnapshot) (proposal.Version, error) {
 	var v proposal.Version
-	err := pgx.BeginTxFunc(ctx, p.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+	err := p.transaction(ctx, func(tx pgx.Tx) error {
 		if _, err := lockActionPortfolio(ctx, tx, b); err != nil {
 			return err
 		}
@@ -139,7 +147,7 @@ func (p Proposals) Create(ctx context.Context, b proposal.Binding, id string, d 
 
 // Every writer locks the active account epoch first, then reads the current head in a new statement.
 func (p Proposals) onSelection(ctx context.Context, b proposal.Binding, ref proposal.Reference, work func(pgx.Tx, ProposalHead, int64) error) error {
-	return pgx.BeginTxFunc(ctx, p.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+	return p.transaction(ctx, func(tx pgx.Tx) error {
 		portfolio, err := lockActionPortfolio(ctx, tx, b)
 		if err != nil {
 			return err
