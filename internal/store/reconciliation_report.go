@@ -25,13 +25,14 @@ type PendingLookup struct {
 }
 
 type ReconciliationReport struct {
-	Account string          `json:"account_id"`
-	Epoch   int64           `json:"account_epoch"`
-	Stream  *StreamStatus   `json:"last_stream_observation,omitempty"`
-	Startup *StartupCheck   `json:"startup,omitempty"`
-	Total   int64           `json:"unknown_count"`
-	Manual  int64           `json:"manual_review_count"`
-	Pending []PendingLookup `json:"pending"`
+	Account  string          `json:"account_id"`
+	Epoch    int64           `json:"account_epoch"`
+	Recovery *RestoreState   `json:"backup_recovery,omitempty"`
+	Stream   *StreamStatus   `json:"last_stream_observation,omitempty"`
+	Startup  *StartupCheck   `json:"startup,omitempty"`
+	Total    int64           `json:"unknown_count"`
+	Manual   int64           `json:"manual_review_count"`
+	Pending  []PendingLookup `json:"pending"`
 }
 
 // Reconciliation reports durable worker observations. Reading status cannot claim a lookup or change an order.
@@ -48,11 +49,30 @@ func (a Accounts) Reconciliation(ctx context.Context) (ReconciliationReport, err
 		if err != nil {
 			return err
 		}
+		guardErr := requireOrdinaryDatabase(ctx, tx)
+		if errors.Is(guardErr, ErrRecoveryRequired) {
+			st, err := readRestoreState(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if st.Account != r.Account || st.Epoch != r.Epoch {
+				return evidence.ErrScope
+			}
+			r.Recovery = &st
+		} else if guardErr != nil {
+			return guardErr
+		}
 		var check StartupCheck
 		err = tx.QueryRow(ctx, `SELECT checked_at,snapshot_at,portfolio_version,result FROM replay_startup_checks
             WHERE epoch=$1 ORDER BY check_id DESC LIMIT 1`, r.Epoch).Scan(&check.CheckedAt, &check.SnapshotAt, &check.PortfolioVersion, &check.Result)
 		if err == nil {
 			r.Startup = &check
+			if r.Recovery != nil {
+				err = tx.QueryRow(ctx, "SELECT COALESCE(restore_gaps,'[]'::jsonb) FROM replay_startup_checks WHERE epoch=$1 ORDER BY check_id DESC LIMIT 1", r.Epoch).Scan(&check.RestoreGaps)
+				if err != nil {
+					return err
+				}
+			}
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}

@@ -48,6 +48,18 @@ func (a Accounts) Record(ctx context.Context, s ledger.Snapshot, asOf int64, rec
 	}
 	hash := s.BusinessHash()
 	return pgx.BeginTxFunc(ctx, a.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		if err := requireOrdinaryDatabase(ctx, tx); err != nil {
+			if !errors.Is(err, ErrRecoveryRequired) {
+				return err
+			}
+			fence, err := readRestoreState(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if fence.Phase != "ISOLATED" || fence.Account != a.AccountID || a.Mode != config.Replay {
+				return ErrRecoveryRequired
+			}
+		}
 		if _, err := tx.Exec(ctx, "INSERT INTO account_epochs(mode,account_id) VALUES($1,$2) ON CONFLICT DO NOTHING", a.Mode, a.AccountID); err != nil {
 			return err
 		}

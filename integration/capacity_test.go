@@ -54,7 +54,11 @@ func newNamedCapacityAccount(t *testing.T, accountID string, balances []ledger.B
 	t.Helper()
 	_, accounts, f := setup(t)
 	accounts.AccountID = accountID
-	account := f.Account
+	return seedCapacity(t, accounts, f.Account, balances, at)
+}
+
+func seedCapacity(t *testing.T, accounts store.Accounts, account ledger.Snapshot, balances []ledger.Balance, at int64) capacityAccount {
+	t.Helper()
 	account.ObservedAt, account.Balances, account.OpenOrders = at, balances, []ledger.Order{}
 	for k := range account.Quotes {
 		q := &account.Quotes[k]

@@ -31,6 +31,8 @@ make check test-offline probe-image
 
 运行 `make probe-stream` 可复现订单流断线、成交通知漏发及重连补采。用 `bin/fin-agent reconciliation` 可查看最后一次连接状态、已落盘游标与独立账户核对结果。[运行说明](docs/replay-stream.md) · [A12 验收](docs/verification/M2-T05c.md)
 
+运行 `make probe-restore` 可复现旧备份中订单仍为 READY、交易所已经成交的场景。演练会用 `pg_dump`、`pg_restore` 恢复数据库与快照，并核对恢复期间的实际提交次数。[备份与恢复命令](docs/replay-backup.md) · [A25 验收](docs/verification/M2-T06a.md)
+
 ## 预览订单提案
 
 ```sh

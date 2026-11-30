@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -51,25 +50,26 @@ type ReplaySenderConfig struct {
 
 // ReplaySender serializes delivery, read-only recovery and shutdown on a pinned database connection.
 type ReplaySender struct {
-	mu       sync.Mutex
-	conn     *pgx.Conn
-	dir      *os.File
-	venue    ReplayReadClient
-	submit   func(context.Context, broker.LimitOrder) (broker.ExternalOrder, error)
-	canceler ReplayCancelClient
-	scope    broker.Scope
-	binding  proposal.Binding
-	rules    func(string) (proposal.RuleSnapshot, error)
-	now      func() time.Time
-	startup  StartupCheck
-	running  bool
+	mu             sync.Mutex
+	conn           *pgx.Conn
+	dir            *os.File
+	venue          ReplayReadClient
+	submit         func(context.Context, broker.LimitOrder) (broker.ExternalOrder, error)
+	canceler       ReplayCancelClient
+	scope          broker.Scope
+	binding        proposal.Binding
+	rules          func(string) (proposal.RuleSnapshot, error)
+	now            func() time.Time
+	startup        StartupCheck
+	recoveryBundle string
+	running        bool
 }
 
 func OpenReplaySender(ctx context.Context, cfg ReplaySenderConfig, venue ReplayOrderClient) (*ReplaySender, error) {
 	if venue == nil || cfg.Rules == nil {
 		return nil, evidence.ErrScope
 	}
-	s, err := openReplayWorker(ctx, cfg, venue, venue.Submit)
+	s, err := openReplayWorker(ctx, cfg, venue, venue.Submit, "")
 	if err == nil {
 		s.canceler, _ = venue.(ReplayCancelClient)
 	}
@@ -78,7 +78,7 @@ func OpenReplaySender(ctx context.Context, cfg ReplaySenderConfig, venue ReplayO
 
 // RunReplayReads operates the same single-host owner as the dispatcher with only read capabilities.
 func RunReplayReads(ctx context.Context, accounts Accounts, dir string, client ReplayReadClient) error {
-	s, err := openReplayWorker(ctx, ReplaySenderConfig{Accounts: accounts, RuntimeDir: dir}, client, nil)
+	s, err := openReplayWorker(ctx, ReplaySenderConfig{Accounts: accounts, RuntimeDir: dir}, client, nil, "")
 	if err != nil {
 		return err
 	}
@@ -88,7 +88,7 @@ func RunReplayReads(ctx context.Context, accounts Accounts, dir string, client R
 
 // RunReplayCancels also drains durable cancellation requests. This owner has no submission path.
 func RunReplayCancels(ctx context.Context, accounts Accounts, dir string, client ReplayCancelClient) error {
-	s, err := openReplayWorker(ctx, ReplaySenderConfig{Accounts: accounts, RuntimeDir: dir}, client, nil)
+	s, err := openReplayWorker(ctx, ReplaySenderConfig{Accounts: accounts, RuntimeDir: dir}, client, nil, "")
 	if err != nil {
 		return err
 	}
@@ -97,7 +97,7 @@ func RunReplayCancels(ctx context.Context, accounts Accounts, dir string, client
 	return s.RunReconciliation(ctx)
 }
 
-func openReplayWorker(ctx context.Context, cfg ReplaySenderConfig, venue ReplayReadClient, submit func(context.Context, broker.LimitOrder) (broker.ExternalOrder, error)) (*ReplaySender, error) {
+func openReplayWorker(ctx context.Context, cfg ReplaySenderConfig, venue ReplayReadClient, submit func(context.Context, broker.LimitOrder) (broker.ExternalOrder, error), recoveryBundle string) (*ReplaySender, error) {
 	a := cfg.Accounts
 	if venue == nil || a.Mode != config.Replay || a.Pool == nil || !config.ValidIdentifier(a.AccountID) || !filepath.IsAbs(cfg.RuntimeDir) {
 		return nil, evidence.ErrScope
@@ -109,11 +109,11 @@ func openReplayWorker(ctx context.Context, cfg ReplaySenderConfig, venue ReplayR
 	if scope.Venue != a.Mode.Venue() || scope.AccountID != a.AccountID || scope.Epoch < 1 {
 		return nil, evidence.ErrScope
 	}
-	dir, err := os.Open(cfg.RuntimeDir)
+	dir, err := lockRuntime(cfg.RuntimeDir)
 	if err != nil {
 		return nil, err
 	}
-	s := &ReplaySender{dir: dir, venue: venue, submit: submit, scope: scope, binding: proposal.Binding{AccountID: a.AccountID, Epoch: scope.Epoch, Environment: a.Mode}, rules: cfg.Rules, now: cfg.Now}
+	s := &ReplaySender{dir: dir, venue: venue, submit: submit, recoveryBundle: recoveryBundle, scope: scope, binding: proposal.Binding{AccountID: a.AccountID, Epoch: scope.Epoch, Environment: a.Mode}, rules: cfg.Rules, now: cfg.Now}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -124,12 +124,6 @@ func openReplayWorker(ctx context.Context, cfg ReplaySenderConfig, venue ReplayR
 		}
 	}()
 	if err = s.checkRuntime(); err != nil {
-		return nil, err
-	}
-	if err = syscall.Flock(int(dir.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			err = ErrSenderOwned
-		}
 		return nil, err
 	}
 	c, err := a.Pool.Acquire(ctx)
@@ -147,7 +141,11 @@ func openReplayWorker(ctx context.Context, cfg ReplaySenderConfig, venue ReplayR
 		err = ErrSenderOwned
 		return nil, err
 	}
-	if _, err = s.ReconcileStartup(ctx); err != nil {
+	if recoveryBundle == "" {
+		if _, err = s.ReconcileStartup(ctx); err != nil {
+			return nil, err
+		}
+	} else if err = s.owner(ctx); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -185,12 +183,18 @@ func (s *ReplaySender) checkRuntime() error {
 	if err != nil || !open.IsDir() || !os.SameFile(open, current) {
 		return ErrSenderStopped
 	}
-	_, err = os.Lstat(filepath.Join(s.dir.Name(), "RECOVERY_REQUIRED"))
-	if err == nil {
-		return ErrRecoveryRequired
-	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return err
+	if s.recoveryBundle != "" {
+		if err = requireMarker(s.dir.Name(), s.recoveryBundle); err != nil {
+			return err
+		}
+	} else {
+		_, err = os.Lstat(filepath.Join(s.dir.Name(), markerName))
+		if err == nil {
+			return ErrRecoveryRequired
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	if s.venue.Scope() != s.scope {
 		return evidence.ErrScope
@@ -205,14 +209,28 @@ func (s *ReplaySender) owner(ctx context.Context) error {
 	if s.conn == nil || s.conn.IsClosed() {
 		return ErrSenderStopped
 	}
-	var held bool
+	var held, fenced bool
 	err := s.conn.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory'
-		AND pid=pg_backend_pid() AND classid=781350106 AND objid=4 AND objsubid=2 AND granted)`).Scan(&held)
+		AND pid=pg_backend_pid() AND classid=781350106 AND objid=4 AND objsubid=2 AND granted),to_regclass('finagent_restore.control') IS NOT NULL`).Scan(&held, &fenced)
 	if err != nil {
 		return err
 	}
 	if !held {
 		return ErrSenderStopped
+	}
+	if fenced != (s.recoveryBundle != "") {
+		return ErrRecoveryRequired
+	}
+	if fenced {
+		var same bool
+		err = s.conn.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM finagent_restore.control WHERE singleton AND bundle=$1
+            AND account_id=$2 AND epoch=$3 AND phase='ISOLATED')`, s.recoveryBundle, s.scope.AccountID, s.scope.Epoch).Scan(&same)
+		if err != nil {
+			return err
+		}
+		if !same {
+			return ErrRecoveryRequired
+		}
 	}
 	return nil
 }

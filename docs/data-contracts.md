@@ -31,7 +31,7 @@
 | `/api/account` | epoch 和版本、原快照、受管估值、范围外余额、基线和日内变化。回放环境另含首次熔断观察和触发日基线。[字段定义](replay-drawdown.md) |
 | `/api/orders` | 活动回放周期内最新 100 笔订单意图、映射、撤单状态、剩余预留及终态释放额。[字段与命令](replay-cancels.md) |
 | `/api/fills` | 当前回放账户周期内最近 100 笔入账成交、逐笔费用、累计已入账与已结算数量、各资产净变化和剩余预留。[口径与命令](replay-fills.md) |
-| `/api/reconciliation` | 回放账户的最近账户核对、未决及人工核对总数、最近订单流观察和已提交投递游标。列表优先展示已升级的意图。[未决订单字段](replay-reconciliation.md) · [连接字段](replay-stream.md) |
+| `/api/reconciliation` | 回放账户的最近账户核对、未决及人工核对总数、最近订单流观察和已提交投递游标。列表优先展示已升级的意图。旧备份导入后，`backup_recovery` 展示数据库隔离阶段，`startup.restore_gaps` 标识待核对订单和成交。[未决订单字段](replay-reconciliation.md) · [连接字段](replay-stream.md) · [恢复状态](replay-backup.md) |
 
 领域错误返回 JSON 的 `error` 字段。未授权返回 401，格式或数据非法返回 400 `INVALID_DATA`，不存在的历史文件返回 404 `SNAPSHOT_MISSING`，哈希或索引损坏返回 409 `SNAPSHOT_CORRUPT`，过期报价或账户返回 409 `STALE_DATA`。命令行采集及写入可报告 `SCOPE_MISMATCH` 或 `OBSERVATION_CONFLICT`。路由和方法不匹配遵循 Go HTTP 的 404 和 405。
 

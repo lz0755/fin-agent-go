@@ -16,10 +16,11 @@ import (
 var ErrStartupReconciliation = errors.New("STARTUP_RECONCILIATION_REQUIRED")
 
 type StartupCheck struct {
-	CheckedAt        int64  `json:"checked_at"`
-	SnapshotAt       int64  `json:"snapshot_at"`
-	PortfolioVersion int64  `json:"portfolio_version"`
-	Result           string `json:"result"`
+	CheckedAt        int64        `json:"checked_at"`
+	SnapshotAt       int64        `json:"snapshot_at"`
+	PortfolioVersion int64        `json:"portfolio_version"`
+	Result           string       `json:"result"`
+	RestoreGaps      []RestoreGap `json:"restore_gaps,omitempty"`
 }
 
 func (r StartupCheck) allows(side string, accountAsOf int64) bool {
@@ -86,12 +87,25 @@ func (s *ReplaySender) reconcileStartup(ctx context.Context) (StartupCheck, erro
 			if _, err = local.Value(config.Replay, local.ObservedAt); err != nil {
 				return evidence.ErrCorrupt
 			}
-			report.Result, err = s.compareInventory(ctx, tx, local, external, report.CheckedAt, checkID)
+			if s.recoveryBundle != "" {
+				report.Result, report.RestoreGaps, err = s.compareRestored(ctx, tx, local, external, report.CheckedAt, checkID)
+			} else {
+				report.Result, err = s.compareInventory(ctx, tx, local, external, report.CheckedAt, checkID)
+			}
 			if err != nil {
 				return err
 			}
 			observed, err = json.Marshal(external)
 			if err != nil {
+				return err
+			}
+		}
+		if s.recoveryBundle != "" {
+			gaps, err := json.Marshal(report.RestoreGaps)
+			if err != nil {
+				return err
+			}
+			if _, err = tx.Exec(ctx, "UPDATE replay_startup_checks SET restore_gaps=$2::jsonb WHERE check_id=$1", checkID, gaps); err != nil {
 				return err
 			}
 		}
