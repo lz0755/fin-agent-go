@@ -1,0 +1,27 @@
+# 里程碑状态
+
+范围与进入条件以[计划书 §14](project-plan.md)为准。首批交付验证 M0、M1 的独立离线工作包。项目负责人选择保留真实模型及测试账户验收。
+
+| 阶段 | 完整 Gate | 当前证据与待办 |
+| --- | --- | --- |
+| M0 | BLOCKED | A 层框架、协议和镜像探针通过。真实模型和 Testnet 只读能力保留。[验证](verification/M0.md) |
+| M1 | BLOCKED | A15、A20 快照、A26 账户底座断言通过。前置 M0、真实录制和账户核对仍待验收。[验证](verification/M1.md) |
+| M2 | NOT_RUN | 等待 M1；首个工作包为持久 FakeBroker 及故障夹具 |
+| M3 | NOT_RUN | 等待 M1；固定指标与独立参考样本归本阶段 |
+| M4 | NOT_RUN | 等待 M3；单 Agent、正式 MCP 和冻结模型基线 |
+| M5 | NOT_RUN | 等待 M2、M4；多 Agent 与审批控制台 |
+| M6 | NOT_RUN | 等待 M5；故障、研究质量与成本评测 |
+| M7 | NOT_RUN | 等待 M6；安装、恢复与有界运行验收 |
+
+| 任务 | 状态 | 证据 |
+| --- | --- | --- |
+| [M0-T01 工程骨架](tasks/M0-T01.md) | DONE | 编译、格式与 CLI |
+| [M0-T02 编排与模型适配](tasks/M0-T02.md) | BLOCKED | 本地协议和新进程恢复已通过，真实模型待验 |
+| [M0-T03 Broker 与容器](tasks/M0-T03.md) | BLOCKED | 本地只读协议、固定镜像已通过，真实账户待验 |
+| [M0-T04 初版契约](tasks/M0-T04.md) | DONE | 版本、状态、预算、负责人和退出条件 |
+| [M1-T01 快照仓储](tasks/M1-T01.md) | DONE | 并发发布、回读、损坏与缺失 |
+| [M1-T02 行情与新闻](tasks/M1-T02.md) | BLOCKED | 冻结数据及采集器就绪，真实录制保留 |
+| [M1-T03 账户与基线](tasks/M1-T03.md) | BLOCKED | 账本与跨进程断言通过，真实账户核对保留 |
+| [M1-T04 只读 API](tasks/M1-T04.md) | DONE | 鉴权、三类真实 HTTP 读取、模式隔离 |
+
+A20、A26 只在各自已实施的子场景中计入通过。后续变更影响现有证据时，在验证记录标记 STALE 并复验。详见[最近交接](handoffs/latest.md)。
