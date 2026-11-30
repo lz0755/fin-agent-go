@@ -98,7 +98,7 @@ func (s *ReplaySender) deliver(ctx context.Context, eventID int64) (Intent, erro
 	writeCtx, cancel := context.WithTimeout(ctx, window)
 	answer, writeErr := s.venue.Submit(writeCtx, c.order)
 	cancel()
-	if writeErr == broker.ErrRejected {
+	if writeErr == broker.ErrRejected && answer == (broker.ExternalOrder{}) {
 		return s.finish(ctx, c, "REJECTED", "BROKER_REJECTED", nil, broker.ErrRejected)
 	}
 	if writeErr != nil || !matchesDispatch(s.scope, c.order, answer) {

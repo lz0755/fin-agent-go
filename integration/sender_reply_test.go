@@ -46,6 +46,9 @@ func TestReplaySenderAmbiguousRepliesKeepReserve(t *testing.T) {
 		{"ambiguous_rejection", func(o broker.ExternalOrder) (broker.ExternalOrder, error) {
 			return o, errors.Join(broker.ErrRejected, broker.ErrOutcomeUnknown)
 		}},
+		{"order_and_rejection", func(o broker.ExternalOrder) (broker.ExternalOrder, error) {
+			return o, broker.ErrRejected
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newSenderFixture(t, "BUY", fakebroker.Script{})
