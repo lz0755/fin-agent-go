@@ -15,6 +15,7 @@ import (
 const cleanupTimeout = 8 * time.Second
 
 type cleanupReport struct {
+	verifiedID           string
 	kill, exited, absent bool
 	failure              string
 }
@@ -44,6 +45,7 @@ func (e *Engine) stopContainer(ctx context.Context, id, owner, run string) (r cl
 	}
 	// Use the full immutable ID after resolving the durable name.
 	id = c.ID
+	r.verifiedID = id
 	if c.State.Running {
 		_, err = e.docker.ContainerKill(ctx, id, client.ContainerKillOptions{Signal: "KILL"})
 		if err == nil {
@@ -136,8 +138,9 @@ func (s *Service) clean(a *attempt) error {
 	tag, err := s.archive.Pool.Exec(persist, `UPDATE calculation_jobs SET cleanup_status=$3,cleanup_at=clock_timestamp(),
         cleanup_attempts=cleanup_attempts+1,cleanup_failures=cleanup_failures+CASE WHEN $4='' THEN 0 ELSE 1 END,
         last_cleanup_error=CASE WHEN $4='' THEN last_cleanup_error ELSE $4 END,
-        kill_sent=kill_sent OR $5,exit_observed=exit_observed OR $6,container_absent=$7 WHERE worker_id=$1 AND run_id=$2`,
-		s.owner, a.run, status, r.failure, r.kill, r.exited, r.absent)
+        kill_sent=kill_sent OR $5,exit_observed=exit_observed OR $6,container_absent=$7,
+        container_id=CASE WHEN $8='' THEN container_id ELSE $8 END WHERE worker_id=$1 AND run_id=$2`,
+		s.owner, a.run, status, r.failure, r.kill, r.exited, r.absent, r.verifiedID)
 	if err != nil || tag.RowsAffected() != 1 || r.failure != "" {
 		return errors.Join(ErrCleanup, err)
 	}

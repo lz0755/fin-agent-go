@@ -75,6 +75,11 @@ func TestComputeLifecycleRecoveredInventory(t *testing.T) {
 	}
 	recovered := awaitJob(t, p.client, "stale-container-id", stale, "FAILED", "CLEAN")
 	assertRemoved(t, dir, recovered)
+	var auditedID string
+	err = db.QueryRow(t.Context(), "SELECT container_id FROM calculation_jobs WHERE worker_id=$1 AND run_id=$2", owner, stale).Scan(&auditedID)
+	if err != nil || auditedID != staleID {
+		t.Fatal("verified container identity", auditedID, err)
+	}
 	if actualContainer(t, containerRun, false) != "" {
 		t.Fatal("orphaned created container still present")
 	}
