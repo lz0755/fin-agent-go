@@ -1,7 +1,7 @@
-# M4-T01 只读研究工具交接
+# M4-T02 新闻证据与引用回放交接
 
-本机回放服务现可提供 `market.get_closed_bars`、`market.get_quote`、`news.search`、`account.get_snapshot` 和 `analysis.compute_indicators`。`fin-agent serve-research-mcp` 接受由服务端读取的研究绑定文件和固定执行器的 Unix socket 绝对路径。示例绑定与 M1 的 24 根 BTCUSDT 夹具匹配。服务使用专用 `FIN_MCP_TOKEN`。[启动与调用示例](../research-tools.md) · [示例绑定](../../deploy/research-replay.json)
+`news.search` 现在返回历史可用性等级以及每次成功调用的回执。服务端绑定研究时点和证据用途。`fin-agent verify-news-citations BINDINGS RECEIPTS REFERENCES` 可在独立进程中恢复同一次检索实际返回的内容，并按证据 ID 核验引用。原始采集库与回放库可分开保存，经 `import-news-recording` 验证导入的新闻副本能独立回放。[启动和核验示例](../research-evidence.md)
 
-M4-T01 离线 PASS。A15 覆盖带正确文件哈希的未收盘 K 线。A22 已验证新闻文本和调用参数无法增加工具权限。正常、预热不足、计算失败的回执均经过正式 MCP 和 M3 执行器验证。服务在真实 PostgreSQL 锁竞争下执行并发上限和超时，释放名额后可继续读取。本机 Docker 缺少 cgroup 委派，数值成功路径取自实施配额的 CI。[测试证据](../verification/M4-T01.md)
+M4-T02 离线 PASS。使用真实 PostgreSQL、正式 MCP 客户端及合成录制数据验证三种等级、同一网址改稿、较晚日期和新增文章过滤、版本索引冲突、回执越界、快照或档案依据丢失。迁移 021 为既有新闻保留先前的首次观察时间。并发重复发布同一原始响应时会核对文件和全部元数据。[验收记录](../verification/M4-T02.md)
 
-下一离线包是 **M4-T02 证据归一化与快照回放**。沿用现有 `evidence_id`、归档哈希、抓取与首次观察时刻，实现可核对的引用与历史可用性等级，覆盖缺失或内容不匹配的引用。完整 M0–M3 仍有预留的外部验收和前置依赖，完整 M4–M7 为 NOT_RUN。[阶段索引](../verification/M4.md) · [里程碑](../milestones.md)
+下一离线包为 **M4-T03 单 Agent 循环与共享预算**。研究进程需要保存自身观察到的成功工具回执，模型只提供证据引用。将调用和 Token 的预留及修正、总期限、取消、结构化结果、失败及 NO_ACTION 接入同一研究流程。M4 的完整 Gate 还需后续报告与真实模型基线。M0–M3 原有外部验收继续保留。[阶段索引](../verification/M4.md) · [里程碑](../milestones.md)

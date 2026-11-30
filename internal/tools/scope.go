@@ -30,6 +30,7 @@ type NewsBinding struct {
 	Query      string `json:"query"`
 	TimeRange  string `json:"time_range"`
 	SnapshotID string `json:"snapshot_id"`
+	ArchiveID  string `json:"archive_snapshot_id,omitempty"`
 }
 
 // Scope is supplied by the research service or the local operator. It is never
@@ -45,6 +46,7 @@ type Scope struct {
 	Tools             []string      `json:"tools"`
 	Bars              []BarBinding  `json:"bars"`
 	News              []NewsBinding `json:"news"`
+	NewsUse           string        `json:"news_use,omitempty"`
 }
 
 var ErrBinding = errors.New("INVALID_RESEARCH_BINDING")
@@ -66,7 +68,7 @@ func ReadScope(r io.Reader) (Scope, error) {
 
 func (s Scope) validate() error {
 	if s.Schema != "research-tools/v1" || !config.ValidIdentifier(s.RunID) || !evidence.Symbol(s.Symbol) || !evidence.ValidTime(s.AsOf) ||
-		len(s.Tools) == 0 || len(s.Tools) > 5 || len(s.Bars) > 32 || len(s.News) > 32 {
+		(s.NewsUse != "" && s.NewsUse != Engineering && s.NewsUse != Historical && s.NewsUse != PointInTime) || len(s.Tools) == 0 || len(s.Tools) > 5 || len(s.Bars) > 32 || len(s.News) > 32 {
 		return ErrBinding
 	}
 	seen := map[string]bool{}
@@ -96,7 +98,8 @@ func (s Scope) validate() error {
 	searches := map[[2]string]bool{}
 	for _, n := range s.News {
 		key := [2]string{n.Query, n.TimeRange}
-		if !validQuery(n.Query) || windows[n.TimeRange] == 0 || searches[key] || !evidence.DigestPattern.MatchString(n.SnapshotID) {
+		if !validQuery(n.Query) || windows[n.TimeRange] == 0 || searches[key] || !evidence.DigestPattern.MatchString(n.SnapshotID) ||
+			n.ArchiveID != "" && (!evidence.DigestPattern.MatchString(n.ArchiveID) || n.ArchiveID == n.SnapshotID) {
 			return ErrBinding
 		}
 		searches[key] = true

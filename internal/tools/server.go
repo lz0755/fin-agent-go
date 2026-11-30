@@ -47,6 +47,7 @@ func NewServer(archive store.Archive, accounts store.Accounts, scope Scope, sock
 		(slices.Contains(scope.Tools, Indicators) && !filepath.IsAbs(socket)) {
 		return nil, evidence.ErrScope
 	}
+	scope.Tools = slices.Clone(scope.Tools)
 	scope.Bars = slices.Clone(scope.Bars)
 	scope.News = slices.Clone(scope.News)
 	s := &sources{scope: scope, archive: archive, accounts: accounts, socket: socket, slots: make(chan struct{}, ConcurrentCalls)}
@@ -122,7 +123,7 @@ func failure(code string) *mcp.CallToolResult {
 }
 
 func errorCode(err error) string {
-	for _, code := range []error{evidence.ErrMissing, evidence.ErrScope, evidence.ErrInvalid, evidence.ErrStale, evidence.ErrCorrupt, evidence.ErrTooLarge} {
+	for _, code := range []error{evidence.ErrMissing, evidence.ErrScope, evidence.ErrInvalid, evidence.ErrStale, evidence.ErrCorrupt, evidence.ErrTooLarge, ErrEvidenceUse, ErrArchiveProof} {
 		if errors.Is(err, code) {
 			return code.Error()
 		}

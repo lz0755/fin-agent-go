@@ -19,6 +19,7 @@ type News struct {
 	FirstSeen int64  `json:"first_seen_at"`
 	FetchedAt int64  `json:"fetched_at"`
 	Raw       []byte `json:"raw_response"` // base64 in JSON preserves the exact provider bytes
+	OriginID  string `json:"origin_snapshot_id,omitempty"`
 }
 type Article struct {
 	URL         string `json:"url"`
@@ -57,11 +58,7 @@ func (n News) Items(mode config.Mode, asOf int64) ([]Item, error) {
 	if n.Venue == "" || n.Venue != mode.Venue() {
 		return nil, ErrScope
 	}
-	want := "recorded"
-	if mode == config.Replay {
-		want = "fixture"
-	}
-	if n.Class != want || n.Source != "tavily" || n.Schema != "news/v1" || !ValidTime(asOf) || !ValidTime(n.FirstSeen) || n.FirstSeen != n.FetchedAt || n.FetchedAt > asOf || len(n.Raw) > 1<<20 {
+	if !n.validOrigin(mode) || n.Source != "tavily" || !ValidTime(asOf) || !ValidTime(n.FirstSeen) || n.FirstSeen != n.FetchedAt || n.FetchedAt > asOf || len(n.Raw) > 1<<20 {
 		return nil, ErrInvalid
 	}
 	var reply struct {

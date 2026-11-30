@@ -43,7 +43,7 @@ func TestResearchScopeManifest(t *testing.T) {
 		t.Fatal("ambiguous dataset binding", err)
 	}
 	scope.Bars = scope.Bars[:1]
-	scope.News = []NewsBinding{{"q", "day", strings.Repeat("b", 64)}, {"q", "day", strings.Repeat("c", 64)}}
+	scope.News = []NewsBinding{{Query: "q", TimeRange: "day", SnapshotID: strings.Repeat("b", 64)}, {Query: "q", TimeRange: "day", SnapshotID: strings.Repeat("c", 64)}}
 	if err = scope.validate(); !errors.Is(err, ErrBinding) {
 		t.Fatal("ambiguous query binding", err)
 	}

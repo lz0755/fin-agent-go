@@ -36,7 +36,7 @@ curl --silent --show-error --fail-with-body http://127.0.0.1:8080/mcp \
 | --- | --- | --- |
 | `market.get_closed_bars` | `symbol`、`timeframe`、`limit` | 支持 BTCUSDT、ETHUSDT 的 1h 窗口，研究只允许其绑定标的。`limit` 为 1–10000 的整数，必须命中已录制窗口的行数。结果含 DatasetID、行数、首开与末收时间、质量和最多 3 根末尾预览。 |
 | `market.get_quote` | `symbol` | 读取绑定标的和 `quote_received_at` 对应的记录，验证来源时间、接收时间、数量和 5 秒新鲜度。 |
-| `news.search` | `query`、`time_range`、`max_results` | 查询为 1–256 字节，`day`、`week`、`month` 对应向前 24 小时、7 天、30 天。逐字匹配已录制的查询与窗口，最多返回 `max_results` 项，取值为 1–5。返回快照 ID、来源类别、内容版本 ID、正文哈希、公开链接、摘录、时点及日期可信度。 |
+| `news.search` | `query`、`time_range`、`max_results` | 查询为 1–256 字节，`day`、`week`、`month` 对应向前 24 小时、7 天、30 天。逐字匹配已录制的查询与窗口，最多返回 `max_results` 项，取值为 1–5。返回快照 ID、来源类别、内容版本 ID、正文哈希、公开链接、摘录、时点、日期可信度、证据等级及调用回执。 |
 | `account.get_snapshot` | 空对象 | 精确读取部署账户在绑定 epoch 和观察时刻的记录，返回该行的组合版本、余额、受管持仓及估值、开放订单和采集时间。通过业务哈希和存档净值核对后才返回。 |
 | `analysis.compute_indicators` | `dataset_id`、`tool_id`，可选 `parameters` | 只接受当前研究绑定的 DatasetID 和 `fixed-indicators/v1`。允许省略参数或重述固定参数。经 M3 私有执行器验证本次运行的指标、实际输入哈希和清理回执，返回 `job_id`、`run_id` 及指标。预热不足保留空值与对应的 warnings。 |
 
@@ -44,7 +44,7 @@ curl --silent --show-error --fail-with-body http://127.0.0.1:8080/mcp \
 
 同一资料可以有多份历史记录。服务按绑定的归档 ID、账户周期和观察时刻读取，缺失会返回 `SNAPSHOT_MISSING`。报价或账户在截止时刻已超过新鲜度时返回 `STALE_DATA`。K 线校验来源、行数、闭合和连续性，截止后生成的归档不能用于较早的研究。指标调用先做相同检查，再提交作业。[M1 数据契约](data-contracts.md)
 
-新闻版本的抓取时刻必须在研究截止之前或与之相等。服务同时检查首次观察时间、提供方的发布时间和更新时间。可解析的发布时间标记 `PROVIDER_REPORTED`，仅有日期时按 UTC 整日与研究窗口求交。无法判断发布日期的版本若已在窗口内观察到，可以返回并标记 `UNKNOWN`。已有录制且符合条件的文章为零时返回空数组。未录制的查询返回 `SNAPSHOT_MISSING`。原文链接和摘录只作为数据返回。
+默认回放和严格时点研究要求原始观察早于或等于截止时刻。历史研究可绑定独立的早期档案依据，事后材料仅可按显式工程用途查看。服务同时检查首次观察时间、提供方的发布时间和更新时间。可解析的发布时间标记 `PROVIDER_REPORTED`，仅有日期时按 UTC 整日与研究窗口求交。无法判断发布日期的版本若已在窗口内观察到，可以返回并标记 `UNKNOWN`。已有录制且符合条件的文章为零时返回空数组。未录制的查询返回 `SNAPSHOT_MISSING`。原文链接和摘录只作为数据返回。[证据等级、研究用途与引用核验](research-evidence.md)
 
 ## 请求、资源与错误
 
