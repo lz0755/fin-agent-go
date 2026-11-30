@@ -3,6 +3,8 @@
 在支持容器 CPU、内存与 PID 限额的 Linux/amd64 Docker 主机上，从本分支仓库根目录运行。Go 工具链固定为 1.27.4。首次准备下载锁定依赖。[安装环境](install-recovery.md)
 
 ```sh
+git clone --branch codex/m7-bounded-operations https://github.com/lz0755/fin-agent-go.git
+cd fin-agent-go
 make prepare
 make test-bounded-run
 ```
