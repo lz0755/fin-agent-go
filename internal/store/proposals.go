@@ -43,11 +43,15 @@ type rowReader interface {
 
 func lockPortfolio(ctx context.Context, tx pgx.Tx, b proposal.Binding) (int64, error) {
 	var version int64
-	err := tx.QueryRow(ctx, `SELECT portfolio_version FROM account_epochs
+	var paused bool
+	err := tx.QueryRow(ctx, `SELECT portfolio_version,COALESCE((to_jsonb(e)->>'reset_paused')::boolean,false) FROM account_epochs e
 		WHERE mode=$1 AND account_id=$2 AND epoch=$3 AND active FOR UPDATE`,
-		b.Environment, b.AccountID, b.Epoch).Scan(&version)
+		b.Environment, b.AccountID, b.Epoch).Scan(&version, &paused)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, evidence.ErrScope
+	}
+	if err == nil && paused {
+		return 0, ErrEpochPaused
 	}
 	if err == nil && version == 0 {
 		return 0, evidence.ErrMissing

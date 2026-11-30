@@ -92,9 +92,21 @@ type Fill struct {
 	TradeTime       int64  `json:"trade_time,omitempty"` // Older replay records have no exchange timestamp.
 }
 
+// EpochReceipt is the independent replay venue's record of retiring a ledger and opening its successor.
+type EpochReceipt struct {
+	ID                string `json:"id"`
+	Previous          Scope  `json:"previous"`
+	PreviousOpeningID string `json:"previous_opening_id,omitempty"`
+	History           string `json:"old_venue_history"`
+	Next              Scope  `json:"next"`
+	At                int64  `json:"recorded_at"`
+}
+
 // ReplayInventory is one atomic read of the independent fixture ledger.
 type ReplayInventory struct {
 	Scope        Scope            `json:"scope"`
+	OpenedBy     *EpochReceipt    `json:"opened_by,omitempty"`
+	RetiredBy    *EpochReceipt    `json:"retired_by,omitempty"`
 	Balances     []ledger.Balance `json:"balances"`
 	OpenOrders   []ExternalOrder  `json:"open_orders"`
 	ClosedOrders []ExternalOrder  `json:"closed_orders,omitempty"`

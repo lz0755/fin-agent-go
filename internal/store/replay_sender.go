@@ -171,30 +171,37 @@ func (s *ReplaySender) Close() {
 	}
 }
 
-func (s *ReplaySender) checkRuntime() error {
-	if s.dir == nil {
+func checkRuntimeDir(dir *os.File, recoveryBundle string) error {
+	if dir == nil {
 		return ErrSenderStopped
 	}
-	open, err := s.dir.Stat()
+	open, err := dir.Stat()
 	if err != nil {
 		return err
 	}
-	current, err := os.Stat(s.dir.Name())
+	current, err := os.Stat(dir.Name())
 	if err != nil || !open.IsDir() || !os.SameFile(open, current) {
 		return ErrSenderStopped
 	}
-	if s.recoveryBundle != "" {
-		if err = requireMarker(s.dir.Name(), s.recoveryBundle); err != nil {
+	if recoveryBundle != "" {
+		if err = requireMarker(dir.Name(), recoveryBundle); err != nil {
 			return err
 		}
 	} else {
-		_, err = os.Lstat(filepath.Join(s.dir.Name(), markerName))
+		_, err = os.Lstat(filepath.Join(dir.Name(), markerName))
 		if err == nil {
 			return ErrRecoveryRequired
 		}
 		if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
+	}
+	return nil
+}
+
+func (s *ReplaySender) checkRuntime() error {
+	if err := checkRuntimeDir(s.dir, s.recoveryBundle); err != nil {
+		return err
 	}
 	if s.venue.Scope() != s.scope {
 		return evidence.ErrScope

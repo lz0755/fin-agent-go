@@ -78,14 +78,16 @@ type entry struct {
 }
 
 type state struct {
-	OpeningBalances []ledger.Balance    `json:"opening_balances,omitempty"`
-	SubmitReceipts  int                 `json:"submit_receipts"`
-	CancelReceipts  int                 `json:"cancel_receipts"`
-	Lookups         int                 `json:"lookups"`
-	TradeCount      int64               `json:"trade_count"`
-	Orders          []entry             `json:"orders"`
-	Events          []broker.OrderEvent `json:"events"`
-	Deliveries      []int64             `json:"deliveries"` // ordered list of immutable event IDs
+	OpenedBy        *broker.EpochReceipt `json:"opened_by,omitempty"`
+	RetiredBy       *broker.EpochReceipt `json:"retired_by,omitempty"`
+	OpeningBalances []ledger.Balance     `json:"opening_balances,omitempty"`
+	SubmitReceipts  int                  `json:"submit_receipts"`
+	CancelReceipts  int                  `json:"cancel_receipts"`
+	Lookups         int                  `json:"lookups"`
+	TradeCount      int64                `json:"trade_count"`
+	Orders          []entry              `json:"orders"`
+	Events          []broker.OrderEvent  `json:"events"`
+	Deliveries      []int64              `json:"deliveries"` // ordered list of immutable event IDs
 }
 
 const key = "venue=$1 AND account_id=$2 AND account_epoch=$3"
@@ -150,6 +152,9 @@ func (b *Book) change(ctx context.Context, apply func(*state) error) error {
 		s, err := b.load(ctx, tx)
 		if err != nil {
 			return err
+		}
+		if s.RetiredBy != nil {
+			return evidence.ErrScope
 		}
 		before := len(s.Deliveries)
 		outcome = apply(&s)

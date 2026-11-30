@@ -41,6 +41,7 @@ func (s *ReplaySender) reconcileStartup(ctx context.Context) (StartupCheck, erro
 	s.startup = StartupCheck{}
 	var report StartupCheck
 	var checkID int64
+	var expectedOpening string
 	err := s.withRecoveredAccount(ctx, func(ctx context.Context, tx pgx.Tx, version int64) error {
 		report.PortfolioVersion = version
 		report.CheckedAt = s.now().UnixMilli()
@@ -65,8 +66,9 @@ func (s *ReplaySender) reconcileStartup(ctx context.Context) (StartupCheck, erro
 		var raw, observed []byte
 		var at int64
 		var hash string
-		err := tx.QueryRow(ctx, `SELECT observed_at,state_hash,payload FROM account_snapshots
-           WHERE epoch=$1 ORDER BY observed_at DESC LIMIT 1`, s.scope.Epoch).Scan(&at, &hash, &raw)
+		err := tx.QueryRow(ctx, `SELECT s.observed_at,s.state_hash,s.payload,COALESCE(to_jsonb(e)->>'opening_receipt','')
+           FROM account_snapshots s JOIN account_epochs e USING(mode,account_id,epoch)
+           WHERE e.epoch=$1 ORDER BY s.observed_at DESC LIMIT 1`, s.scope.Epoch).Scan(&at, &hash, &raw, &expectedOpening)
 		if err != nil {
 			return err
 		}
@@ -75,8 +77,10 @@ func (s *ReplaySender) reconcileStartup(ctx context.Context) (StartupCheck, erro
 			report.Result = "INVENTORY_SCOPE_MISMATCH"
 		case readErr != nil:
 			report.Result = "INVENTORY_UNAVAILABLE"
-		case external.Scope != s.scope:
+		case external.Scope != s.scope || !receiptMatches(s.scope, expectedOpening, external.OpenedBy):
 			report.Result = "INVENTORY_SCOPE_MISMATCH"
+		case external.RetiredBy != nil:
+			report.Result = "EPOCH_RETIRED"
 		case at != report.SnapshotAt || version != report.PortfolioVersion:
 			report.Result = "LOCAL_OBSERVATION_CHANGED"
 		default:
@@ -118,6 +122,16 @@ func (s *ReplaySender) reconcileStartup(ctx context.Context) (StartupCheck, erro
 	})
 	if err == nil {
 		s.startup = report
+		if expectedOpening != "" {
+			switch report.Result {
+			case "INVENTORY_SCOPE_MISMATCH":
+				return report, evidence.ErrScope
+			case "INVENTORY_UNAVAILABLE":
+				return report, readErr
+			case "EPOCH_RETIRED":
+				return report, ErrEpochPaused
+			}
+		}
 	}
 	return report, err
 }

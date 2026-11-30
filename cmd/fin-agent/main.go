@@ -24,7 +24,7 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
-const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | capture-market | capture-account [--reconciled] | capture-news QUERY"
+const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | begin-epoch-reset DIR KEY | epoch-status KEY | review-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET | confirm-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET HASH | epoch-audit EPOCH KIND [AFTER] | observe-replay SOCKET | import-replay-quotes FILE | capture-market | capture-account [--reconciled] | capture-news QUERY"
 
 func output(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
 
@@ -45,22 +45,20 @@ func serve(ctx context.Context, c config.Config, s api.Server) error {
 		return server.Shutdown(grace)
 	}
 }
-func loadFixture(path string) (store.Fixture, error) {
-	var f store.Fixture
+func loadJSON(path string, value any) error {
 	file, err := os.Open(path)
 	if err != nil {
-		return f, err
+		return err
 	}
 	defer file.Close()
 	b, err := io.ReadAll(io.LimitReader(file, evidence.MaxBytes+1))
 	if err != nil {
-		return f, err
+		return err
 	}
 	if len(b) > evidence.MaxBytes {
-		return f, evidence.ErrInvalid
+		return evidence.ErrInvalid
 	}
-	err = config.Decode(b, &f)
-	return f, err
+	return config.Decode(b, value)
 }
 
 func capture(ctx context.Context, c config.Config, a store.Archive, accounts store.Accounts, args []string) error {
@@ -132,7 +130,7 @@ func run() error {
 		return err
 	}
 	switch args[0] {
-	case "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
+	case "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes", "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
 		if c.Mode != config.Replay {
 			return evidence.ErrScope
 		}
@@ -148,6 +146,10 @@ func run() error {
 	defer pool.Close()
 	a := store.Archive{Pool: pool, Dir: c.SnapshotDir, Mode: c.Mode}
 	accounts := store.Accounts{Pool: pool, Mode: c.Mode, AccountID: c.AccountID}
+	switch args[0] {
+	case "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes":
+		return epochCommand(ctx, accounts, c.OwnerID, args)
+	}
 	switch {
 	case len(args) == 2 && args[0] == "backup-replay":
 		m, err := a.BackupReplay(root, c.AccountID, args[1])
@@ -254,8 +256,8 @@ func run() error {
 		if c.Mode != config.Replay {
 			return evidence.ErrScope
 		}
-		f, err := loadFixture(args[1])
-		if err != nil {
+		var f store.Fixture
+		if err = loadJSON(args[1], &f); err != nil {
 			return err
 		}
 		r, err := a.Import(ctx, accounts, f)
