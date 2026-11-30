@@ -49,4 +49,4 @@ FIN_DATABASE_URL="$TARGET_DSN" bin/fin-agent -config "$TARGET_CONFIG" fills
 
 核对命令按当前周期读取独立的开放及终态订单、逐笔成交、费用和余额。可唯一对应且条款相符的订单能够重新建立映射。重复 ClientOrderID、来源错误、孤立订单、缺失成交或查无原单都会给出差异。可疑映射回滚，原预留继续生效。已证实的成交可先入账，缩减预留还需要按既有账户流程录入一份匹配的新鲜观察，并重新核对。[成交结算规则](replay-fills.md)
 
-证据不足时，命令先输出 JSON，再以 RESTORE_INCOMPLETE 退出。最近的账户结果、`restore_gaps` 和数据库隔离状态也可通过鉴权 `GET /api/reconciliation` 查看。核对成功仍保留恢复隔离。跨周期的显式处置属后续 M2-T06b。[阶段状态](milestones.md)
+证据不足时，命令先输出 JSON，再以 RESTORE_INCOMPLETE 退出。最近的账户结果、`restore_gaps` 和数据库隔离状态也可通过鉴权 `GET /api/reconciliation` 查看。核对成功后恢复库继续保持隔离。正常回放部署若取得独立交易所的重置回执，可另按换期流程显式开账。[换期操作手册](replay-epochs.md) · [阶段状态](milestones.md)

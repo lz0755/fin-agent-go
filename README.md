@@ -1,6 +1,23 @@
 # fin-agent-go
 
-单用户 Go 投研与现货模拟盘系统。当前分支提供本机回放操作台，可查看持仓、修改并审批固定提案、人工限价减仓、撤单及显式恢复熔断。审批与独立模拟交易所均可离线验收。真实模型、新闻录制和 Testnet 联调保留。[里程碑](docs/milestones.md)
+这是一个使用 Go 1.27.4 的单机现货投研与模拟盘系统。单 Agent 或情报、反方两个 Agent 从冻结数据生成带来源的报告。操作员可以审阅分歧、修改并批准指定版本的提案，随后查回模拟委托、成交、撤单和剩余预留。
+
+## 从哪里开始
+
+在 Linux/amd64 上检出当前交付分支。依赖准备需要 Go 1.27.4、Node.js 24、Python、Make 和 Docker。完整研究演示还需要本机浏览器及可强制执行的容器资源限额。[环境与配置](docs/operations/README.md)
+
+```sh
+git clone --branch codex/m7-delivery-guide https://github.com/lz0755/fin-agent-go.git
+cd fin-agent-go
+make prepare
+```
+
+| 目标 | 入口 |
+| --- | --- |
+| 第一次演示 | `make demo-replay` 自动走完双 Agent 研究、人工批准、撤单和人工拒绝。[逐步演示](docs/controlled-demo.md) |
+| 日常操作和恢复 | 选择临时操作台或持久只读回放库，按手册配置、启动、停机、重启，处理未知订单、熔断及旧备份。[运行手册](docs/operations/README.md) |
+| 理解架构 | 查五个固定研究工具、人工审批边界、唯一发送器和固定计算执行器。[当前架构决定](docs/decisions/0002-offline-system.md) |
+| 查验交付范围 | 读取真实测量的费用、时延、订单及清理结果。真实模型、新闻与 Testnet 保留，独立研究签核 0/24。[实测和待验条件](docs/operations/results.md) · [里程碑](docs/milestones.md) |
 
 ## 运行本机操作台
 
@@ -98,35 +115,7 @@ make probe-proposal
 
 ## 查看第一份回放
 
-在仓库根目录执行以下命令。示例随机生成本机数据库密码和 HTTP 读取令牌，同一开发数据库后续启动需沿用第一次生成的密码。长期运行可从本机密钥管理器注入这些环境变量。
-
-```sh
-export FIN_DB_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
-export FIN_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
-export FIN_DATABASE_URL="postgres://finagent:${FIN_DB_PASSWORD}@127.0.0.1:5432/finagent?sslmode=disable"
-docker compose -f deploy/compose.yaml up -d --wait
-
-make build
-bin/fin-agent migrate
-bin/fin-agent import-fixture evals/fixtures/replay-v1.json
-bin/fin-agent account
-```
-
-导入命令返回 `dataset_id` 和 `news_id`。示例按 UTC 2026-11-20 10:00:01 回放，24 根小时 K 线均已收盘。BTC 的 free 与 locked 合计 0.5，ETH 合计 2，USDT 合计 1,000，受管净值为 35,000 USDT。BNB 在 `outside_scope` 单独展示。新闻正文是仓库自带的合成样本。
-
-启动 HTTP 服务后可从同一终端读取并关闭它。
-
-```sh
-bin/fin-agent serve &
-api_pid=$!
-curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/healthz
-curl -fsS -H "Authorization: Bearer $FIN_API_TOKEN" http://127.0.0.1:8080/api/account
-curl -fsS -H "Authorization: Bearer $FIN_API_TOKEN" http://127.0.0.1:8080/api/datasets
-kill "$api_pid"
-docker compose -f deploy/compose.yaml stop
-```
-
-`deploy/replay.json` 是默认配置。PostgreSQL 使用 Compose 命名卷，文件快照存于 `var/replay/snapshots`。备份需要同时保留两者和服务配置。恢复已有业务数据库时按隔离流程操作。回放人工撤单可在本机操作台或 CLI 执行。[备份恢复手册](docs/replay-backup.md) · [操作台](docs/operator-console.md) · [数据 API](docs/data-contracts.md)
+`deploy/replay.json` 默认使用回放账户 `paper-demo`。持久示例将 PostgreSQL 保存在 Compose 命名卷，行情和新闻快照保存在 `var/replay/snapshots`。按同一份配置重启后可读回首次导入的 35,000 USDT 净值。按顺序执行[配置、首次导入与重启](docs/operations/README.md#配置持久回放)。已有业务库的备份和恢复应同时核对转储与文件清单。[隔离恢复手册](docs/replay-backup.md) · [数据 API](docs/data-contracts.md)
 
 ## 工程入口
 
@@ -138,4 +127,4 @@ docker compose -f deploy/compose.yaml stop
 | `internal/broker`、`internal/replayclient`、`internal/testutil/fakebroker` | Testnet 只读协议、本机 Unix socket 回放客户端、独立的模拟交易所测试账本 |
 | `integration`、`scripts`、`evals/fixtures` | PostgreSQL 断言、真实进程探针、可分发夹具 |
 
-架构和版本选择见[首阶段决策](docs/decisions/0001-foundation.md)。开发范围以[计划书](docs/project-plan.md)第十四节为准。继续开发参见[最近交接](docs/handoffs/latest.md)。
+依赖版本、各阶段范围和交接分别见[基础决定](docs/decisions/0001-foundation.md)、[项目计划书](docs/project-plan.md)和[最近交接](docs/handoffs/latest.md)。
