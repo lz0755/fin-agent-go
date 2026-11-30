@@ -15,6 +15,8 @@ make check test-offline probe-image
 
 `make test-offline` 还会建立独立的模拟交易所账本，运行受理后断连、进程终止、延迟查单、部分成交和已成交 ID 再用的样例。[Broker 契约](docs/broker-contract.md)
 
+同一命令会用两个独立 PostgreSQL 会话竞争修改和确认提案，输出胜出版本、审批、意图、预留、outbox 与审计行数。进程故障样例在数据库提交后截断客户端回包，用新进程重复确认并核对同一意图。验收使用固定风控输入和临时数据库。[审批事务验证](docs/verification/M2-T02b.md)
+
 ## 预览订单提案
 
 ```sh
