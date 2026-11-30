@@ -28,4 +28,4 @@ jobs:
           GOFLAGS: '-race -p=4'
         run: |
           go build -mod=readonly -o bin/compute-executor ./cmd/compute-executor
-          sh scripts/test-offline.sh -run '^TestComputeContract'
+          sh scripts/test-offline.sh -run '^TestCompute(Contract|Lifecycle)'

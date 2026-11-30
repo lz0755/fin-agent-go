@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/lz0755/fin-agent-go/internal/analysis"
@@ -19,49 +18,6 @@ import (
 type Result struct {
 	JobID      string              `json:"job_id"`
 	Indicators analysis.Indicators `json:"indicators"`
-}
-
-type Service struct {
-	archive store.Archive
-	engine  *Engine
-	slots   chan struct{}
-	mu      sync.Mutex
-	active  map[string]bool
-}
-
-func NewService(archive store.Archive, engine *Engine) *Service {
-	return &Service{archive: archive, engine: engine, slots: make(chan struct{}, ConcurrentJobs), active: make(map[string]bool)}
-}
-
-func (s *Service) reserve(ctx context.Context, id string) (func(), error) {
-	s.mu.Lock()
-	if s.active[id] {
-		s.mu.Unlock()
-		return nil, ErrDuplicate
-	}
-	s.active[id] = true
-	s.mu.Unlock()
-	forget := func() { s.mu.Lock(); delete(s.active, id); s.mu.Unlock() }
-	timer := time.NewTimer(QueueTimeout)
-	defer timer.Stop()
-	select {
-	case s.slots <- struct{}{}:
-		if err := ctx.Err(); err != nil {
-			<-s.slots
-			forget()
-			return nil, err
-		}
-		return func() { <-s.slots; forget() }, nil
-	case <-timer.C:
-		forget()
-		return nil, ErrQueue
-	case <-ctx.Done():
-		forget()
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return nil, ErrQueue
-		}
-		return nil, ctx.Err()
-	}
 }
 
 type snapshot struct {
@@ -96,11 +52,11 @@ func ArchiveProbe(parent context.Context, a store.Archive, id string) (analysis.
 		return analysis.Indicators{}, err
 	}
 	defer engine.Close()
-	return engine.calculate(ctx, "probe-"+strings.ToLower(rand.Text()), data, false)
+	return engine.calculate(ctx, "probe-"+strings.ToLower(rand.Text()), data, nil)
 }
 
-func (s *Service) Run(parent context.Context, r Request) (result Result, err error) {
-	if err = r.validate(); err != nil {
+func (s *Service) Run(parent context.Context, r Request) (Result, error) {
+	if err := r.validate(); err != nil {
 		return Result{}, err
 	}
 	if !r.Deadline.After(time.Now()) {
@@ -108,51 +64,118 @@ func (s *Service) Run(parent context.Context, r Request) (result Result, err err
 	}
 	deadline, stop := context.WithDeadline(parent, r.Deadline)
 	defer stop()
-	release, err := s.reserve(deadline, r.JobID)
+	ctx, cancel := context.WithCancelCause(deadline)
+	defer cancel(nil)
+	a := &attempt{service: s, job: r.JobID, run: newRunID()}
+	remove, err := s.register(a.job, a.run, cancel)
 	if err != nil {
 		return Result{}, err
 	}
-	defer release()
-	ctx, cancel := context.WithTimeout(deadline, RunTimeout)
+	defer remove()
+	if err = a.enqueue(ctx, r); err != nil {
+		return Result{}, err
+	}
+	// Hold the slot until the container and input have both been accounted for.
+	release, err := s.reserve(ctx)
+	if release != nil {
+		defer release()
+	}
+	var result analysis.Indicators
+	if err == nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			err = ErrQueue
+		} else {
+			result, err = s.execute(ctx, a, r)
+		}
+	}
+	if errors.Is(context.Cause(ctx), ErrCancelled) || errors.Is(ctx.Err(), context.Canceled) {
+		err = ErrCancelled
+	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) && !errors.Is(err, ErrQueue) {
+		err = ErrDeadline
+	}
+	state, code := "SUCCEEDED", ""
+	var value *analysis.Indicators
+	if err == nil {
+		value = &result
+	} else {
+		_, code = jobError(err)
+		switch {
+		case errors.Is(err, ErrDeadline), errors.Is(err, ErrQueue):
+			state = "TIMED_OUT"
+		case errors.Is(err, ErrCancelled):
+			state = "CANCELLED"
+		default:
+			state = "FAILED"
+		}
+	}
+	actual, finishErr := a.finish(state, code, value)
+	if actual == "CANCELLED" {
+		err = ErrCancelled
+	}
+	cleanupErr := s.clean(a)
+	if finishErr != nil || cleanupErr != nil {
+		s.blocked.Store(true)
+	}
+	if err = errors.Join(err, finishErr, cleanupErr); err != nil {
+		return Result{}, err
+	}
+	return Result{r.JobID, result}, nil
+}
+
+func (s *Service) execute(parent context.Context, a *attempt, r Request) (out analysis.Indicators, err error) {
+	ctx, cancel := context.WithTimeout(parent, RunTimeout)
 	defer cancel()
 	defer func() {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			err = errors.Join(ErrDeadline, err)
-		}
-		if errors.Is(ctx.Err(), context.Canceled) {
-			err = errors.Join(context.Canceled, err)
-		}
-		if err != nil {
-			result = Result{}
+			out = analysis.Indicators{}
+			err = ErrDeadline
 		}
 	}()
-	data, err := readSnapshot(ctx, s.archive, r.DatasetID)
-	if err != nil {
-		return Result{}, err
+	if s.blocked.Load() {
+		return analysis.Indicators{}, ErrQuarantine
 	}
-	indicators, err := s.engine.calculate(ctx, r.JobID, data, true)
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{r.JobID, indicators}, nil
-}
-
-func (e *Engine) calculate(ctx context.Context, job string, data snapshot, formal bool) (result analysis.Indicators, err error) {
-	dir, err := os.MkdirTemp("/tmp", "fin-compute-input-")
+	pending, err := s.pending(ctx)
 	if err != nil {
 		return analysis.Indicators{}, err
 	}
-	defer func() {
-		// Preserve the bind source when container removal could not be confirmed.
-		if !errors.Is(err, ErrCleanup) {
-			if cleanupErr := os.RemoveAll(dir); cleanupErr != nil {
-				err = errors.Join(ErrCleanup, err, cleanupErr)
-			}
+	for _, p := range pending {
+		if p.quarantined || (p.planned && !s.isLive(p.run)) {
+			return analysis.Indicators{}, ErrQuarantine
 		}
-		if err != nil {
-			result = analysis.Indicators{}
+	}
+	if err = a.update(ctx, "state='PREPARING'"); err != nil {
+		return analysis.Indicators{}, err
+	}
+	data, err := readSnapshot(ctx, s.archive, r.DatasetID)
+	if err != nil {
+		return analysis.Indicators{}, err
+	}
+	return s.engine.calculate(ctx, r.JobID, data, a)
+}
+
+func (e *Engine) calculate(ctx context.Context, job string, data snapshot, a *attempt) (result analysis.Indicators, err error) {
+	var dir string
+	formal := a != nil
+	if formal {
+		dir = filepath.Join(a.service.dir, a.run)
+		err = os.Mkdir(dir, 0700)
+	} else {
+		dir, err = os.MkdirTemp("/tmp", "fin-compute-input-")
+		if err == nil {
+			defer func() {
+				if !errors.Is(err, ErrCleanup) {
+					err = errors.Join(err, os.RemoveAll(dir))
+				}
+				if err != nil {
+					result = analysis.Indicators{}
+				}
+			}()
 		}
-	}()
+	}
+	if err != nil {
+		return analysis.Indicators{}, err
+	}
 	name := "bars.parquet"
 	if !formal {
 		name = "bars.json"
@@ -176,7 +199,7 @@ func (e *Engine) calculate(ctx context.Context, job string, data snapshot, forma
 	if err = errors.Join(err, f.Close()); err != nil {
 		return analysis.Indicators{}, err
 	}
-	out, err := e.run(ctx, job, inputFile{path, "/input/" + name, args}, formal)
+	out, err := e.run(ctx, job, inputFile{path, "/input/" + name, args}, a)
 	if err != nil {
 		return analysis.Indicators{}, err
 	}

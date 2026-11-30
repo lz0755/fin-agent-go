@@ -20,60 +20,34 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
-func listen(dir string) (*net.UnixListener, func(), error) {
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return nil, nil, err
-	}
-	info, err := os.Lstat(dir)
-	if err != nil {
-		return nil, nil, err
-	}
-	st, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || !info.IsDir() || info.Mode().Perm()&0077 != 0 || st.Uid != uint32(os.Geteuid()) {
-		return nil, nil, errors.New("compute runtime directory must be private and owned by this user")
-	}
-	lock, err := os.Open(dir)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer func() {
-		if err != nil {
-			lock.Close()
-		}
-	}()
-	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return nil, nil, err
-	}
+func listen(dir string) (*net.UnixListener, error) {
 	path := filepath.Join(dir, "executor.sock")
 	if info, statErr := os.Lstat(path); statErr == nil {
 		if info.Mode()&os.ModeSocket == 0 {
-			err = errors.New("occupied compute socket path")
-			return nil, nil, err
+			return nil, errors.New("occupied compute socket path")
 		}
 		conn, dialErr := net.DialTimeout("unix", path, time.Second)
 		if conn != nil {
 			conn.Close()
 		}
 		if !errors.Is(dialErr, syscall.ECONNREFUSED) {
-			err = errors.New("occupied compute socket")
-			return nil, nil, err
+			return nil, errors.New("occupied compute socket")
 		}
-		if err = os.Remove(path); err != nil {
-			return nil, nil, err
+		if err := os.Remove(path); err != nil {
+			return nil, err
 		}
 	} else if !errors.Is(statErr, os.ErrNotExist) {
-		err = statErr
-		return nil, nil, err
+		return nil, statErr
 	}
 	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if err = os.Chmod(path, 0600); err != nil {
 		l.Close()
-		return nil, nil, err
+		return nil, err
 	}
-	return l, func() { l.Close(); lock.Close() }, nil
+	return l, nil
 }
 
 func run() error {
@@ -104,13 +78,18 @@ func run() error {
 		return err
 	}
 	defer engine.Close()
-	l, closeListener, err := listen(*dir)
+	archive := store.Archive{Pool: db, Mode: c.Mode, Dir: c.SnapshotDir}
+	service, err := compute.OpenService(ctx, archive, engine, *dir)
 	if err != nil {
 		return err
 	}
-	defer closeListener()
-	archive := store.Archive{Pool: db, Mode: c.Mode, Dir: c.SnapshotDir}
-	server := &http.Server{Handler: compute.NewService(archive, engine), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second,
+	defer service.Close()
+	l, err := listen(*dir)
+	if err != nil {
+		return err
+	}
+	defer l.Close()
+	server := &http.Server{Handler: service, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second,
 		WriteTimeout: 75 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192,
 		BaseContext: func(net.Listener) context.Context { return ctx }}
 	done := make(chan struct{})
