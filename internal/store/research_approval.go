@@ -13,6 +13,8 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/proposal"
 )
 
+var ErrResearchCheckpoint = errors.New("RESEARCH_CHECKPOINT_INVALID")
+
 // The original reference belongs to the research pause. Current terms and order state
 // are read from the business ledger even after a pause has been consumed.
 type ResearchHandoff struct {

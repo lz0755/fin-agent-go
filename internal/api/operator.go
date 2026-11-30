@@ -88,6 +88,12 @@ func (s Server) OperatorHandler(readToken, operatorToken string, operator store.
 		v, err := app.operator.ConsoleProposal(r.Context(), sessionFor(r).Binding, r.PathValue("id"))
 		operatorReply(w, v, err)
 	})
+	mux.HandleFunc("POST /api/operator/research-runs/{id}/proposal", func(w http.ResponseWriter, r *http.Request) { s.researchAction(w, r, true) })
+	mux.HandleFunc("POST /api/proposals/{id}/research-resume", func(w http.ResponseWriter, r *http.Request) { s.researchAction(w, r, false) })
+	mux.HandleFunc("GET /api/operator/research-runs/{id}/proposal", func(w http.ResponseWriter, r *http.Request) {
+		v, err := app.operator.ResearchHandoff(r.Context(), sessionFor(r).Binding, r.PathValue("id"), true)
+		operatorReply(w, v, err)
+	})
 	mux.HandleFunc("GET /api/proposals/{id}/research", func(w http.ResponseWriter, r *http.Request) {
 		v, err := app.operator.ResearchHandoff(r.Context(), sessionFor(r).Binding, r.PathValue("id"), false)
 		operatorReply(w, v, err)

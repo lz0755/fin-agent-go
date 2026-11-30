@@ -18,9 +18,10 @@ import (
 )
 
 type Server struct {
-	Archive  store.Archive
-	Accounts store.Accounts
-	Logger   *slog.Logger
+	ResearchAction ResearchAction
+	Archive        store.Archive
+	Accounts       store.Accounts
+	Logger         *slog.Logger
 }
 
 func respond(w http.ResponseWriter, status int, v any) {

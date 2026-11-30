@@ -129,6 +129,14 @@ func TestResearchApprovalIneligible(t *testing.T) {
 	f.cli(t, evidence.ErrInvalid.Error(), "prepare-research-approval", "partial", "0", f.runtime)
 	f.counts(t, [7]int{})
 }
+func processDiagnostics(err error) string {
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		return string(exit.Stderr)
+	}
+	return ""
+}
+
 func dualQuoteScript(t *testing.T) roleScript {
 	done := roleTerminal(t, "NO_ACTION", "shared-quote", "shared-account")
 	return roleFixture([]research.ModelTurn{done}, []research.ModelTurn{done})
@@ -155,7 +163,7 @@ func TestResearchApprovalFixedLifecycle(t *testing.T) {
 		group.Go(func() {
 			out, err := f.cmd(ctx, prepare...).Output()
 			if err != nil {
-				t.Errorf("prepare: %v", err)
+				t.Errorf("prepare: %v %s", err, processDiagnostics(err))
 				return
 			}
 			if err = json.Unmarshal(out, &results[i]); err != nil {
@@ -229,7 +237,7 @@ func TestResearchApprovalFixedLifecycle(t *testing.T) {
 		group.Go(func() {
 			out, err := f.cmd(ctx, "resume-research-approval", pid, "2", f.runtime).Output()
 			if err != nil {
-				t.Errorf("resume: %v", err)
+				t.Errorf("resume: %v %s", err, processDiagnostics(err))
 				return
 			}
 			var v store.ResearchHandoff

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
@@ -14,7 +15,7 @@ import (
 // ApprovalEvidence checks the original receipts, including the fixed job's current
 // quarantine status. A separate read pool avoids waiting on a connection held by
 // the enclosing proposal transaction if the normal pool is full of account-lock waiters.
-func ApprovalEvidence(ctx context.Context, archive store.Archive, b proposal.Binding, runID string) (Report, string, error) {
+func ApprovalEvidence(ctx context.Context, tx pgx.Tx, archive store.Archive, b proposal.Binding, runID string) (Report, string, error) {
 	if b.Environment != config.Replay || archive.Mode != b.Environment || !config.ValidIdentifier(b.OwnerID) || !config.ValidIdentifier(b.AccountID) {
 		return Report{}, "", evidence.ErrScope
 	}
@@ -36,6 +37,14 @@ func ApprovalEvidence(ctx context.Context, archive store.Archive, b proposal.Bin
 	if run.Status != "COMPLETED" || run.Spec.Workflow != DualWorkflow || run.Spec.Scope.AccountEpoch != b.Epoch {
 		return Report{}, "", store.ErrResearchIneligible
 	}
+	// Hold mutable calculation receipts through the business commit. An in-flight
+	// quarantine either finishes before verification or waits for this decision.
+	_, err = tx.Exec(ctx, `SELECT j.run_id FROM calculation_jobs j JOIN research_calls c
+	    ON (j.job_id,j.run_id)=(c.detail->>'compute_job_id',c.detail->>'compute_run_id')
+	    WHERE c.run_id=$1 AND c.kind='tool' AND c.status='OK' FOR SHARE OF j`, runID)
+	if err != nil {
+		return Report{}, "", err
+	}
 	p, err := BuildReport(ctx, archive, store.Accounts{Pool: pool, Mode: b.Environment, AccountID: b.AccountID}, run)
 	if err != nil {
 		return Report{}, "", err
@@ -51,8 +60,8 @@ func ApprovalEvidence(ctx context.Context, archive store.Archive, b proposal.Bin
 }
 
 func ProposalResearchCheck(archive store.Archive) store.ResearchCheck {
-	return func(ctx context.Context, runID, expectedHash string, v proposal.Version) error {
-		p, hash, err := ApprovalEvidence(ctx, archive, v.Payload.Binding, runID)
+	return func(ctx context.Context, tx pgx.Tx, runID, expectedHash string, v proposal.Version) error {
+		p, hash, err := ApprovalEvidence(ctx, tx, archive, v.Payload.Binding, runID)
 		if err != nil {
 			return err
 		}

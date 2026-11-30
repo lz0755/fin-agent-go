@@ -41,7 +41,7 @@ func (p Proposals) nowMillis() int64 {
 	return time.Now().UnixMilli()
 }
 
-type ResearchCheck func(context.Context, string, string, proposal.Version) error
+type ResearchCheck func(context.Context, pgx.Tx, string, string, proposal.Version) error
 
 var ErrResearchIneligible = errors.New("RESEARCH_PROPOSAL_INELIGIBLE")
 
@@ -56,7 +56,7 @@ func (p Proposals) checkResearch(ctx context.Context, tx pgx.Tx, h ProposalHead)
 	if err := tx.QueryRow(ctx, "SELECT report_hash FROM research_approval_handoffs WHERE run_id=$1 AND proposal_id=$2", h.ResearchRunID, h.Version.Payload.ProposalID).Scan(&hash); err != nil {
 		return err
 	}
-	return p.ResearchCheck(ctx, h.ResearchRunID, hash, h.Version)
+	return p.ResearchCheck(ctx, tx, h.ResearchRunID, hash, h.Version)
 }
 
 type ProposalHead struct {

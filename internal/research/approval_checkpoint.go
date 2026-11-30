@@ -16,7 +16,7 @@ import (
 
 const approvalWorkflow = "research-approval/v1"
 
-var errCheckpoint = errors.New("RESEARCH_CHECKPOINT_INVALID")
+var errCheckpoint = store.ErrResearchCheckpoint
 
 // Only the ADK owns the checkpoint bytes. On resume the application verifies the
 // digest recorded at creation and supplies only the interrupt stored for this key.

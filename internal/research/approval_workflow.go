@@ -46,7 +46,7 @@ func (w ApprovalWorkflow) Prepare(ctx context.Context, runID, requested string) 
 		if alreadyBound {
 			return evidence.ErrScope
 		}
-		report, hash, err := record.ApprovalEvidence(ctx, w.Archive, b, runID)
+		report, hash, err := record.ApprovalEvidence(ctx, tx, w.Archive, b, runID)
 		if err != nil {
 			return err
 		}
@@ -113,7 +113,7 @@ func (w ApprovalWorkflow) Resume(ctx context.Context, proposalID string, version
 		if link.Workflow != approvalWorkflow {
 			return errCheckpoint
 		}
-		report, hash, err := record.ApprovalEvidence(ctx, w.Archive, b, link.RunID)
+		report, hash, err := record.ApprovalEvidence(ctx, tx, w.Archive, b, link.RunID)
 		if err != nil {
 			return err
 		}

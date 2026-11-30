@@ -13,8 +13,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/lz0755/fin-agent-go/internal/api"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
+	"github.com/lz0755/fin-agent-go/internal/proposal"
 	"github.com/lz0755/fin-agent-go/internal/research"
 	"github.com/lz0755/fin-agent-go/internal/research/record"
 	"github.com/lz0755/fin-agent-go/internal/store"
@@ -31,6 +33,7 @@ func main() {
 }
 func run() error {
 	path := flag.String("config", "deploy/replay.json", "server-owned replay configuration")
+	session := flag.String("operator-session", "", "server-owned operator binding for a research handoff")
 	flag.Parse()
 	args := flag.Args()
 	if len(args) == 0 {
@@ -58,7 +61,26 @@ func run() error {
 	case "prepare-research-approval", "research-approval", "resume-research-approval":
 		ctx, cancel := context.WithTimeout(root, 15*time.Second)
 		defer cancel()
-		return approvalCommand(ctx, archive, store.RiskResumer{Accounts: accounts, Owner: c.OwnerID}, args)
+		op := store.RiskResumer{Accounts: accounts, Owner: c.OwnerID}
+		if *session != "" {
+			var b proposal.Binding
+			if err = config.Decode([]byte(*session), &b); err != nil {
+				return err
+			}
+			var result store.ResearchHandoff
+			op, err = op.ForSession(b)
+			if err == nil {
+				result, err = approvalCommand(ctx, archive, op, args)
+			}
+			return json.NewEncoder(os.Stdout).Encode(api.ResearchReply(result, err))
+		}
+		link, err := approvalCommand(ctx, archive, op, args)
+		if link.RunID != "" {
+			if e := json.NewEncoder(os.Stdout).Encode(link); e != nil {
+				return e
+			}
+		}
+		return err
 	}
 	return researchCommand(root, archive, accounts, args)
 }
@@ -72,7 +94,7 @@ func researchInput[T any](path string, read func(io.Reader) (T, error)) (T, erro
 	value, err := read(f)
 	return value, errors.Join(err, f.Close())
 }
-func approvalCommand(ctx context.Context, a store.Archive, op store.RiskResumer, args []string) error {
+func approvalCommand(ctx context.Context, a store.Archive, op store.RiskResumer, args []string) (store.ResearchHandoff, error) {
 	var link store.ResearchHandoff
 	var err error
 	if len(args) == 4 {
@@ -85,24 +107,19 @@ func approvalCommand(ctx context.Context, a store.Archive, op store.RiskResumer,
 	case len(args) == 4 && args[0] == "resume-research-approval":
 		version, e := strconv.ParseInt(args[2], 10, 64)
 		if e != nil || version < 1 {
-			return evidence.ErrInvalid
+			return link, evidence.ErrInvalid
 		}
 		link, err = w.Resume(ctx, args[1], version)
 	case len(args) == 2 && args[0] == "research-approval":
 		b, e := op.ConsoleBinding(ctx)
 		if e != nil {
-			return e
+			return link, e
 		}
 		link, err = op.ResearchHandoff(ctx, b, args[1], true)
 	default:
-		return errors.New(usage)
+		return link, errors.New(usage)
 	}
-	if link.RunID != "" {
-		if e := json.NewEncoder(os.Stdout).Encode(link); e != nil {
-			return e
-		}
-	}
-	return err
+	return link, err
 }
 
 func researchCommand(ctx context.Context, a store.Archive, accounts store.Accounts, args []string) error {

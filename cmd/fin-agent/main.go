@@ -257,6 +257,7 @@ func run() error {
 		srv := api.Server{Archive: a, Accounts: accounts, Logger: slog.New(slog.NewJSONHandler(os.Stderr, nil))}
 		var h http.Handler
 		if args[0] == "serve-operator" {
+			srv.ResearchAction = researchOperator(*path, args[2])
 			h, err = srv.OperatorHandler(os.Getenv("FIN_API_TOKEN"), os.Getenv("FIN_OPERATOR_TOKEN"), riskOperator(accounts, c.OwnerID, args[1], args[2]))
 		} else {
 			h, err = srv.Handler(os.Getenv("FIN_API_TOKEN"))
