@@ -16,6 +16,7 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
+	"github.com/lz0755/fin-agent-go/internal/research/record"
 )
 
 type ModelTurn struct {
@@ -27,29 +28,51 @@ type ModelTurn struct {
 }
 type ModelFixture struct {
 	turns   []ModelTurn
+	roles   map[string][]ModelTurn
 	hash    string
 	version string
 }
 
 func ReadModelFixture(r io.Reader) (ModelFixture, error) {
 	var wire struct {
-		Version string      `json:"schema_version"`
-		Model   string      `json:"model"`
-		Turns   []ModelTurn `json:"turns"`
+		Version string                 `json:"schema_version"`
+		Model   string                 `json:"model"`
+		Turns   []ModelTurn            `json:"turns"`
+		Roles   map[string][]ModelTurn `json:"roles,omitempty"`
 	}
 	b, err := readBounded(r, 256<<10, &wire)
 	if err != nil {
 		return ModelFixture{}, err
 	}
-	if (wire.Version != "model-replay/v1" && wire.Version != "model-replay/v2") || wire.Model != singleModel || len(wire.Turns) < 1 || len(wire.Turns) > 8 {
-		return ModelFixture{}, errors.New("INVALID_MODEL_FIXTURE")
+	invalid := errors.New("INVALID_MODEL_FIXTURE")
+	if wire.Model != singleModel {
+		return ModelFixture{}, invalid
 	}
-	for _, t := range wire.Turns {
-		if t.HTTPStatus < 200 || t.HTTPStatus > 599 || t.DelayMS < 0 || t.DelayMS > 120000 || len(t.Response) == 0 || len(t.Response) > 40<<10 || len(t.ExpectToolReplies) > 12 || len(t.ExpectToolText) > 256 || t.ExpectToolText != "" && len(t.ExpectToolReplies) == 0 {
-			return ModelFixture{}, errors.New("INVALID_MODEL_FIXTURE")
+	batches := [][]ModelTurn{wire.Turns}
+	switch wire.Version {
+	case "model-replay/v1", "model-replay/v2":
+		if wire.Roles != nil {
+			return ModelFixture{}, invalid
+		}
+	case dualFixtureVersion:
+		if len(wire.Roles) != 2 || wire.Turns != nil {
+			return ModelFixture{}, invalid
+		}
+		batches = [][]ModelTurn{wire.Roles[record.Intel], wire.Roles[record.Counter]}
+	default:
+		return ModelFixture{}, invalid
+	}
+	for _, turns := range batches {
+		if len(turns) < 1 || len(turns) > 8 {
+			return ModelFixture{}, invalid
+		}
+		for _, t := range turns {
+			if t.HTTPStatus < 200 || t.HTTPStatus > 599 || t.DelayMS < 0 || t.DelayMS > 120000 || len(t.Response) == 0 || len(t.Response) > 40<<10 || len(t.ExpectToolReplies) > 12 || len(t.ExpectToolText) > 256 || t.ExpectToolText != "" && len(t.ExpectToolReplies) == 0 {
+				return ModelFixture{}, errors.New("INVALID_MODEL_FIXTURE")
+			}
 		}
 	}
-	return ModelFixture{turns: wire.Turns, hash: evidence.Hash(b), version: wire.Version}, nil
+	return ModelFixture{turns: wire.Turns, roles: wire.Roles, hash: evidence.Hash(b), version: wire.Version}, nil
 }
 
 // The offline model uses the pinned Eino adapter. This transport consumes fixed

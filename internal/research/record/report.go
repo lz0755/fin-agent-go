@@ -31,6 +31,8 @@ type Checks struct {
 	Verified   int `json:"verified_references"`
 }
 type Report struct {
+	Branches        []BranchReport              `json:"branches,omitempty"`
+	Synthesis       *Synthesis                  `json:"synthesis,omitempty"`
 	Schema          string                      `json:"schema_version"`
 	ID              string                      `json:"run_id"`
 	Account         string                      `json:"account_id"`
@@ -141,6 +143,14 @@ func (p *Report) checkDecision(d Decision) {
 // A missing artifact invalidates the conclusion while other verified work and
 // the cost of every call remain readable. Infrastructure errors propagate.
 func BuildReport(ctx context.Context, a store.Archive, accounts store.Accounts, r Run) (Report, error) {
+	if r.Spec.Workflow == DualWorkflow {
+		p, _, err := dualReport(ctx, a, accounts, r, false)
+		return p, err
+	}
+	return leafReport(ctx, a, accounts, r, nil)
+}
+
+func leafReport(ctx context.Context, a store.Archive, accounts store.Accounts, r Run, shared *Report) (Report, error) {
 	if a.Mode != config.Replay || accounts.Mode != a.Mode || a.Pool != accounts.Pool || r.Account != accounts.AccountID {
 		return Report{}, evidence.ErrScope
 	}
@@ -167,6 +177,18 @@ func BuildReport(ctx context.Context, a store.Archive, accounts store.Accounts, 
 	}
 	receipts := []tools.NewsReceipt{}
 	seen := map[string]bool{}
+	if shared != nil {
+		p.Observations = append(p.Observations, shared.Observations...)
+		for _, o := range shared.Observations {
+			seen[o.CallID] = true
+			if o.News != nil {
+				receipts = append(receipts, o.News.Receipt)
+			}
+		}
+		for _, issue := range shared.Issues {
+			p.invalid(issue.Call, issue.Code)
+		}
+	}
 	for _, c := range r.Calls {
 		if c.Kind != "tool" || c.Status != "OK" {
 			continue

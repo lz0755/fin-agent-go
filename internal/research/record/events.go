@@ -19,6 +19,7 @@ type Event struct {
 	State    string    `json:"state"`
 	Reason   string    `json:"reason,omitempty"`
 	CallID   *int64    `json:"call_id,omitempty"`
+	Actor    string    `json:"actor,omitempty"`
 	CallKind string    `json:"call_kind,omitempty"`
 	Name     string    `json:"name,omitempty"`
 	At       time.Time `json:"occurred_at"`
@@ -49,15 +50,15 @@ func (j Reader) Events(ctx context.Context, id string, after int64) (EventPage, 
 		if after > page.Latest {
 			return ErrCursor
 		}
-		rows, err := tx.Query(ctx, `SELECT run_id,seq,kind,state,reason,call_id,COALESCE(call_kind,''),COALESCE(name,''),occurred_at
-			FROM research_events WHERE run_id=$1 AND seq>$2 ORDER BY seq LIMIT 16`, id, after)
+		rows, err := tx.Query(ctx, `SELECT run_id,seq,kind,state,reason,call_id,COALESCE(call_kind,''),COALESCE(name,''),occurred_at,COALESCE((SELECT c.actor FROM research_calls c WHERE c.id=e.call_id), CASE WHEN kind='branch' THEN name END,'')
+			FROM research_events e WHERE run_id=$1 AND seq>$2 ORDER BY seq LIMIT 16`, id, after)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var e Event
-			if err := rows.Scan(&e.RunID, &e.Seq, &e.Kind, &e.State, &e.Reason, &e.CallID, &e.CallKind, &e.Name, &e.At); err != nil {
+			if err := rows.Scan(&e.RunID, &e.Seq, &e.Kind, &e.State, &e.Reason, &e.CallID, &e.CallKind, &e.Name, &e.At, &e.Actor); err != nil {
 				return err
 			}
 			page.Events = append(page.Events, e)

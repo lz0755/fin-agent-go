@@ -76,6 +76,9 @@ func (j Journal) begin(ctx context.Context, scope tools.Scope, policy Policy, fi
 		spec.Prompt = reportPromptVersion
 		spec.PromptHash = evidence.Hash([]byte(reportPrompt))
 	}
+	if modelVersion == dualFixtureVersion {
+		bindDual(&spec)
+	}
 	raw, err = json.Marshal(spec)
 	if err != nil {
 		return nil, nil, err
@@ -128,9 +131,13 @@ func (j Journal) begin(ctx context.Context, scope tools.Scope, policy Policy, fi
 			if existing {
 				return nil
 			}
-			return tx.QueryRow(ctx, `INSERT INTO research_runs(run_id,account_id,binding_hash,spec,slot,started_at,deadline_at,status)
+			err = tx.QueryRow(ctx, `INSERT INTO research_runs(run_id,account_id,binding_hash,spec,slot,started_at,deadline_at,status)
                 VALUES($1,$2,$3,$4,$5,transaction_timestamp(),transaction_timestamp()+$6::bigint*interval '1 millisecond','RUNNING')
                 RETURNING deadline_at`, scope.RunID, j.Account, hash, raw, candidate, policy.DeadlineMS).Scan(&l.deadline)
+			if err == nil && spec.Workflow == record.DualWorkflow {
+				_, err = tx.Exec(ctx, `INSERT INTO research_branches(run_id,actor,status) VALUES($1,$2,'PENDING'),($1,$3,'PENDING')`, scope.RunID, record.Intel, record.Counter)
+			}
+			return err
 		}
 		if existing {
 			return errActive
@@ -225,6 +232,22 @@ func (l *Lease) finish(ctx context.Context, status, reason string, out *Outcome)
 		}
 		if err := record.ClosePending(ctx, tx, l.spec.Scope.RunID); err != nil {
 			return err
+		}
+		if l.spec.Workflow == record.DualWorkflow {
+			if out != nil {
+				var ready bool
+				if err := tx.QueryRow(ctx, `SELECT count(*)=2 AND count(*) FILTER(WHERE status IN ('COMPLETED','INSUFFICIENT_EVIDENCE'))=2 FROM research_branches WHERE run_id=$1`, l.spec.Scope.RunID).Scan(&ready); err != nil {
+					return err
+				}
+				if !ready {
+					status, reason, out = "FAILED", "INCOMPLETE_RESEARCH_BRANCHES", nil
+				}
+			}
+			if out == nil {
+				if err := record.CloseBranches(ctx, tx, l.spec.Scope.RunID, status, reason); err != nil {
+					return err
+				}
+			}
 		}
 		var result []byte
 		if out != nil {

@@ -34,6 +34,9 @@ func MarkAbandoned(ctx context.Context, tx pgx.Tx, slot int) error {
 	if err = ClosePending(ctx, tx, id); err != nil {
 		return err
 	}
+	if err = CloseBranches(ctx, tx, id, "INTERRUPTED", "RESEARCH_INTERRUPTED"); err != nil {
+		return err
+	}
 	_, err = tx.Exec(ctx, "UPDATE research_runs SET status='INTERRUPTED',reason='RESEARCH_INTERRUPTED',finished_at=clock_timestamp() WHERE run_id=$1", id)
 	return err
 }
@@ -111,6 +114,12 @@ func (j Reader) readRecorded(ctx context.Context, id string) (Run, error) {
 				if r.RecordIssue == "" {
 					r.RecordIssue = ErrInvalidDecision.Error()
 				}
+			}
+		}
+		if r.Spec.Workflow == DualWorkflow {
+			r.Branches, err = readBranches(ctx, tx, id)
+			if err != nil {
+				return err
 			}
 		}
 		rows, err := tx.Query(ctx, `SELECT id,actor,kind,name,status,reason,started_at,finished_at,to_char(budget_day,'YYYY-MM-DD'),
