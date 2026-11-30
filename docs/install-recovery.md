@@ -2,9 +2,9 @@
 
 在 Linux/amd64 上运行。准备 Go 1.27.x、Node.js 24、npm、Python 3.11 或更高版本、Git、GNU make、timeout、tar 和可强制执行 CPU、内存与 PID 限额的 Docker。CI 固定 Go 1.27.4、Node.js 24.11.1 和 Ubuntu 24.04。主机须能访问本机 Docker 并支持临时 Unix socket。首次准备需要网络和完整 Git 历史，演练使用本机已有依赖。
 
+先从[仓库首页](../README.md)检出当前交付分支，在仓库根目录执行。
+
 ```sh
-git clone --branch codex/m7-install-recovery https://github.com/lz0755/fin-agent-go.git
-cd fin-agent-go
 make prepare
 make test-install-recovery
 ```
