@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"syscall"
 	"testing"
 	"time"
 
@@ -233,7 +234,8 @@ func TestBoundedOperationsWindow(t *testing.T) {
 	monitor := make(chan struct{})
 	go func() {
 		defer close(monitor)
-		if err := w.monitor(ctx, t); err != nil {
+		if err := w.monitor(ctx, t); err != nil && ctx.Err() == nil {
+			w.log(t, "monitor_stopped", map[string]any{"reason": err.Error()})
 			stop(err)
 		}
 	}()
@@ -244,7 +246,7 @@ func TestBoundedOperationsWindow(t *testing.T) {
 		}
 	}()
 	w.research(t, ops)
-	w.trade(t, ops, stop, client)
+	reader := w.trade(t, ops, stop, client)
 	w.compute(t, ops)
 	if err := ops.Err(); err != nil {
 		t.Fatal("action deadline or stop condition", context.Cause(ops))
@@ -266,5 +268,19 @@ func TestBoundedOperationsWindow(t *testing.T) {
 		t.Fatal("closing reader", stream)
 	}
 	w.log(t, "closing_stream", stream)
+	if time.Since(w.start) > time.Duration(plan.Window)*time.Second+time.Duration(plan.CloseLag)*time.Millisecond {
+		t.Fatal("closing read exceeded its deadline")
+	}
 	w.log(t, "closed", final)
+	if err := reader.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	if st := w.stream(t); st == nil || st.State != "STOPPED" {
+		t.Fatal("reader failed to stop cleanly", st)
+	}
+	stopConsole()
+	w.log(t, "services_stopped", map[string]any{"reader_exit": reader.ProcessState.ExitCode(), "stream": w.stream(t), "operator_stopped": true})
 }

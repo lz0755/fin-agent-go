@@ -231,7 +231,7 @@ func (w operatingWindow) faultReader(t *testing.T, ctx context.Context, v *opera
 	}
 }
 
-func (w operatingWindow) trade(t *testing.T, ctx context.Context, stop context.CancelCauseFunc, client consoleClient) {
+func (w operatingWindow) trade(t *testing.T, ctx context.Context, stop context.CancelCauseFunc, client consoleClient) *exec.Cmd {
 	t.Helper()
 	intent, terms := w.approve(t, ctx, client)
 	p, f := w.plan.Order, w.f
@@ -285,8 +285,9 @@ func (w operatingWindow) trade(t *testing.T, ctx context.Context, stop context.C
 	s.Close()
 	// A read-only subscription and the operator HTTP server stay live during the observation tail.
 	prev := w.stream(t)
-	w.reader(t, t.Context())
+	tail := w.reader(t, t.Context())
 	waitStream(t, ctx, "tail reader connected", func() bool { r := w.stream(t); return r.State == "CONNECTED" && r.Connections > prev.Connections })
+	return tail
 }
 
 func TestBoundedOrderGuard(t *testing.T) {

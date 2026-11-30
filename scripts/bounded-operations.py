@@ -17,7 +17,7 @@ GUARD = "TestBoundedOrderGuard"
 GUARDS = ("changed_price", "reused_submit", "unknown_cancel", "reused_cancel", "closed_window")
 RECEIPTS = ("opened", "research", "research", "approved", "unknown", "disconnected", "offline_fill", "reconnected",
             "reader_restarted", "order_closed", "compute_cancelled", "compute_recovered", "compute_healthy",
-            "actions_closed", "closing_stream", "closed")
+            "actions_closed", "closing_stream", "closed", "services_stopped")
 
 
 def collect(raw):
@@ -102,7 +102,8 @@ def summarize(raw, protocol, status):
         errors.append("job outcomes and resource cleanup unverified")
     return {"schema": "bounded-operations-result/v1", "status": "PASS" if not errors and status == 0 else "FAIL",
             "exit_code": status, "protocol_sha256": fingerprint, "tests": tests, "errors": errors,
-            "observed_ms": max((r["elapsed_ms"] for r in rows), default=None), "actions_closed_ms": actions_closed,
+            "observed_ms": by_kind.get("closed", {}).get("elapsed_ms", max((r["elapsed_ms"] for r in rows), default=None)),
+            "services_stopped_ms": by_kind.get("services_stopped", {}).get("elapsed_ms"), "actions_closed_ms": actions_closed,
             "sample_count": len(samples), "max_sample_gap_ms": max(gaps, default=None), "research": research,
             "closing": closing, "events": rows}
 
@@ -120,11 +121,28 @@ def main():
     env.update(GOTOOLCHAIN="local", GOPROXY="off", GOSUMDB="off", GORACE="atexit_sleep_ms=0")
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True))
-    with (run / "run.log").open("x") as log:
-        cmd = '. ./scripts/replay-db.sh\npython3 -I -B scripts/go-tests.py --events "$1" -tags=integration,operating_drill -timeout=120s -run "^TestBounded(OperationsWindow|OrderGuard)$" ./integration'
-        proc = subprocess.run(["timeout", "--kill-after=30s", "600s", "sh", "-ec", cmd, "bounded-operations", str(raw)],
+    with tempfile.TemporaryDirectory(prefix="bounded-owner-") as tmp, (run / "run.log").open("x") as log:
+        owner = Path(tmp) / "fixture"
+        cmd = '. ./scripts/replay-db.sh\nprintf "%s\\n" "$cid" "$tmpdir" > "$2"\npython3 -I -B scripts/go-tests.py --events "$1" -tags=integration,operating_drill -timeout=120s -run "^TestBounded(OperationsWindow|OrderGuard)$" ./integration'
+        proc = subprocess.run(["timeout", "--kill-after=30s", "600s", "sh", "-ec", cmd, "bounded-operations", str(raw), str(owner)],
                               cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+        fixture_cleanup = {}
+        owned = owner.read_text().splitlines() if owner.exists() else []
+        if len(owned) == 2 and re.fullmatch(r"[0-9a-f]{64}", owned[0]) and Path(owned[1]).is_absolute():
+            absent = False
+            try:
+                listing = subprocess.run(["docker", "container", "ls", "-aq", "--no-trunc", "--filter", "id=" + owned[0]],
+                                         env=env, text=True, capture_output=True, timeout=15)
+                absent = listing.returncode == 0 and not listing.stdout.strip()
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            fixture_cleanup = {"postgres_container_absent": absent,
+                               "socket_directory_absent": not Path(owned[1]).exists()}
     report = summarize(raw, frozen.read_bytes(), proc.returncode)
+    report["fixture_cleanup"] = fixture_cleanup
+    if not fixture_cleanup or not all(fixture_cleanup.values()):
+        report["status"] = "FAIL"
+        report["errors"].append("fixture cleanup not verified")
     report.update(source_head=head, worktree_dirty=dirty)
     (run / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     print(report["status"], "samples", report["sample_count"], "observed_ms", report["observed_ms"])
