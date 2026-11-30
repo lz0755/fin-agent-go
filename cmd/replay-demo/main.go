@@ -146,6 +146,23 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer worker.Close()
+	if state.Baseline == nil {
+		// Importing historical research can leave today's new demo account without
+		// a baseline. Use the sender's persisted check against the independent
+		// venue, bound to this exact opening observation, before recording one.
+		report, err := accounts.Reconciliation(ctx)
+		if err != nil {
+			return err
+		}
+		check := report.Startup
+		if report.Epoch != state.Epoch || check == nil || check.Result != "CONSISTENT" ||
+			check.SnapshotAt != state.Snapshot.ObservedAt || check.PortfolioVersion != state.Version {
+			return store.ErrStartupReconciliation
+		}
+		if err := accounts.RecordForEpoch(ctx, state.Epoch, state.Snapshot, time.Now().UnixMilli(), true); err != nil {
+			return err
+		}
+	}
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {

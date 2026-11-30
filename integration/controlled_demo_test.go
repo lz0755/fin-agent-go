@@ -5,13 +5,14 @@ package integration
 import (
 	"bytes"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/lz0755/fin-agent-go/internal/broker"
 	"github.com/lz0755/fin-agent-go/internal/config"
+	"github.com/lz0755/fin-agent-go/internal/evidence"
+	"github.com/lz0755/fin-agent-go/internal/ledger"
 	"github.com/lz0755/fin-agent-go/internal/research/record"
 	"github.com/lz0755/fin-agent-go/internal/store"
 	"github.com/lz0755/fin-agent-go/internal/tools"
@@ -71,6 +72,41 @@ func readDemoEffects(t *testing.T, app, venue *pgxpool.Pool, b store.ConsoleBoar
 	return ledger
 }
 
+func TestControlledDemoOpeningBaseline(t *testing.T) {
+	demo := startPublishedDemo(t)
+	client := (consoleClient{origin: demo.origin}).login(t, demo.token)
+	var board store.ConsoleBoard
+	client.check(t, "GET", "/api/operator/overview", nil, 200, &board)
+	base := board.Account.Baseline
+	if base == nil || board.Account.BaselineStatus != "ESTABLISHED" ||
+		base.Day != evidence.UTCDay(board.Account.Snapshot.ObservedAt) {
+		t.Fatal("expected the active UTC day's baseline", base, board.Account.BaselineStatus)
+	}
+	db := demo.readDB(t, "finagent")
+	var checkID, openingAt, historicalAt int64
+	var verifiedNAV, historicalNAV string
+	var inventory broker.ReplayInventory
+	err := db.QueryRow(t.Context(), `SELECT k.check_id,k.snapshot_at,trim_scale(s.managed_nav)::text,k.inventory
+        FROM replay_startup_checks k JOIN account_snapshots s ON (s.epoch,s.observed_at)=(k.epoch,k.snapshot_at)
+        WHERE k.epoch=$1 AND k.result='CONSISTENT' ORDER BY k.check_id LIMIT 1`, board.Binding.Epoch).
+		Scan(&checkID, &openingAt, &verifiedNAV, &inventory)
+	if err != nil || verifiedNAV != "56000" || inventory.Scope != (broker.Scope{Venue: config.Replay.Venue(), AccountID: "paper-demo", Epoch: board.Binding.Epoch}) ||
+		len(inventory.Fills) != 0 || len(inventory.OpenOrders) != 0 || len(inventory.ClosedOrders) != 0 ||
+		(ledger.Snapshot{Balances: inventory.Balances}).BusinessHash() != board.Account.Snapshot.BusinessHash() {
+		t.Fatal("independent opening inventory", checkID, verifiedNAV, inventory, err)
+	}
+	const frozenAt int64 = 1795168801000
+	err = db.QueryRow(t.Context(), `SELECT start_at,trim_scale(nav)::text FROM daily_baselines WHERE epoch=$1 AND utc_day=$2::text::date`,
+		board.Binding.Epoch, evidence.UTCDay(frozenAt)).Scan(&historicalAt, &historicalNAV)
+	if err != nil || historicalAt != frozenAt || historicalNAV != "35000" {
+		t.Fatal("frozen research baseline", historicalAt, historicalNAV, err)
+	}
+	if base.Day != evidence.UTCDay(frozenAt) && (base.Start != openingAt || base.NAV != verifiedNAV) {
+		t.Fatal("new UTC-day baseline must use the actual verified opening", base, openingAt, verifiedNAV)
+	}
+	t.Logf("opening_check=%d independent_nav=%s opening_at=%d current_baseline=%s current_start=%d historical_baseline=%s historical_start=%d", checkID, verifiedNAV, openingAt, base.NAV, base.Start, historicalNAV, historicalAt)
+}
+
 func TestReplayConsoleControlledDemo(t *testing.T) {
 	for _, path := range []string{"approve", "reject"} {
 		t.Run(path, func(t *testing.T) {
@@ -106,7 +142,7 @@ func TestReplayConsoleControlledDemo(t *testing.T) {
 				hand.Stage != "RESUMED" || hand.Resolved == nil || *hand.Resolved != hand.Current ||
 				hand.Initial.Version != 1 || closing.Binding != opening.Binding || len(closing.Proposals) != 1 ||
 				closing.Account.Valuation.NAV != "56000" || closing.OpenOrders != 0 ||
-				!reflect.DeepEqual(closing.Account.Snapshot.Balances, opening.Account.Snapshot.Balances) {
+				closing.Account.Snapshot.BusinessHash() != opening.Account.Snapshot.BusinessHash() {
 				t.Fatal("closing report, business decision or reconciled portfolio", after.Totals, hand, closing)
 			}
 			if path == "reject" {

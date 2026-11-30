@@ -25,7 +25,7 @@ web-check: build
 	sh scripts/test-offline.sh -run '^TestReplayConsole'
 
 demo-replay: build
-	sh scripts/test-offline.sh -run '^Test(ReplayConsoleControlledDemo|ControlledDemoA22)$$'
+	sh scripts/test-offline.sh -run '^Test(ReplayConsoleControlledDemo|ControlledDemoA22|ControlledDemoOpeningBaseline)$$'
 
 demo-console: build
 	sh scripts/demo-console.sh

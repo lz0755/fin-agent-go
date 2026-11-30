@@ -5,6 +5,16 @@ export async function checkControlledDemo({ page, scenario, btn, nav, clickReply
   const study = '/api/operator/research-runs/' + run
   const approve = scenario === 'study-demo-approve'
   const editor = page.locator('.editor')
+  async function verifyReceipt(receipt) {
+    const saved = await page.evaluate(async (key) => {
+      const res = await fetch('/api/operator/receipts/' + encodeURIComponent(key), {
+        cache: 'no-store',
+      })
+      return { status: res.status, value: await res.json() }
+    }, receipt.request_key)
+    assert.equal(saved.status, 200)
+    assert.deepEqual(saved.value, receipt)
+  }
   const cardResponse = () =>
     page.waitForResponse(
       (res) =>
@@ -77,6 +87,7 @@ export async function checkControlledDemo({ page, scenario, btn, nav, clickReply
   const decision = await clickReply('确认操作', path + (approve ? '/approve' : '/reject'))
   assert.equal(decision.state, approve ? 'APPROVED' : 'REJECTED')
   assert.equal(decision.version, terms.version)
+  await verifyReceipt(decision)
   await btn('查看关联研究').click()
   const resumed = await clickReply('读取审批结果', path + '/research-resume')
   assert.equal(resumed.resolution, decision.state)
@@ -107,12 +118,14 @@ export async function checkControlledDemo({ page, scenario, btn, nav, clickReply
   assert.match(await row.innerText(), /挂单中/)
   await row.getByText(terms.quantity + ' / 0', { exact: true }).waitFor()
   await row.getByText(card.preview.reserve_amount + ' USDT', { exact: true }).waitFor()
+  assert.equal(await row.getByText(/核对 #\d+ · 已释放/).count(), 0)
   await row.getByRole('button', { name: '申请撤单' }).click()
   const canceled = await clickReply(
     '确认操作',
     '/api/orders/' + decision.intent.intent_id + '/cancel',
   )
   assert.equal(canceled.cancel.cancel_state, 'REQUESTED')
+  await verifyReceipt(canceled)
   await row.getByText('撤单已确认', { exact: true }).waitFor({ timeout: 20000 })
   await row.getByText('撤单请求 #' + canceled.cancel.request_id, { exact: true }).waitFor()
   const release = row.getByText(/核对 #\d+ · 已释放/)
