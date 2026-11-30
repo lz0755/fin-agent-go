@@ -47,4 +47,4 @@ jobs:
           make test-sandbox test-research-tools test-evidence-replay test-single-agent test-research-reports test-dual-agent test-research-approval test-research-console demo-replay
           sh scripts/test-offline.sh -run '^TestMatrixRecoveryCrossFaults$'
           make test-corpus test-agent-comparison
-          sh scripts/test-offline.sh -run '^TestPerformance(Orders|ComputeBurst)$'
+          sh scripts/test-offline.sh -run '^TestPerformance(Orders|ComputeBurst|PendingCleanup)$'

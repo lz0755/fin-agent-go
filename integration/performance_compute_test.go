@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lz0755/fin-agent-go/internal/compute"
 	"github.com/lz0755/fin-agent-go/internal/tools"
@@ -78,13 +79,25 @@ func TestPerformanceComputeBurst(t *testing.T) {
 		replies[i] = requestJob(worker.client, t.Context(), r)
 	}
 	for i, ch := range replies {
-		wantReply(t, ch, 200, "")
 		label := fmt.Sprintf("burst-%d", i+1)
-		j, code := jobStatus(t, worker.client, "GET", statusURL(label, ""))
-		if code != 200 || j.State != "SUCCEEDED" || j.DatasetID != id || j.Indicators == nil ||
-			j.Indicators.Quality != "OK" || j.Indicators.Window.Rows != 24 {
-			t.Fatal("burst result", j, code)
-		}
-		recordPerformanceJob(t, dir, label, j)
+		t.Run(label, func(t *testing.T) {
+			select {
+			case reply := <-ch:
+				if reply.err != nil || reply.status != 200 {
+					t.Errorf("%s returned HTTP %d: %s %v", label, reply.status, reply.body, reply.err)
+				}
+			case <-time.After(40 * time.Second):
+				t.Fatal("job reply timed out", label)
+			}
+			j, code := jobStatus(t, worker.client, "GET", statusURL(label, ""))
+			if code != 200 {
+				t.Fatal("missing burst receipt", label, code)
+			}
+			recordPerformanceJob(t, dir, label, j)
+			if j.State != "SUCCEEDED" || j.DatasetID != id || j.Indicators == nil ||
+				j.Indicators.Quality != "OK" || j.Indicators.Window.Rows != 24 {
+				t.Fatal("burst result", j)
+			}
+		})
 	}
 }

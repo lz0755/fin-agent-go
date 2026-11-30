@@ -45,7 +45,7 @@ def expected(p):
             label = f"{c['name']}/{i}"
             names[label] = ("order", "TestPerformanceOrders/" + label)
     for i in range(1, p["burst_requests"] + 1):
-        names[f"burst-{i}"] = ("job", "TestPerformanceComputeBurst")
+        names[f"burst-{i}"] = ("job", f"TestPerformanceComputeBurst/burst-{i}")
     for case in A18:
         for role in (["fault", "next", "peer"] if case == "cgroup-memory" else ["fault", "next"]):
             names[f"a18/{case}/{role}"] = ("job", "TestComputeResourceA18/" + case)
@@ -60,7 +60,8 @@ def expected(p):
 
 
 def read_events(path, names):
-    tests = {name: {"starts": [], "ends": [], "pending": ""} for _, name in names.values()}
+    test_names = {name for _, name in names.values()} | {"TestPerformancePendingCleanup"}
+    tests = {name: {"starts": [], "ends": [], "pending": ""} for name in test_names}
     rows, errors, package = {}, [], []
     with path.open(encoding="utf-8") as events:
         for number, line in enumerate(events, 1):
@@ -98,6 +99,9 @@ def read_events(path, names):
                         rows[key] = {"lines": [slot["first"], number], "value": value}
                     except INPUT_ERRORS as exc:
                         errors.append(f"Go event {number}: {exc}")
+    guard = tests["TestPerformancePendingCleanup"]
+    if len(guard["starts"]) != 1 or len(guard["ends"]) != 1 or guard["ends"][0][1] != "pass":
+        errors.append("missing or failed admission/cleanup regression")
     if package != ["pass"]:
         errors.append(f"integration package terminal events: {package}")
     return tests, rows, errors
