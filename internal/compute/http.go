@@ -72,7 +72,11 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	req, err := DecodeRequest(r.Body)
 	if err == nil {
 		var result Result
-		result, err = s.Run(r.Context(), req)
+		var run string
+		result, run, err = s.submit(r.Context(), req)
+		if run != "" {
+			w.Header().Set("X-Compute-Run-ID", run)
+		}
 		if err == nil {
 			_ = json.NewEncoder(w).Encode(result)
 			return
@@ -90,7 +94,7 @@ func jobError(err error) (int, string) {
 		{ErrCleanup, 503}, {ErrQuarantine, 503}, {ErrJobMissing, 404}, {ErrCancelled, 408}, {ErrDuplicate, 409}, {ErrQueue, 429}, {ErrDeadline, 408}, {context.Canceled, 408},
 		{ErrRequest, 400}, {evidence.ErrMissing, 404}, {evidence.ErrCorrupt, 422}, {evidence.ErrScope, 422},
 		{evidence.ErrInvalid, 422}, {ErrLimits, 503}, {ErrOutputLimit, 422}, {ErrStream, 422},
-		{analysis.ErrIndicatorResult, 422}, {ErrExit, 422},
+		{analysis.ErrIndicatorResult, 422}, {ErrMemory, 422}, {ErrExit, 422},
 	} {
 		if errors.Is(err, e.code) {
 			return e.status, e.code.Error()

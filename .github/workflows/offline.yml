@@ -20,12 +20,10 @@ jobs:
         run: make prepare
       - name: Compile and run fixture tests
         run: make check test-offline probe-image
-      - name: Check concurrent compute jobs with the race detector
+      - name: Verify the sandbox with the race detector
         env:
           GOPROXY: 'off'
           GOSUMDB: 'off'
           GOTOOLCHAIN: local
           GOFLAGS: '-race -p=4'
-        run: |
-          go build -mod=readonly -o bin/compute-executor ./cmd/compute-executor
-          sh scripts/test-offline.sh -run '^TestCompute(Contract|Lifecycle)'
+        run: make test-sandbox

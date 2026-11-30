@@ -59,7 +59,7 @@ func TestFixedJobOutputLimits(t *testing.T) {
 	stdout := strings.Repeat("n", analysis.MaxResultBytes)
 	stderr := strings.Repeat("d", MaxStderrBytes)
 	valid := frame(1, 3, "abc") + frame(2, MaxStderrBytes, stderr) + frame(1, analysis.MaxResultBytes-3, stdout[3:])
-	got, err := readOutput(strings.NewReader(valid))
+	got, err := readOutput(strings.NewReader(valid), new(outputCounts))
 	if err != nil || string(got) != "abc"+stdout[3:] {
 		t.Fatal(len(got), err)
 	}
@@ -75,7 +75,7 @@ func TestFixedJobOutputLimits(t *testing.T) {
 		"unknown channel":              {frame(3, 1, "m"), ErrStream},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := readOutput(strings.NewReader(tc.raw))
+			got, err := readOutput(strings.NewReader(tc.raw), new(outputCounts))
 			if got != nil || !errors.Is(err, tc.want) {
 				t.Fatal(len(got), err)
 			}

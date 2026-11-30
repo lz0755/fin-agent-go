@@ -17,6 +17,7 @@ import (
 
 	"github.com/lz0755/fin-agent-go/internal/api"
 	"github.com/lz0755/fin-agent-go/internal/broker"
+	"github.com/lz0755/fin-agent-go/internal/computeclient"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/proposal"
@@ -24,7 +25,7 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
-const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | begin-epoch-reset DIR KEY | epoch-status KEY | review-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET | confirm-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET HASH | epoch-audit EPOCH KIND [AFTER] | serve-operator SOCKET RUNTIME_DIR | reconcile-risk-baseline SOCKET RUNTIME_DIR | review-risk-resume SOCKET RUNTIME_DIR | resume-risk SOCKET RUNTIME_DIR KEY HASH | risk-resume-status KEY | observe-replay SOCKET | import-replay-quotes FILE | capture-market | capture-account [--reconciled] | capture-news QUERY"
+const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | begin-epoch-reset DIR KEY | epoch-status KEY | review-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET | confirm-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET HASH | epoch-audit EPOCH KIND [AFTER] | serve-operator SOCKET RUNTIME_DIR | reconcile-risk-baseline SOCKET RUNTIME_DIR | review-risk-resume SOCKET RUNTIME_DIR | resume-risk SOCKET RUNTIME_DIR KEY HASH | risk-resume-status KEY | observe-replay SOCKET | import-replay-quotes FILE | compute-indicators SOCKET JOB_ID DATASET_ID | capture-market | capture-account [--reconciled] | capture-news QUERY"
 
 func output(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
 
@@ -126,7 +127,7 @@ func run() error {
 		return err
 	}
 	switch args[0] {
-	case "serve-operator", "reconcile-risk-baseline", "review-risk-resume", "resume-risk", "risk-resume-status", "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes", "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
+	case "compute-indicators", "serve-operator", "reconcile-risk-baseline", "review-risk-resume", "resume-risk", "risk-resume-status", "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes", "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
 		if c.Mode != config.Replay {
 			return evidence.ErrScope
 		}
@@ -147,6 +148,12 @@ func run() error {
 		return epochCommand(ctx, accounts, c.OwnerID, args)
 	}
 	switch {
+	case len(args) == 4 && args[0] == "compute-indicators":
+		r, err := computeclient.Calculate(root, args[1], a, args[2], args[3])
+		if err != nil {
+			return err
+		}
+		return output(r)
 	case len(args) == 2 && args[0] == "backup-replay":
 		m, err := a.BackupReplay(root, c.AccountID, args[1])
 		if err != nil {

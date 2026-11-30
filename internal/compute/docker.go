@@ -171,12 +171,16 @@ func (e *Engine) run(ctx context.Context, job string, in inputFile, a *attempt) 
 	if _, err = e.docker.ContainerStart(ctx, id, client.ContainerStartOptions{}); err != nil {
 		return nil, err
 	}
+	var counts outputCounts
 	if a != nil {
+		stopMemory := e.monitorMemory(ctx, id)
+		defer func() { a.memory = stopMemory() }()
 		if err = a.update(ctx, "state='RUNNING', started_at=clock_timestamp()"); err != nil {
 			return nil, err
 		}
+		a.output = &counts
 	}
-	out, err = readOutput(stream.Reader)
+	out, err = readOutput(stream.Reader, &counts)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -187,8 +191,23 @@ func (e *Engine) run(ctx context.Context, job string, in inputFile, a *attempt) 
 	if err != nil {
 		return nil, err
 	}
-	if a != nil && code == 124 {
-		return nil, ErrDeadline
+	if a != nil {
+		a.exitCode = &code
+		// A signal status alone cannot distinguish an OOM from another exit.
+		info, err := e.docker.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+		if err != nil {
+			return nil, err
+		}
+		if info.Container.State == nil {
+			return nil, errors.New("container exit state unavailable")
+		}
+		a.oomKilled = &info.Container.State.OOMKilled
+		if info.Container.State.OOMKilled {
+			return nil, ErrMemory
+		}
+		if code == 124 {
+			return nil, ErrDeadline
+		}
 	}
 	if code != 0 {
 		return nil, fmt.Errorf("%w: exit %d", ErrExit, code)

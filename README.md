@@ -13,7 +13,7 @@ make demo-console
 
 ## 计算固定指标
 
-回放固定作业使用 `bin/compute-executor` 的私有 Unix socket。宿主根据 DatasetID 生成独占 Parquet 文件，执行两个以内的并发作业，返回通过哈希与 Schema 校验的指标。`make test-job-contract` 核对真实 Docker 权限、资源和异常输出。`make test-job-lifecycle` 用一次性容器验证超时、取消、执行器重启及清理失败后的恢复。[提交作业与错误码](docs/compute-jobs.md)
+执行器从已归档的 DatasetID 生成独占 Parquet 输入，在一次性容器里计算指标。启动执行器后，用 `bin/fin-agent -config deploy/replay.json compute-indicators SOCKET JOB_ID DATASET_ID` 提交回放作业。`SOCKET` 使用私有 Unix socket 的绝对路径。成功输出含 `run_id` 和已按归档、文件哈希及该次运行核对的指标。`make test-sandbox` 验证数值、隔离、实际内存超限和故障回收。[提交作业与错误码](docs/compute-jobs.md)
 
 `make test-indicators` 可在本机核对数值与坏输入。完成 `make prepare` 后，运行 `make probe-indicators` 可从真实归档计算 Wilder RSI 14、20 周期布林带和 20 个对数收益的波动率。已有回放数据集可用 `bin/capability compute-indicators deploy/replay.json DATASET_ID` 直接计算。[运行方法和预热规则](docs/fixed-indicators.md) · [A16 验收](docs/verification/M3-T01.md)
 
