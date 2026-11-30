@@ -1,3 +1,7 @@
+-- A canceled query may close a worker's pinned session. Only its own last stream
+-- observation may be marked stopped through a separate diagnostic connection.
+ALTER TABLE replay_stream_status ADD COLUMN worker_instance text;
+
 -- A candidate exists before it can receive an account snapshot or an order.
 ALTER TABLE account_epochs ADD COLUMN reset_paused boolean NOT NULL DEFAULT false;
 ALTER TABLE account_epochs ADD COLUMN opening_receipt text;

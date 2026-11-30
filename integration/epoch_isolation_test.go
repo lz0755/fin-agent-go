@@ -178,6 +178,59 @@ func TestReplayEpochSerializesApprovalAndPaginatesHistory(t *testing.T) {
 	t.Log("queued_approval_refused=1 archived_proposal_events=112 history_page_sizes=100,12 distinct_approved_intents=1")
 }
 
+func TestReplayEpochShutdownReleasesSenderBeforePause(t *testing.T) {
+	ctx, timeout := context.WithTimeout(t.Context(), 12*time.Second)
+	defer timeout()
+	f := newEpochFixture(t, fakebroker.Script{})
+	s := f.open(t)
+	run, cancel := context.WithCancel(ctx)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- s.RunReconciliation(run) }()
+	waitStream(t, ctx, "worker reports connected", func() bool {
+		r, err := f.a.accounts.Reconciliation(ctx)
+		return err == nil && r.Stream != nil && r.Stream.State == "CONNECTED"
+	})
+	var worker int
+	if err := f.a.book.Pool.QueryRow(ctx, `SELECT pid FROM pg_locks WHERE locktype='advisory' AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
+		AND classid=781350106 AND objid=4 AND objsubid=2 AND granted`).Scan(&worker); err != nil {
+		t.Fatal(err)
+	}
+	other, holder := dedicatedSession(t, f.a.book.Pool)
+	tx, err := other.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(context.Background())
+	if _, err = tx.Exec(ctx, "SELECT epoch FROM account_epochs WHERE epoch=$1 FOR UPDATE", f.a.b.Epoch); err != nil {
+		t.Fatal(err)
+	}
+	// Cancel while the single PG session is inside a blocked database query.
+	waitForDatabaseLock(t, ctx, f.a.book.Pool, holder, worker)
+	cancel()
+	if err = tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err = <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	s.Close()
+	status, err := f.a.accounts.Reconciliation(ctx)
+	if err != nil || status.Stream.State != "STOPPED" || status.Stream.Connections != 1 {
+		t.Fatal(status, err)
+	}
+	r := f.begin(t)
+	if r.Old.Ready != 1 || r.Old.Reserved != 1 || f.venue.submits.Load() != 0 {
+		t.Fatal(r)
+	}
+	t.Log("canceled_blocked_DB_read=true stream_status=STOPPED next_owner_pause=true preserved_READY_hold=20.02")
+}
+
 func TestReplayEpochArchivesCommittedDispatchClaim(t *testing.T) {
 	ctx := t.Context()
 	f := newEpochFixture(t, fakebroker.Script{})

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/lz0755/fin-agent-go/internal/broker"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
@@ -52,6 +54,8 @@ type ReplaySenderConfig struct {
 type ReplaySender struct {
 	mu             sync.Mutex
 	conn           *pgx.Conn
+	pool           *pgxpool.Pool
+	streamInstance string
 	dir            *os.File
 	venue          ReplayReadClient
 	submit         func(context.Context, broker.LimitOrder) (broker.ExternalOrder, error)
@@ -113,7 +117,7 @@ func openReplayWorker(ctx context.Context, cfg ReplaySenderConfig, venue ReplayR
 	if err != nil {
 		return nil, err
 	}
-	s := &ReplaySender{dir: dir, venue: venue, submit: submit, recoveryBundle: recoveryBundle, scope: scope, binding: proposal.Binding{AccountID: a.AccountID, Epoch: scope.Epoch, Environment: a.Mode}, rules: cfg.Rules, now: cfg.Now}
+	s := &ReplaySender{pool: a.Pool, streamInstance: rand.Text(), dir: dir, venue: venue, submit: submit, recoveryBundle: recoveryBundle, scope: scope, binding: proposal.Binding{AccountID: a.AccountID, Epoch: scope.Epoch, Environment: a.Mode}, rules: cfg.Rules, now: cfg.Now}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -132,6 +136,12 @@ func openReplayWorker(ctx context.Context, cfg ReplaySenderConfig, venue ReplayR
 	}
 	// Never return a connection holding a session advisory lock to the pool.
 	s.conn = c.Hijack()
+	// The durable restore fence is authoritative even while a killed restore's backend is still releasing its lock.
+	if recoveryBundle == "" {
+		if err = requireOrdinaryDatabase(ctx, s.conn); err != nil {
+			return nil, err
+		}
+	}
 	var held bool
 	err = s.conn.QueryRow(ctx, "SELECT pg_try_advisory_lock(781350106, 4)").Scan(&held)
 	if err != nil {
