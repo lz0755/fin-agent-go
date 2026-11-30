@@ -19,6 +19,8 @@ make check test-offline probe-image
 
 运行 `make probe-capacity` 可单独复现两个不同提案竞争现金、敞口或可卖数量。输出显示第二笔实际读到的组合版本、剩余额度、拒绝原因和最终预留笔数。样例还覆盖已知挂单与本地预留的去重、未知卖单及拒绝决策的事务回滚。[回放额度政策](docs/replay-capacity.md)
 
+运行 `make probe-drawdown` 可复现日内亏损达到 5% 后的账户状态。输出包括首次触发净值、反弹和重启后的买入结果、已释放的未发送买单金额，以及仍占用额度的委托。账户 CLI 和只读 API 均可查看触发依据。[熔断契约](docs/replay-drawdown.md)
+
 ## 预览订单提案
 
 ```sh

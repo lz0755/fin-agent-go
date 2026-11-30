@@ -77,6 +77,28 @@ try:
             assert res.status == 200 and res.headers["X-Request-ID"]
         if path == "/api/account":
             assert data["baseline"] == b["baseline"] and data["pnl_since_baseline"] == "-500"
+    # Independent CLI invocations record the exact 5% breach and the rebound.
+    trip_at = second["as_of"] + 1000
+    for bid, ask, expected_nav in [("56499", "56501", "33250"), ("61999", "62001", "36000")]:
+        second["as_of"] += 1000
+        at = second["as_of"]
+        second["dataset"]["as_of"] = second["account"]["observed_at"] = at
+        for quote in second["account"]["quotes"]:
+            quote.update(source_time=at, received_at=at)
+            if quote["symbol"] == "BTCUSDT":
+                quote.update(bid=bid, ask=ask)
+        f2.write_text(json.dumps(second))
+        run(*base, "import-fixture", f2)
+        observed = run(*base, "account")
+        assert observed["valuation"]["managed_nav"] == expected_nav
+        assert observed["baseline"] == a["baseline"] and observed["portfolio_version"] == b["portfolio_version"] + 1
+        protection = observed["drawdown"]
+        assert protection["halt_baseline_nav_usdt"] == "35000" and protection["halt_nav_usdt"] == "33250"
+        assert protection["halt_at"] == trip_at
+    req = urllib.request.Request(origin+"/api/account", headers={"Authorization": "Bearer "+token})
+    with opener.open(req, timeout=2) as res:
+        observed_http = json.load(res)
+    assert observed_http["drawdown"] == protection and observed_http["valuation"]["managed_nav"] == "36000"
 finally:
     service.terminate()
     try:
@@ -86,6 +108,7 @@ finally:
         service.wait()
         raise
 assert service.returncode == 0 and token not in logs
-print(json.dumps({"http_reads": 3, "checkpoint": resumed["status"], "report": resumed["report"], **ids,
+print(json.dumps({"http_reads": 4, "checkpoint": resumed["status"], "report": resumed["report"], **ids,
                   "epoch": b["account_epoch"], "baseline": b["baseline"]["nav"],
-                  "nav_after_restart": b["valuation"]["managed_nav"], "pnl": b["pnl_since_baseline"]}))
+                  "nav_after_restart": b["valuation"]["managed_nav"], "pnl": b["pnl_since_baseline"],
+                  "halt_nav": protection["halt_nav_usdt"], "rebound_nav": observed_http["valuation"]["managed_nav"]}))

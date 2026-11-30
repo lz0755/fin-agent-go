@@ -4,22 +4,29 @@ package integration
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/store"
 	"github.com/lz0755/fin-agent-go/migrations"
 )
 
-func TestApprovalMigrationPreservesPortfolioHistory(t *testing.T) {
-	ctx, pool := t.Context(), isolatedPool(t)
+func schemaThrough(t *testing.T, pool *pgxpool.Pool, last string) {
+	t.Helper()
+	ctx := t.Context()
 	_, err := pool.Exec(ctx, "CREATE TABLE schema_migrations (name text PRIMARY KEY,sha256 text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"001_checkpoint.sql", "002_data.sql", "003_quotes.sql", "004_news_versions.sql", "005_epoch_history.sql"} {
+	names, err := fs.Glob(migrations.Files, "*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names {
 		sql, err := migrations.Files.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
@@ -30,7 +37,16 @@ func TestApprovalMigrationPreservesPortfolioHistory(t *testing.T) {
 		if _, err = pool.Exec(ctx, "INSERT INTO schema_migrations(name,sha256) VALUES($1,$2)", name, evidence.Hash(sql)); err != nil {
 			t.Fatal(err)
 		}
+		if name == last {
+			return
+		}
 	}
+	t.Fatal("unknown migration boundary", last)
+}
+
+func TestApprovalMigrationPreservesPortfolioHistory(t *testing.T) {
+	ctx, pool := t.Context(), isolatedPool(t)
+	schemaThrough(t, pool, "005_epoch_history.sql")
 	data, err := os.ReadFile("../evals/fixtures/replay-v1.json")
 	if err != nil {
 		t.Fatal(err)

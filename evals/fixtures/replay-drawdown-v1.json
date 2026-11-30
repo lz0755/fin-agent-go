@@ -1,0 +1,12 @@
+{
+  "start_at": 1795168801000,
+  "starting_usdt": "500",
+  "starting_btc": "5",
+  "baseline_nav": "1000",
+  "observations": [
+    {"offset_ms":100, "btc_mid":"90.000000000000000001", "nav":"950.000000000000000005", "pnl":"-49.999999999999999995", "halted":false, "buy_reason":"ALLOW", "version_after_record":1},
+    {"offset_ms":200, "btc_mid":"90", "nav":"950", "pnl":"-50", "halted":true, "buy_reason":"DAILY_DRAWDOWN_HALT", "version_after_record":3},
+    {"offset_ms":300, "btc_mid":"89", "nav":"945", "pnl":"-55", "halted":true, "buy_reason":"DAILY_DRAWDOWN_HALT", "version_after_record":3},
+    {"offset_ms":400, "btc_mid":"101", "nav":"1005", "pnl":"5", "halted":true, "buy_reason":"DAILY_DRAWDOWN_HALT", "version_after_record":3}
+  ]
+}

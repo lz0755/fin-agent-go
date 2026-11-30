@@ -11,7 +11,7 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-const PolicyVersion = "replay-spot-capacity/v1"
+const PolicyVersion = "replay-spot-capacity/v2"
 
 type Reason string
 
@@ -48,6 +48,7 @@ type Hold struct {
 
 // Decision keeps exact amounts used for this policy result. Amounts with no unit suffix are base quantities.
 type Decision struct {
+	Drawdown       *Drawdown       `json:"drawdown,omitempty"`
 	Reason         Reason          `json:"reason"`
 	QuoteAsOf      int64           `json:"oldest_quote_as_of"`
 	Mid            decimal.Decimal `json:"mid_usdt"`
