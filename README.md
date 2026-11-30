@@ -1,6 +1,6 @@
 # fin-agent-go
 
-单用户 Go 投研与现货模拟盘系统。当前分支交付 M0 框架能力样例和 M1 只读数据底座。导入一份离线夹具即可查看行情、新闻证据、余额、开放订单和 UTC 日初基线。阶段验收与外部联调状态见 [里程碑](docs/milestones.md)。
+单用户 Go 投研与现货模拟盘系统。当前分支提供 M0 框架能力样例、M1 只读数据底座以及 M2-T01 的离线交易所夹具。导入一份离线夹具即可查看行情、新闻证据、余额、开放订单和 UTC 日初基线。阶段验收与外部联调状态见 [里程碑](docs/milestones.md)。
 
 ## 从干净环境运行验收
 
@@ -12,6 +12,8 @@ make check test-offline probe-image
 ```
 
 `prepare` 下载锁定的 Go 模块、PostgreSQL 镜像和按哈希校验的 Python wheels，再构建本机指标镜像。第二条命令编译两个程序，运行测试与 vet，在禁网 PostgreSQL 容器中验证事务，并在新进程恢复研究和账户。独立的十进制估值断言、指标金标准和测试数量会显示在终端。离线验收自行创建和回收临时数据库，日常开发数据库不参与。
+
+`make test-offline` 还会建立独立的模拟交易所账本，运行受理后断连、进程终止、延迟查单、部分成交和已成交 ID 再用的样例。[Broker 契约](docs/broker-contract.md)
 
 ## 查看第一份回放
 
@@ -52,7 +54,7 @@ docker compose -f deploy/compose.yaml stop
 | `cmd/fin-agent` | 迁移、离线导入、只读服务与显式采集 |
 | `cmd/capability` | Eino Graph 与 ADK 的研究中断和恢复样例 |
 | `internal/evidence`、`internal/store`、`internal/ledger` | 时点与十进制校验、文件归档、PostgreSQL 索引和账户估值 |
-| `internal/broker` | Binance Spot Testnet 的固定只读 HTTP 协议 |
+| `internal/broker`、`internal/testutil/fakebroker` | Testnet 只读协议、订单接口及离线故障夹具；夹具仅在测试中启动 |
 | `integration`、`scripts`、`evals/fixtures` | PostgreSQL 断言、真实进程探针、可分发夹具 |
 
 架构和版本选择见[首阶段决策](docs/decisions/0001-foundation.md)。开发范围以[计划书](docs/project-plan.md)第十四节为准。继续开发参见[最近交接](docs/handoffs/latest.md)。
