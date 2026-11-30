@@ -21,9 +21,10 @@ var ErrProposalDecided = errors.New("PROPOSAL_ALREADY_DECIDED")
 // Proposals persists manual proposal terms. The caller supplies an authenticated server binding.
 // Now is the server clock, or the recording clock for replay. A nil clock uses wall time.
 type Proposals struct {
-	Pool *pgxpool.Pool
-	Now  func() time.Time
-	tx   pgx.Tx // Set only when an operator receipt and the business action share a transaction.
+	Pool          *pgxpool.Pool
+	Now           func() time.Time
+	tx            pgx.Tx // The caller owns the surrounding business transaction when set.
+	ResearchCheck ResearchCheck
 }
 
 func (p Proposals) transaction(ctx context.Context, fn func(pgx.Tx) error) error {
@@ -40,9 +41,28 @@ func (p Proposals) nowMillis() int64 {
 	return time.Now().UnixMilli()
 }
 
+type ResearchCheck func(context.Context, pgx.Tx, string, string, proposal.Version) error
+
+var ErrResearchIneligible = errors.New("RESEARCH_PROPOSAL_INELIGIBLE")
+
+func (p Proposals) checkResearch(ctx context.Context, tx pgx.Tx, h ProposalHead) error {
+	if h.ResearchRunID == "" {
+		return nil
+	}
+	if p.ResearchCheck == nil {
+		return ErrResearchIneligible
+	}
+	var hash string
+	if err := tx.QueryRow(ctx, "SELECT report_hash FROM research_approval_handoffs WHERE run_id=$1 AND proposal_id=$2", h.ResearchRunID, h.Version.Payload.ProposalID).Scan(&hash); err != nil {
+		return err
+	}
+	return p.ResearchCheck(ctx, tx, h.ResearchRunID, hash, h.Version)
+}
+
 type ProposalHead struct {
-	Version proposal.Version
-	State   string
+	Version       proposal.Version
+	State         string
+	ResearchRunID string
 }
 
 type rowReader interface {
@@ -78,11 +98,11 @@ func readHead(ctx context.Context, db rowReader, b proposal.Binding, id string) 
 	var h ProposalHead
 	var raw []byte
 	var number int64
-	err := db.QueryRow(ctx, `SELECT h.state,h.current_version,v.payload,v.payload_hash
+	err := db.QueryRow(ctx, `SELECT h.state,h.current_version,v.payload,v.payload_hash,COALESCE(to_jsonb(h)->>'research_run_id','')
 		FROM proposal_heads h JOIN proposal_versions v ON (v.proposal_id,v.version)=(h.proposal_id,h.current_version)
 		JOIN account_epochs e USING(mode,account_id,epoch)
 		WHERE h.proposal_id=$1 AND h.mode=$2 AND h.account_id=$3 AND h.epoch=$4 AND h.owner_id=$5 AND e.active`,
-		id, b.Environment, b.AccountID, b.Epoch, b.OwnerID).Scan(&h.State, &number, &raw, &h.Version.PayloadHash)
+		id, b.Environment, b.AccountID, b.Epoch, b.OwnerID).Scan(&h.State, &number, &raw, &h.Version.PayloadHash, &h.ResearchRunID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ProposalHead{}, evidence.ErrScope
 	}
@@ -183,6 +203,9 @@ func (p Proposals) ReviseAmount(ctx context.Context, b proposal.Binding, ref pro
 			return ErrProposalDecided
 		}
 		var err error
+		if err = p.checkResearch(ctx, tx, h); err != nil {
+			return err
+		}
 		next, err = h.Version.ReviseAmount(ref, b, p.nowMillis(), amount, rules)
 		if err != nil {
 			return err

@@ -148,6 +148,9 @@ func (p Proposals) Confirm(ctx context.Context, b proposal.Binding, ref proposal
 		if h.State != pending {
 			return ErrProposalDecided
 		}
+		if err := p.checkResearch(ctx, tx, h); err != nil {
+			return err
+		}
 		at := p.nowMillis()
 		if err := h.Version.CheckReview(ref, b, at, rules); err != nil {
 			return err

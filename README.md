@@ -27,6 +27,8 @@ make demo-console
 
 `bin/fin-agent run-dual-research` 将同一份行情、账户和固定指标交给情报与反方两个并发分支。冻结样例中两路意见分别为 `BUY` 与 `NO_ACTION`，报告保留双方理由，汇总为 `NO_ACTION`。用 `research-report` 查各分支证据、缺失项和提案预检资格，用 `make test-dual-agent` 复现分歧、A23 和进程中断。[双 Agent 运行示例](docs/dual-research.md)
 
+两路研究方向一致、证据齐备后，操作员可以输入 USDT 金额，生成可审阅的限价提案。用 `make test-research-approval` 复现从研究到人工审批的流程，包括修改金额、进程重启和模拟交易所受理后丢失回包。[研究审批运行手册](docs/research-approvals.md)
+
 ## 计算固定指标
 
 执行器从已归档的 DatasetID 生成独占 Parquet 输入，在一次性容器里计算指标。启动执行器后，用 `bin/fin-agent -config deploy/replay.json compute-indicators SOCKET JOB_ID DATASET_ID` 提交回放作业。`SOCKET` 使用私有 Unix socket 的绝对路径。成功输出含 `run_id` 和已按归档、文件哈希及该次运行核对的指标。`make test-sandbox` 验证数值、隔离、实际内存超限和故障回收。[提交作业与错误码](docs/compute-jobs.md)
