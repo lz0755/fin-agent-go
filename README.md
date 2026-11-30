@@ -33,6 +33,8 @@ make check test-offline probe-image
 
 运行 `make probe-restore` 可复现旧备份中订单仍为 READY、交易所已经成交的场景。演练会用 `pg_dump`、`pg_restore` 恢复数据库与快照，并核对恢复期间的实际提交次数。[备份与恢复命令](docs/replay-backup.md) · [A25 验收](docs/verification/M2-T06a.md)
 
+运行 `make probe-epochs` 可复现账户换期。两个周期各自在 BTCUSDT 使用订单号 1 和成交号 1，命令逐项验证旧单预留、开账净值、期间盈亏和迟到消息。已有回放账本可用 `epoch-status` 和 `epoch-audit` 查看换期及历史记录。[换期操作手册](docs/replay-epochs.md) · [A14 验收](docs/verification/M2-T06b.md)
+
 ## 预览订单提案
 
 ```sh
