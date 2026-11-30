@@ -15,11 +15,12 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/research"
+	"github.com/lz0755/fin-agent-go/internal/research/record"
 	"github.com/lz0755/fin-agent-go/internal/store"
 	"github.com/lz0755/fin-agent-go/internal/tools"
 )
 
-const usage = "fin-agent [-config FILE] run-research BINDINGS BUDGET MODEL_FIXTURE SOCKET | research-run RUN_ID | cancel-research RUN_ID"
+const usage = "fin-agent [-config FILE] run-research BINDINGS BUDGET MODEL_FIXTURE SOCKET | research-run RUN_ID | research-report RUN_ID | cancel-research RUN_ID"
 
 func main() {
 	if err := run(); err != nil {
@@ -72,6 +73,16 @@ func researchCommand(ctx context.Context, a store.Archive, accounts store.Accoun
 		var r research.Run
 		var err error
 		switch args[0] {
+		case "research-report":
+			r, err := j.Read(read, args[1])
+			if err != nil {
+				return err
+			}
+			report, err := record.BuildReport(read, a, accounts, r)
+			if err != nil {
+				return err
+			}
+			return json.NewEncoder(os.Stdout).Encode(report)
 		case "research-run":
 			r, err = j.Read(read, args[1])
 		case "cancel-research":

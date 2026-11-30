@@ -1,0 +1,217 @@
+{
+  "schema_version": "single-agent-offline-measurements/v1",
+  "layer": "A",
+  "source_commit": "c9626cd4cc39add0b7feb32db256ea9aa7cb6d8b",
+  "source_workflow": "https://github.com/lz0755/fin-agent-go/actions/runs/46414721031",
+  "source_step": "Compile and run fixture tests",
+  "runner": "ubuntu-24.04",
+  "go_version": "1.27.4",
+  "postgres_version": "17.6",
+  "account_id": "test",
+  "frozen_manifest": "evals/fixtures/research-baseline-v1/manifest.json",
+  "manifest_sha256": "2600b7863608ee8cd5c9731d4b9ace1e62fa3e393ae70b92b71fe6d1aacb2440",
+  "group": "btc-20261120-engineering",
+  "independent_event_groups": 1,
+  "provider": "eino-openai-replay",
+  "model_id": "fixture-model-v1",
+  "model_response_format": "json_object",
+  "prompt_version": "single-research/v2",
+  "system_prompt_sha256": "3987f88be48772f4fd50f1e1cd7f67b7ad190efa635544acd7f0ea88f7da68da",
+  "workflow": "single-agent/v1",
+  "report_schema": "research-report/v1",
+  "hard_risk_policy": "replay-spot-capacity/v5",
+  "pricing": {
+    "version": "fixture-prices/v1",
+    "effective_date": "2026-11-30",
+    "model": "fixture-model-v1",
+    "currency": "USD",
+    "synthetic": true,
+    "input_nusd_per_token": 1000,
+    "output_nusd_per_token": 3000,
+    "local_tool_nusd": 0
+  },
+  "measurements": {
+    "run_elapsed_ms": "Measured from research_runs.started_at to finished_at for each run. Includes fixture calls and fixed computation where applicable.",
+    "checks": "Structured claims and citations in each returned decision. No denominator when none was asserted.",
+    "external_billing": "No external provider calls. Accounted nanodollars use the frozen synthetic rates."
+  },
+  "totals": {
+    "model_calls": 10,
+    "tool_calls": 8,
+    "accounted_tokens": 917,
+    "accounted_cost_nusd": 1277000,
+    "model_calls_without_usage": 0,
+    "input_tokens": 737,
+    "output_tokens": 180,
+    "checks": {
+      "numeric_claims": 3,
+      "supported_numeric_claims": 3,
+      "references": 1,
+      "verified_references": 1
+    },
+    "external_cost_usd": "0",
+    "external_model_calls": 0
+  },
+  "samples": [
+    {
+      "action": "BUY",
+      "binding_sha256": "61efac8baeb02f4cbda07563a2375c20da8fb5c74a800740e97a23e7e885c827",
+      "case_id": "directional",
+      "checks": {
+        "numeric_claims": 2,
+        "supported_numeric_claims": 2,
+        "references": 0,
+        "verified_references": 0
+      },
+      "elapsed_ms": 492,
+      "external_cost_usd": "0",
+      "group": "btc-20261120-engineering",
+      "input_tokens": 240,
+      "layer": "A",
+      "model_fixture_sha256": "7e89d4fc4dbd9e90bea1187bb6f24aecd7ed80eb722d7693078b9aad3532fc71",
+      "output_tokens": 60,
+      "prompt_sha256": "3987f88be48772f4fd50f1e1cd7f67b7ad190efa635544acd7f0ea88f7da68da",
+      "proposal_approval_intent_rows": 0,
+      "reason": "",
+      "report_status": "VERIFIED",
+      "run_id": "baseline-directional",
+      "status": "COMPLETED",
+      "totals": {
+        "model_calls": 3,
+        "tool_calls": 3,
+        "accounted_tokens": 300,
+        "accounted_cost_nusd": 420000,
+        "model_calls_without_usage": 0
+      },
+      "logged_at_utc": "2026-11-30T12:07:11.9731697Z"
+    },
+    {
+      "action": "NO_ACTION",
+      "binding_sha256": "e6729e110624a0cc3b133f30a2a92135fd4e4988196416d72056b615557c181a",
+      "case_id": "no-action",
+      "checks": {
+        "numeric_claims": 1,
+        "supported_numeric_claims": 1,
+        "references": 1,
+        "verified_references": 1
+      },
+      "elapsed_ms": 29,
+      "external_cost_usd": "0",
+      "group": "btc-20261120-engineering",
+      "input_tokens": 160,
+      "layer": "A",
+      "model_fixture_sha256": "d563ea1cba4c4cf7af56ce23cf72be06fcd30fa9337816cbab7e184160c05f8a",
+      "output_tokens": 40,
+      "prompt_sha256": "3987f88be48772f4fd50f1e1cd7f67b7ad190efa635544acd7f0ea88f7da68da",
+      "proposal_approval_intent_rows": 0,
+      "reason": "",
+      "report_status": "VERIFIED",
+      "run_id": "baseline-no-action",
+      "status": "COMPLETED",
+      "totals": {
+        "model_calls": 2,
+        "tool_calls": 2,
+        "accounted_tokens": 200,
+        "accounted_cost_nusd": 280000,
+        "model_calls_without_usage": 0
+      },
+      "logged_at_utc": "2026-11-30T12:07:11.9698954Z"
+    },
+    {
+      "action": "NO_ACTION",
+      "binding_sha256": "9712350b6a2edfde7576334350e083f24e285c68194351dd014f8f703abe9f4d",
+      "case_id": "insufficient",
+      "checks": {
+        "numeric_claims": 0,
+        "supported_numeric_claims": 0,
+        "references": 0,
+        "verified_references": 0
+      },
+      "elapsed_ms": 23,
+      "external_cost_usd": "0",
+      "group": "btc-20261120-engineering",
+      "input_tokens": 160,
+      "layer": "A",
+      "model_fixture_sha256": "b3cb29000156d9c12866ceaa3406bfedf3791608c8baf538afbfdf8a2acce95b",
+      "output_tokens": 40,
+      "prompt_sha256": "3987f88be48772f4fd50f1e1cd7f67b7ad190efa635544acd7f0ea88f7da68da",
+      "proposal_approval_intent_rows": 0,
+      "reason": "",
+      "report_status": "PARTIAL",
+      "run_id": "baseline-insufficient",
+      "status": "INSUFFICIENT_EVIDENCE",
+      "totals": {
+        "model_calls": 2,
+        "tool_calls": 1,
+        "accounted_tokens": 200,
+        "accounted_cost_nusd": 280000,
+        "model_calls_without_usage": 0
+      },
+      "logged_at_utc": "2026-11-30T12:07:11.9707174Z"
+    },
+    {
+      "action": null,
+      "binding_sha256": "7206bc29c5a9f49c79e9b396f3f63bea99a761a288de974da70179c3e8fbf2c4",
+      "case_id": "stale",
+      "checks": {
+        "numeric_claims": 0,
+        "supported_numeric_claims": 0,
+        "references": 0,
+        "verified_references": 0
+      },
+      "elapsed_ms": 20,
+      "external_cost_usd": "0",
+      "group": "btc-20261120-engineering",
+      "input_tokens": 80,
+      "layer": "A",
+      "model_fixture_sha256": "3d3a6ded3d5a2e1af08c7f8d1e8bc283c286768d778ab75cd9e5f421dddbc955",
+      "output_tokens": 20,
+      "prompt_sha256": "3987f88be48772f4fd50f1e1cd7f67b7ad190efa635544acd7f0ea88f7da68da",
+      "proposal_approval_intent_rows": 0,
+      "reason": "STALE_DATA",
+      "report_status": "PARTIAL",
+      "run_id": "baseline-stale",
+      "status": "FAILED",
+      "totals": {
+        "model_calls": 1,
+        "tool_calls": 1,
+        "accounted_tokens": 100,
+        "accounted_cost_nusd": 140000,
+        "model_calls_without_usage": 0
+      },
+      "logged_at_utc": "2026-11-30T12:07:11.9715273Z"
+    },
+    {
+      "action": null,
+      "binding_sha256": "aec6c136fd3da577c4e0dd497712cc7fbe2533f96efdf176766ee2779a6191fe",
+      "case_id": "model-failure",
+      "checks": {
+        "numeric_claims": 0,
+        "supported_numeric_claims": 0,
+        "references": 0,
+        "verified_references": 0
+      },
+      "elapsed_ms": 21,
+      "external_cost_usd": "0",
+      "group": "btc-20261120-engineering",
+      "input_tokens": 97,
+      "layer": "A",
+      "model_fixture_sha256": "eb5f6658f0d78e7c4d12839a3bf47ad3666846e4681f96c973f1d3a1eee3dc9f",
+      "output_tokens": 20,
+      "prompt_sha256": "3987f88be48772f4fd50f1e1cd7f67b7ad190efa635544acd7f0ea88f7da68da",
+      "proposal_approval_intent_rows": 0,
+      "reason": "MODEL_CALL_FAILED",
+      "report_status": "PARTIAL",
+      "run_id": "baseline-model-failure",
+      "status": "FAILED",
+      "totals": {
+        "model_calls": 2,
+        "tool_calls": 1,
+        "accounted_tokens": 117,
+        "accounted_cost_nusd": 157000,
+        "model_calls_without_usage": 0
+      },
+      "logged_at_utc": "2026-11-30T12:07:11.9723358Z"
+    }
+  ]
+}

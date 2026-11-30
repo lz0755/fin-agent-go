@@ -1,0 +1,102 @@
+{
+  "schema_version": "model-replay/v2",
+  "model": "fixture-model-v1",
+  "turns": [
+    {
+      "http_status": 200,
+      "response": {
+        "model": "fixture-model-v1",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "tool_calls",
+            "message": {
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "id": "bars",
+                  "type": "function",
+                  "function": {
+                    "name": "market_get_closed_bars",
+                    "arguments": "{\"symbol\":\"BTCUSDT\",\"timeframe\":\"1h\",\"limit\":24}"
+                  }
+                },
+                {
+                  "id": "account",
+                  "type": "function",
+                  "function": {
+                    "name": "account_get_snapshot",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 80,
+          "completion_tokens": 20,
+          "total_tokens": 100
+        }
+      }
+    },
+    {
+      "http_status": 200,
+      "response": {
+        "model": "fixture-model-v1",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "tool_calls",
+            "message": {
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "id": "fixed",
+                  "type": "function",
+                  "function": {
+                    "name": "analysis_compute_indicators",
+                    "arguments": "{\"dataset_id\":\"922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d\",\"tool_id\":\"fixed-indicators/v1\"}"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 80,
+          "completion_tokens": 20,
+          "total_tokens": 100
+        }
+      },
+      "expect_tool_replies": [
+        "bars",
+        "account"
+      ]
+    },
+    {
+      "http_status": 200,
+      "response": {
+        "model": "fixture-model-v1",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"status\":\"COMPLETE\",\"action\":\"BUY\",\"summary\":\"The frozen window supports a directional research view.\",\"citations\":[],\"warnings\":[],\"missing\":[],\"numeric_claims\":[{\"tool_call_id\":\"fixed\",\"field\":\"rsi_14\",\"value\":\"100\",\"unit\":\"points\",\"subject\":\"BTCUSDT\",\"observed_at\":1795168799999},{\"tool_call_id\":\"bars\",\"field\":\"close\",\"value\":\"60000\",\"unit\":\"USDT/BTC\",\"subject\":\"BTCUSDT\",\"observed_at\":1795168799999}]}"
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 80,
+          "completion_tokens": 20,
+          "total_tokens": 100
+        }
+      },
+      "expect_tool_replies": [
+        "fixed"
+      ]
+    }
+  ]
+}

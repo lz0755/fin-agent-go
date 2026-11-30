@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
+	"github.com/lz0755/fin-agent-go/internal/research/record"
 )
 
 var (
@@ -81,7 +82,7 @@ func (l *Lease) reserve(ctx context.Context, actor, kind, name string, input, ou
 	}
 	var id int64
 	err := pgx.BeginFunc(ctx, l.journal.Pool, func(tx pgx.Tx) error {
-		if err := ledgerLock(ctx, tx); err != nil {
+		if err := record.LockLedger(ctx, tx); err != nil {
 			return err
 		}
 		if err := l.condition(ctx, tx); err != nil {
@@ -128,7 +129,7 @@ func (l *Lease) settle(ctx context.Context, r Reservation, u *Usage, reason stri
 	defer cancel()
 	var exhausted error
 	err = pgx.BeginFunc(ctx, l.journal.Pool, func(tx pgx.Tx) error {
-		if err := ledgerLock(ctx, tx); err != nil {
+		if err := record.LockLedger(ctx, tx); err != nil {
 			return err
 		}
 		var input, output, cost *int64

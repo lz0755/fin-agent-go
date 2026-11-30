@@ -134,10 +134,12 @@ func (s Server) Handler(token string) (http.Handler, error) {
 		}
 		respond(w, http.StatusOK, report)
 	})
+	if s.Archive.Mode == config.Replay && s.Accounts.Mode == config.Replay {
+		mux.HandleFunc("GET /api/research-runs/{id}", s.researchStatus)
+		mux.HandleFunc(researchEventsPattern, s.researchEvents)
+	}
 	want := sha256.Sum256([]byte("Bearer " + token))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-		defer cancel()
 		id := rand.Text()
 		started := time.Now()
 		w.Header().Set("X-Request-ID", id)
@@ -161,6 +163,12 @@ func (s Server) Handler(token string) (http.Handler, error) {
 			problem(w, evidence.ErrInvalid)
 			return
 		}
+		timeout := 5 * time.Second
+		if pattern == researchEventsPattern {
+			timeout = 130 * time.Second
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
+		defer cancel()
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	}), nil
 }

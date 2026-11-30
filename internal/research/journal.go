@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
+	"github.com/lz0755/fin-agent-go/internal/research/record"
 	"github.com/lz0755/fin-agent-go/internal/tools"
 )
 
@@ -27,48 +28,34 @@ type Lease struct {
 }
 
 var (
-	errActive     = errors.New("RESEARCH_ALREADY_ACTIVE")
-	errBusy       = errors.New("RESEARCH_CONCURRENCY_LIMIT")
-	errCancelled  = errors.New("RESEARCH_CANCELLED")
-	errDeadline   = errors.New("RESEARCH_TIMED_OUT")
-	errLost       = errors.New("RESEARCH_INTERRUPTED")
-	errMissingRun = errors.New("RESEARCH_NOT_FOUND")
+	errActive    = errors.New("RESEARCH_ALREADY_ACTIVE")
+	errBusy      = errors.New("RESEARCH_CONCURRENCY_LIMIT")
+	errCancelled = errors.New("RESEARCH_CANCELLED")
+	errDeadline  = errors.New("RESEARCH_TIMED_OUT")
+	errLost      = errors.New("RESEARCH_INTERRUPTED")
 )
 
 // Slot locks live on dedicated PostgreSQL connections. The separate, short
 // transaction lock serializes admissions and reservations across both workers.
-func ledgerLock(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(781350106,503)")
-	return err
-}
 func (l *Lease) Close() {
+	if l.owner.IsClosed() {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	// Closing a hijacked connection also releases all session-owned slot locks.
+	// A TCP close can return before PostgreSQL processes Terminate. On an
+	// orderly shutdown, acknowledge release on this dedicated session first.
+	// Session loss still releases its locks server-side after process death.
+	_, _ = l.owner.Exec(ctx, "SELECT pg_advisory_unlock_all()")
 	_ = l.owner.Close(ctx)
-}
-func markAbandoned(ctx context.Context, tx pgx.Tx, slot int) error {
-	var id string
-	err := tx.QueryRow(ctx, `UPDATE research_runs SET status='INTERRUPTED',reason='RESEARCH_INTERRUPTED',finished_at=clock_timestamp()
-        WHERE slot=$1 AND status='RUNNING' RETURNING run_id`, slot).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return closePending(ctx, tx, id)
-}
-func closePending(ctx context.Context, tx pgx.Tx, id string) error {
-	_, err := tx.Exec(ctx, `UPDATE research_calls SET status='UNKNOWN',finished_at=clock_timestamp(),reason='CALL_OUTCOME_UNKNOWN',
-        usage_basis=CASE WHEN kind='model' THEN 'ESTIMATED' ELSE 'LOCAL_TOOL' END
-        WHERE run_id=$1 AND status='RESERVED'`, id)
-	return err
 }
 
 // Begin returns either an owned run or the exact previously recorded outcome.
 // An abandoned reservation is kept at its estimate and is never dispatched again.
 func (j Journal) Begin(ctx context.Context, scope tools.Scope, policy Policy, fixtureHash string) (*Lease, *Run, error) {
+	return j.begin(ctx, scope, policy, fixtureHash, "model-replay/v1")
+}
+func (j Journal) begin(ctx context.Context, scope tools.Scope, policy Policy, fixtureHash, modelVersion string) (*Lease, *Run, error) {
 	if !config.ValidIdentifier(j.Account) || !evidence.DigestPattern.MatchString(fixtureHash) {
 		return nil, nil, evidence.ErrInvalid
 	}
@@ -84,6 +71,10 @@ func (j Journal) Begin(ctx context.Context, scope tools.Scope, policy Policy, fi
 	spec, err := newSpec(scope, policy, fixtureHash)
 	if err != nil {
 		return nil, nil, err
+	}
+	if modelVersion == "model-replay/v2" {
+		spec.Prompt = reportPromptVersion
+		spec.PromptHash = evidence.Hash([]byte(reportPrompt))
 	}
 	raw, err = json.Marshal(spec)
 	if err != nil {
@@ -101,7 +92,7 @@ func (j Journal) Begin(ctx context.Context, scope tools.Scope, policy Policy, fi
 	l := &Lease{journal: j, spec: spec, owner: owner, ownerPID: owner.PgConn().PID()}
 	existing := false
 	err = pgx.BeginFunc(ctx, l.owner, func(tx pgx.Tx) error {
-		if err := ledgerLock(ctx, tx); err != nil {
+		if err := record.LockLedger(ctx, tx); err != nil {
 			return err
 		}
 		var account, previous, status string
@@ -131,7 +122,7 @@ func (j Journal) Begin(ctx context.Context, scope tools.Scope, policy Policy, fi
 			if !owned {
 				continue
 			}
-			if err := markAbandoned(ctx, tx, candidate); err != nil {
+			if err := record.MarkAbandoned(ctx, tx, candidate); err != nil {
 				return err
 			}
 			if existing {
@@ -157,102 +148,16 @@ func (j Journal) Begin(ctx context.Context, scope tools.Scope, policy Policy, fi
 	return l, nil, nil
 }
 
-// Read reconciles a RUNNING row if PostgreSQL has released its worker's
-// session lock. A status read after process death can thus close the pending
-// accounting without loading a model fixture or replaying a call.
 func (j Journal) Read(ctx context.Context, id string) (Run, error) {
-	if !config.ValidIdentifier(id) || !config.ValidIdentifier(j.Account) {
-		return Run{}, evidence.ErrInvalid
-	}
-	r, err := j.readRecorded(ctx, id)
-	if err != nil || r.Status != "RUNNING" {
-		return r, err
-	}
-	var refresh bool
-	err = pgx.BeginFunc(ctx, j.Pool, func(tx pgx.Tx) error {
-		if err := ledgerLock(ctx, tx); err != nil {
-			return err
-		}
-		var slot int
-		err := tx.QueryRow(ctx, "SELECT slot FROM research_runs WHERE run_id=$1 AND account_id=$2 AND status='RUNNING'", id, j.Account).Scan(&slot)
-		if errors.Is(err, pgx.ErrNoRows) {
-			refresh = true
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if err = tx.QueryRow(ctx, "SELECT pg_try_advisory_xact_lock(781350106,$1)", 500+slot).Scan(&refresh); err != nil || !refresh {
-			return err
-		}
-		return markAbandoned(ctx, tx, slot)
-	})
-	if err != nil {
-		return Run{}, err
-	}
-	if refresh {
-		return j.readRecorded(ctx, id)
-	}
-	return r, nil
+	return record.Reader(j).Read(ctx, id)
 }
 
-func (j Journal) readRecorded(ctx context.Context, id string) (Run, error) {
-	var r Run
-	err := pgx.BeginTxFunc(ctx, j.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		var spec, result []byte
-		err := tx.QueryRow(ctx, `SELECT run_id,account_id,binding_hash,spec,status,reason,started_at,deadline_at,finished_at,cancel_requested,result
-           FROM research_runs WHERE run_id=$1 AND account_id=$2`, id, j.Account).Scan(&r.ID, &r.Account, &r.BindingHash, &spec, &r.Status, &r.Reason, &r.Started, &r.Deadline, &r.Finished, &r.CancelRequested, &result)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errMissingRun
-		}
-		if err != nil {
-			return err
-		}
-		if err = json.Unmarshal(spec, &r.Spec); err != nil {
-			return err
-		}
-		if result != nil {
-			if err = json.Unmarshal(result, &r.Result); err != nil {
-				return err
-			}
-		}
-		rows, err := tx.Query(ctx, `SELECT id,actor,kind,name,status,reason,started_at,finished_at,to_char(budget_day,'YYYY-MM-DD'),
-            estimate_input,output_cap,actual_input,actual_output,reserved_nusd,accounted_nusd,usage_basis,detail
-            FROM research_calls WHERE run_id=$1 ORDER BY id`, id)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		r.Calls = []CallRecord{}
-		for rows.Next() {
-			var c CallRecord
-			if err = rows.Scan(&c.ID, &c.Actor, &c.Kind, &c.Name, &c.Status, &c.Reason, &c.Started, &c.Finished, &c.Day, &c.EstimateInput, &c.OutputCap, &c.ActualInput, &c.ActualOutput, &c.ReservedCost, &c.AccountedCost, &c.UsageBasis, &c.Detail); err != nil {
-				return err
-			}
-			r.Calls = append(r.Calls, c)
-			r.Totals.Cost += c.AccountedCost
-			if c.Kind == "tool" {
-				r.Totals.Tools++
-				continue
-			}
-			r.Totals.Models++
-			if c.ActualInput != nil {
-				r.Totals.Tokens += *c.ActualInput + *c.ActualOutput
-			} else {
-				r.Totals.Unreported++
-				r.Totals.Tokens += c.EstimateInput + c.OutputCap
-			}
-		}
-		return rows.Err()
-	})
-	return r, err
-}
 func (j Journal) Cancel(ctx context.Context, id string) (Run, error) {
 	if !config.ValidIdentifier(id) {
 		return Run{}, evidence.ErrInvalid
 	}
 	err := pgx.BeginFunc(ctx, j.Pool, func(tx pgx.Tx) error {
-		if err := ledgerLock(ctx, tx); err != nil {
+		if err := record.LockLedger(ctx, tx); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE research_runs SET cancel_requested=true WHERE run_id=$1 AND account_id=$2 AND status='RUNNING'`, id, j.Account)
@@ -300,7 +205,7 @@ func (l *Lease) condition(ctx context.Context, db interface {
 
 func (l *Lease) finish(ctx context.Context, status, reason string, out *Outcome) error {
 	return pgx.BeginFunc(ctx, l.journal.Pool, func(tx pgx.Tx) error {
-		if err := ledgerLock(ctx, tx); err != nil {
+		if err := record.LockLedger(ctx, tx); err != nil {
 			return err
 		}
 		var actual string
@@ -318,7 +223,7 @@ func (l *Lease) finish(ctx context.Context, status, reason string, out *Outcome)
 		} else if expired {
 			status, reason, out = "TIMED_OUT", errDeadline.Error(), nil
 		}
-		if err := closePending(ctx, tx, l.spec.Scope.RunID); err != nil {
+		if err := record.ClosePending(ctx, tx, l.spec.Scope.RunID); err != nil {
 			return err
 		}
 		var result []byte
