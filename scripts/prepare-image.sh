@@ -7,3 +7,6 @@ python3 -m pip download --disable-pip-version-check --index-url https://pypi.org
 mkdir -p bin
 docker build --network=none --platform linux/amd64 --target capability-probe --iidfile bin/indicator.iid -t fin-agent-indicators:m0 sandbox-image
 docker build --network=none --platform linux/amd64 --target fixed-indicators --iidfile bin/fixed-indicators.iid -t fin-agent-indicators:m3-t01 sandbox-image
+for target in contract-isolation contract-invalid; do
+    docker build --network=none --platform linux/amd64 --target "$target" --iidfile "bin/$target.iid" sandbox-image
+done
