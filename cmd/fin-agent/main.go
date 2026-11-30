@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -18,11 +19,12 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/broker"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
+	"github.com/lz0755/fin-agent-go/internal/proposal"
 	"github.com/lz0755/fin-agent-go/internal/replayclient"
 	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
-const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | reconcile-replay SOCKET RUNTIME_DIR | capture-market | capture-account [--reconciled] | capture-news QUERY"
+const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | capture-market | capture-account [--reconciled] | capture-news QUERY"
 
 func output(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
 
@@ -129,7 +131,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if (args[0] == "reconcile-replay" || args[0] == "reconciliation" || args[0] == "fills") && c.Mode != config.Replay {
+	if (args[0] == "reconcile-replay" || args[0] == "reconciliation" || args[0] == "fills" || args[0] == "orders" || args[0] == "request-cancel") && c.Mode != config.Replay {
 		return evidence.ErrScope
 	}
 	root, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -148,6 +150,29 @@ func run() error {
 		return store.Migrate(ctx, pool)
 	case len(args) == 1 && args[0] == "serve":
 		return serve(root, c, api.Server{Archive: a, Accounts: accounts, Logger: slog.New(slog.NewJSONHandler(os.Stderr, nil))})
+	case len(args) == 1 && args[0] == "orders":
+		r, err := accounts.Orders(ctx)
+		if err != nil {
+			return err
+		}
+		return output(r)
+	case len(args) == 3 && args[0] == "request-cancel":
+		if !config.ValidIdentifier(c.OwnerID) {
+			return errors.New("request-cancel requires server configuration owner_id")
+		}
+		id, err := strconv.ParseInt(args[1], 10, 64)
+		if err != nil || id < 1 {
+			return evidence.ErrInvalid
+		}
+		account, err := accounts.Current(ctx)
+		if err != nil {
+			return err
+		}
+		r, err := (store.Proposals{Pool: pool}).RequestReplayCancel(ctx, proposal.Binding{OwnerID: c.OwnerID, AccountID: c.AccountID, Environment: c.Mode, Epoch: account.Epoch}, id, args[2])
+		if err != nil {
+			return err
+		}
+		return output(r)
 	case len(args) == 1 && args[0] == "fills":
 		r, err := accounts.Fills(ctx)
 		if err != nil {
@@ -160,7 +185,7 @@ func run() error {
 			return err
 		}
 		return output(report)
-	case len(args) == 3 && args[0] == "reconcile-replay":
+	case args[0] == "reconcile-replay" && (len(args) == 3 || len(args) == 4 && args[3] == "--process-cancels"):
 		account, err := accounts.Current(ctx)
 		if err != nil {
 			return err
@@ -169,7 +194,11 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		err = store.RunReplayReads(root, accounts, args[2], reader)
+		if len(args) == 4 {
+			err = store.RunReplayCancels(root, accounts, args[2], reader)
+		} else {
+			err = store.RunReplayReads(root, accounts, args[2], reader)
+		}
 		if errors.Is(err, context.Canceled) && root.Err() != nil {
 			return nil
 		}

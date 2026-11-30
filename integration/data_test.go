@@ -235,7 +235,7 @@ func TestReadAPIAndNewsReplay(t *testing.T) {
 	}{
 		{"/healthz", "GET", false, 200}, {"/api/account", "GET", false, 401}, {"/api/datasets", "GET", true, 200}, {"/api/datasets/" + ids.Dataset, "GET", true, 200},
 		{"/api/evidence", "GET", true, 200}, {"/api/evidence/" + ids.News, "GET", true, 200}, {"/api/quotes/BTCUSDT", "GET", true, 200}, {"/api/account", "GET", true, 200},
-		{"/api/account?account_id=x", "GET", true, 400}, {"/api/account", "POST", true, 405}, {"/api/orders", "POST", true, 404},
+		{"/api/account?account_id=x", "GET", true, 400}, {"/api/account", "POST", true, 405}, {"/api/orders", "GET", true, 200}, {"/api/orders", "POST", true, 405}, {"/api/orders/1/cancel", "POST", true, 404},
 		{"/api/quotes/LTCUSDT", "GET", true, 400}, {"/api/evidence/" + ids.Dataset, "GET", true, 404}, {"/api/datasets/x", "GET", true, 400},
 	} {
 		r := httptest.NewRequest(tc.method, tc.path, nil)

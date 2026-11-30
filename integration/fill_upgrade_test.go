@@ -34,7 +34,7 @@ func epochFillFixture(t *testing.T, a capacityAccount, i store.Intent) senderFix
 	clock := new(atomic.Int64)
 	clock.Store(capacityAt + 1000)
 	cfg := store.ReplaySenderConfig{Accounts: a.accounts, RuntimeDir: t.TempDir(), Now: func() time.Time { return time.UnixMilli(clock.Load()) }, Rules: replayRules(a.rules)}
-	return senderFixture{a: a, cfg: cfg, exchange: b, venue: &countedVenue{ReplayOrderClient: c}, socket: socket, intent: i, clock: clock}
+	return senderFixture{a: a, cfg: cfg, exchange: b, venue: &countedVenue{Client: c}, socket: socket, intent: i, clock: clock}
 }
 
 func TestReplayFillUpgradeAndEpochReuse(t *testing.T) {
@@ -135,11 +135,16 @@ func TestReplayFillPartiallyCanceledKeepsRemainder(t *testing.T) {
 	if err != nil || terminal.Status != "CANCELED" {
 		t.Fatal(terminal, err)
 	}
-	observeInventory(t, &f)
-	fillCheck(t, s, "CANCEL_RECONCILIATION_REQUIRED")
+	fillCheck(t, s, "ACCOUNT_DIFFERENCE")
 	r := filledReport(t, f, 1)
 	if r.Recent[0].BookedQuantity != "0.2" || r.Recent[0].ReservedAmount != "40.04" || r.Postings[0].Delta != "0.2" {
 		t.Fatal(r)
 	}
-	t.Log("outside_fixture_cancel=CANCELED executed=0.2 remaining_local_hold=40.04_USDT cancel_settlement_pending=true")
+	observeInventory(t, &f)
+	fillCheck(t, s, "FILLS_RECONCILED")
+	r = filledReport(t, f, 1)
+	if r.Recent[0].ReservedAmount != "0" || r.Postings[0].Delta != "0.2" {
+		t.Fatal(r)
+	}
+	t.Log("outside_fixture_cancel=CANCELED executed=0.2 before_proof=40.04_USDT after_proof=0 booked_BTC=0.2")
 }

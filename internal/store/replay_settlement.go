@@ -51,7 +51,7 @@ func settleReplayOrder(ctx context.Context, tx pgx.Tx, o mappedReplayOrder, chec
 		return false, evidence.ErrConflict
 	}
 	if !hasHold {
-		if hasProof && done.Equal(size) && settled.Equal(done) && o.Status == "FILLED" {
+		if hasProof && done.Equal(size) && settled.Equal(done) && finalOrder(o.Status) {
 			return false, nil
 		}
 		return false, evidence.ErrCorrupt
@@ -66,7 +66,7 @@ func settleReplayOrder(ctx context.Context, tx pgx.Tx, o mappedReplayOrder, chec
 	remaining := size.Sub(done)
 	next := holdForRemaining(o, price, size, remaining, originalFee)
 	if remaining.IsZero() {
-		if o.Status != "FILLED" {
+		if !finalOrder(o.Status) {
 			return false, evidence.ErrConflict
 		}
 		_, err = tx.Exec(ctx, "DELETE FROM reservations WHERE intent_id=$1", o.intentID)

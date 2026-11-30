@@ -27,6 +27,8 @@ make check test-offline probe-image
 
 运行 `make probe-fills` 可复现部分成交的预留变化、同号成交去重及停机恢复。用 `bin/fin-agent fills` 或 `GET /api/fills` 可查看回放账户的逐笔成交、实际费用、各资产净变动和剩余预留。[成交账本](docs/replay-fills.md) · [验收记录](docs/verification/M2-T05a.md)
 
+运行 `make probe-cancels` 可复现部分成交与撤单竞争、撤单回包丢失、日内熔断和真实进程恢复。`bin/fin-agent orders` 可查看原意图、交易所委托、撤单结果及剩余预留。[撤单命令](docs/replay-cancels.md) · [验收记录](docs/verification/M2-T05b.md)
+
 ## 预览订单提案
 
 ```sh
@@ -65,13 +67,13 @@ kill "$api_pid"
 docker compose -f deploy/compose.yaml stop
 ```
 
-`deploy/replay.json` 是默认配置。PostgreSQL 使用 Compose 命名卷，文件快照存于 `var/replay/snapshots`。备份需要同时保留两者和服务配置。手工恢复业务数据的隔离流程归属 M2、M7；本阶段仅开放读取。API 及采集命令参数见[数据契约](docs/data-contracts.md)。
+`deploy/replay.json` 是默认配置。PostgreSQL 使用 Compose 命名卷，文件快照存于 `var/replay/snapshots`。备份需要同时保留两者和服务配置。手工恢复业务数据的隔离流程归属 M2、M7。当前 Web 接口提供鉴权读取，回放人工撤单使用本机 CLI。API 及采集命令参数见[数据契约](docs/data-contracts.md)。
 
 ## 工程入口
 
 | 路径 | 用途 |
 | --- | --- |
-| `cmd/fin-agent` | 迁移、离线导入、只读服务与显式采集 |
+| `cmd/fin-agent` | 迁移、离线导入、只读服务、回放核对和撤单、显式采集 |
 | `cmd/capability`、`internal/proposal` | Eino 研究恢复样例、固定提案的规范化与版本复核 |
 | `internal/evidence`、`internal/store`、`internal/ledger` | 时点与十进制校验、文件归档、PostgreSQL 索引和账户估值 |
 | `internal/broker`、`internal/replayclient`、`internal/testutil/fakebroker` | Testnet 只读协议、本机 Unix socket 回放客户端、独立的模拟交易所测试账本 |

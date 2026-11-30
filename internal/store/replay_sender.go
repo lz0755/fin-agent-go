@@ -30,6 +30,11 @@ type ReplayReadClient interface {
 	Events(context.Context, int64, int) ([]broker.Delivery, error)
 }
 
+type ReplayCancelClient interface {
+	ReplayReadClient
+	Cancel(context.Context, broker.OrderRef) (broker.ExternalOrder, error)
+}
+
 type ReplayOrderClient interface {
 	ReplayReadClient
 	Submit(context.Context, broker.LimitOrder) (broker.ExternalOrder, error)
@@ -46,23 +51,28 @@ type ReplaySenderConfig struct {
 
 // ReplaySender serializes delivery, read-only recovery and shutdown on a pinned database connection.
 type ReplaySender struct {
-	mu      sync.Mutex
-	conn    *pgx.Conn
-	dir     *os.File
-	venue   ReplayReadClient
-	submit  func(context.Context, broker.LimitOrder) (broker.ExternalOrder, error)
-	scope   broker.Scope
-	binding proposal.Binding
-	rules   func(string) (proposal.RuleSnapshot, error)
-	now     func() time.Time
-	startup StartupCheck
+	mu       sync.Mutex
+	conn     *pgx.Conn
+	dir      *os.File
+	venue    ReplayReadClient
+	submit   func(context.Context, broker.LimitOrder) (broker.ExternalOrder, error)
+	canceler ReplayCancelClient
+	scope    broker.Scope
+	binding  proposal.Binding
+	rules    func(string) (proposal.RuleSnapshot, error)
+	now      func() time.Time
+	startup  StartupCheck
 }
 
 func OpenReplaySender(ctx context.Context, cfg ReplaySenderConfig, venue ReplayOrderClient) (*ReplaySender, error) {
 	if venue == nil || cfg.Rules == nil {
 		return nil, evidence.ErrScope
 	}
-	return openReplayWorker(ctx, cfg, venue, venue.Submit)
+	s, err := openReplayWorker(ctx, cfg, venue, venue.Submit)
+	if err == nil {
+		s.canceler, _ = venue.(ReplayCancelClient)
+	}
+	return s, err
 }
 
 // RunReplayReads operates the same single-host owner as the dispatcher with only read capabilities.
@@ -72,6 +82,17 @@ func RunReplayReads(ctx context.Context, accounts Accounts, dir string, client R
 		return err
 	}
 	defer s.Close()
+	return s.RunReconciliation(ctx)
+}
+
+// RunReplayCancels also drains durable cancellation requests. This owner has no submission path.
+func RunReplayCancels(ctx context.Context, accounts Accounts, dir string, client ReplayCancelClient) error {
+	s, err := openReplayWorker(ctx, ReplaySenderConfig{Accounts: accounts, RuntimeDir: dir}, client, nil)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	s.canceler = client
 	return s.RunReconciliation(ctx)
 }
 
@@ -224,6 +245,11 @@ func (s *ReplaySender) recoverAbandoned(ctx context.Context, tx pgx.Tx, version 
 	at := s.now().UnixMilli()
 	if !evidence.ValidTime(at) {
 		return 0, proposal.ErrTime
+	}
+	_, err := tx.Exec(ctx, `UPDATE replay_cancel_requests SET state='UNKNOWN',reason='ABANDONED_CANCEL',updated_at=greatest(updated_at,$2)
+		WHERE epoch=$1 AND state='REQUESTED' AND claimed_at IS NOT NULL`, s.scope.Epoch, at)
+	if err != nil {
+		return version, err
 	}
 	tag, err := tx.Exec(ctx, `WITH recovered AS (
 		UPDATE order_intents i SET state='SUBMISSION_UNKNOWN' FROM approvals a JOIN proposal_heads h USING(proposal_id)

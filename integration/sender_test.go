@@ -24,13 +24,19 @@ import (
 )
 
 type countedVenue struct {
-	store.ReplayOrderClient
+	*fakebroker.Client
 	submits atomic.Int64
+	cancels atomic.Int64
 }
 
 func (v *countedVenue) Submit(ctx context.Context, order broker.LimitOrder) (broker.ExternalOrder, error) {
 	v.submits.Add(1)
-	return v.ReplayOrderClient.Submit(ctx, order)
+	return v.Client.Submit(ctx, order)
+}
+
+func (v *countedVenue) Cancel(ctx context.Context, ref broker.OrderRef) (broker.ExternalOrder, error) {
+	v.cancels.Add(1)
+	return v.Client.Cancel(ctx, ref)
 }
 
 type senderFixture struct {
@@ -87,7 +93,7 @@ func newSenderFixtureAt(t *testing.T, side string, script fakebroker.Script, at 
 	clock := new(atomic.Int64)
 	clock.Store(at + 1)
 	cfg := store.ReplaySenderConfig{Accounts: a.accounts, RuntimeDir: t.TempDir(), Now: func() time.Time { return time.UnixMilli(clock.Load()) }, Rules: replayRules(a.rules)}
-	return senderFixture{a: a, cfg: cfg, exchange: book, venue: &countedVenue{ReplayOrderClient: client}, socket: socket, event: event, intent: i, clock: clock}
+	return senderFixture{a: a, cfg: cfg, exchange: book, venue: &countedVenue{Client: client}, socket: socket, event: event, intent: i, clock: clock}
 }
 
 func (f senderFixture) open(t *testing.T) *store.ReplaySender {
