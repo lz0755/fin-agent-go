@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"syscall"
 	"time"
@@ -123,12 +124,23 @@ func run() error {
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
+	// Keep Eino's runtime and its diagnostics in the research worker. Exec
+	// preserves the CLI process ID and forwards signals without a proxy.
+	switch args[0] {
+	case "run-research", "research-run", "cancel-research":
+		self, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		worker := filepath.Join(filepath.Dir(self), "fin-research-worker")
+		return syscall.Exec(worker, append([]string{worker, "-config", *path}, args...), os.Environ())
+	}
 	c, err := config.Load(*path)
 	if err != nil {
 		return err
 	}
 	switch args[0] {
-	case "run-research", "research-run", "cancel-research", "serve-research-mcp", "import-news-recording", "verify-news-citations", "compute-indicators", "serve-operator", "reconcile-risk-baseline", "review-risk-resume", "resume-risk", "risk-resume-status", "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes", "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
+	case "serve-research-mcp", "import-news-recording", "verify-news-citations", "compute-indicators", "serve-operator", "reconcile-risk-baseline", "review-risk-resume", "resume-risk", "risk-resume-status", "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes", "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
 		if c.Mode != config.Replay {
 			return evidence.ErrScope
 		}
@@ -145,8 +157,6 @@ func run() error {
 	a := store.Archive{Pool: pool, Dir: c.SnapshotDir, Mode: c.Mode}
 	accounts := store.Accounts{Pool: pool, Mode: c.Mode, AccountID: c.AccountID}
 	switch args[0] {
-	case "run-research", "research-run", "cancel-research":
-		return researchCommand(root, a, accounts, args)
 	case "import-news-recording", "verify-news-citations":
 		return newsCommand(ctx, a, accounts, args)
 	case "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes":

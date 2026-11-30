@@ -1,6 +1,6 @@
 # 用冻结快照运行单 Agent 研究
 
-在仓库根目录使用 Go 1.27.4。按 README 的“查看第一份回放”启动本机 PostgreSQL 并设置 `FIN_DATABASE_URL`。仓库样例采用初次导入的 `paper-demo` 账户、24 根 BTCUSDT 小时线和一份合成新闻。模型响应由本进程的固定传输提供，Eino 负责生成请求、解析工具调用和接收工具消息。五个工具来自正式 MCP 注册表。[数据库启动步骤](../README.md#查看第一份回放) · [研究绑定](../deploy/research-replay.json) · [模型夹具](../evals/fixtures/single-agent-no-action.json)
+在仓库根目录使用 Go 1.27.4。按 README 的“查看第一份回放”启动本机 PostgreSQL 并设置 `FIN_DATABASE_URL`。仓库样例采用初次导入的 `paper-demo` 账户、24 根 BTCUSDT 小时线和一份合成新闻。模型响应由本进程的固定传输提供，Eino 负责生成请求、解析工具调用和接收工具消息。五个工具来自正式 MCP 注册表。`make build` 同时生成主程序和 `fin-research-worker`，使用时将两个可执行文件放在同一目录。研究命令通过该工作进程加载 Eino，并继承命令行进程的 PID 与信号。[数据库启动步骤](../README.md#查看第一份回放) · [研究绑定](../deploy/research-replay.json) · [模型夹具](../evals/fixtures/single-agent-no-action.json)
 
 ```sh
 make prepare build
@@ -34,4 +34,4 @@ bin/fin-agent -config deploy/replay.json research-run research-demo
 
 在第二个终端运行 `bin/fin-agent -config deploy/replay.json cancel-research RUN_ID` 可对活动任务请求取消，再用 `research-run RUN_ID` 查终态。主动取消记为 `CANCELLED`，到期记为 `TIMED_OUT`，额度耗尽记为 `BUDGET_EXHAUSTED`。这些状态以及 `FAILED` 和 `INTERRUPTED` 均保留此前记录的调用，`result` 为空；`run-research` 输出 JSON 后以非零状态退出。
 
-进程被强制终止后，`research-run` 可以依据 PostgreSQL 已释放的工作会话锁识别中断，将未结算调用标为 `UNKNOWN` 并保留原预留。同一 `run_id` 和同一组冻结输入重新运行时返回原回执。更换了预算、研究绑定或模型夹具文件内容后，须为这次新研究指定新的 `run_id`。用量和工具结果保存在 `research_calls`，研究状态和输入绑定保存在 `research_runs`。[迁移 022](../migrations/022_single_agent_runs.sql)
+工作进程的数据库专用会话中断时，进程会终止研究并保留已经产生的费用。进程被强制终止后，`research-run` 可以依据 PostgreSQL 已释放的工作会话锁识别中断，将未结算调用标为 `UNKNOWN` 并保留原预留。同一 `run_id` 和同一组冻结输入重新运行时返回原回执。更换了预算、研究绑定或模型夹具文件内容后，须为这次新研究指定新的 `run_id`。用量和工具结果保存在 `research_calls`，研究状态和输入绑定保存在 `research_runs`。[迁移 022](../migrations/022_single_agent_runs.sql)

@@ -23,6 +23,7 @@ type Lease struct {
 	spec     Spec
 	owner    *pgx.Conn
 	deadline time.Time
+	ownerPID uint32
 }
 
 var (
@@ -96,7 +97,8 @@ func (j Journal) Begin(ctx context.Context, scope tools.Scope, policy Policy, fi
 	if err != nil {
 		return nil, nil, err
 	}
-	l := &Lease{journal: j, spec: spec, owner: pooled.Hijack()}
+	owner := pooled.Hijack()
+	l := &Lease{journal: j, spec: spec, owner: owner, ownerPID: owner.PgConn().PID()}
 	existing := false
 	err = pgx.BeginFunc(ctx, l.owner, func(tx pgx.Tx) error {
 		if err := ledgerLock(ctx, tx); err != nil {
@@ -272,14 +274,26 @@ func runCondition(status string, cancelled, expired bool) error {
 	}
 	return nil
 }
+
+// A surviving worker may lose its dedicated PostgreSQL session during a
+// server restart. Check the owning backend as well as the persisted status
+// before permitting another dispatch or marking the run successful.
+const leaseStateSQL = `SELECT status,cancel_requested,clock_timestamp()>=deadline_at,
+	EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' AND granted AND pid=$2
+		AND classid=781350106::oid AND objid=(500+r.slot)::oid AND objsubid=2)
+	FROM research_runs r WHERE run_id=$1`
+
 func (l *Lease) condition(ctx context.Context, db interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }) error {
 	var status string
-	var cancelled, expired bool
-	err := db.QueryRow(ctx, "SELECT status,cancel_requested,clock_timestamp()>=deadline_at FROM research_runs WHERE run_id=$1", l.spec.Scope.RunID).Scan(&status, &cancelled, &expired)
+	var cancelled, expired, owned bool
+	err := db.QueryRow(ctx, leaseStateSQL, l.spec.Scope.RunID, l.ownerPID).Scan(&status, &cancelled, &expired, &owned)
 	if err != nil {
 		return err
+	}
+	if !owned {
+		return errLost
 	}
 	return runCondition(status, cancelled, expired)
 }
@@ -290,14 +304,16 @@ func (l *Lease) finish(ctx context.Context, status, reason string, out *Outcome)
 			return err
 		}
 		var actual string
-		var cancelled, expired bool
-		if err := tx.QueryRow(ctx, "SELECT status,cancel_requested,clock_timestamp()>=deadline_at FROM research_runs WHERE run_id=$1 FOR UPDATE", l.spec.Scope.RunID).Scan(&actual, &cancelled, &expired); err != nil {
+		var cancelled, expired, owned bool
+		if err := tx.QueryRow(ctx, leaseStateSQL+" FOR UPDATE OF r", l.spec.Scope.RunID, l.ownerPID).Scan(&actual, &cancelled, &expired, &owned); err != nil {
 			return err
 		}
 		if actual != "RUNNING" {
 			return errLost
 		}
-		if cancelled {
+		if !owned {
+			status, reason, out = "INTERRUPTED", errLost.Error(), nil
+		} else if cancelled {
 			status, reason, out = "CANCELLED", errCancelled.Error(), nil
 		} else if expired {
 			status, reason, out = "TIMED_OUT", errDeadline.Error(), nil

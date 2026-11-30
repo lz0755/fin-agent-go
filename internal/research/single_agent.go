@@ -92,6 +92,8 @@ func RunFixture(parent context.Context, a store.Archive, accounts store.Accounts
 	<-finished
 	status, reason := "COMPLETED", failureCode(problem)
 	switch {
+	case reason == errLost.Error():
+		status = "INTERRUPTED"
 	case reason == errDeadline.Error():
 		status = "TIMED_OUT"
 	case reason == errCancelled.Error():
@@ -105,7 +107,7 @@ func RunFixture(parent context.Context, a store.Archive, accounts store.Accounts
 	}
 	final, cancel := context.WithTimeout(context.WithoutCancel(parent), journalTimeout)
 	defer cancel()
-	if err = l.finish(final, status, reason, output); err != nil {
+	if err = l.finish(final, status, reason, output); err != nil && !errors.Is(err, errLost) {
 		return Run{}, err
 	}
 	r, err := j.Read(final, l.spec.Scope.RunID)

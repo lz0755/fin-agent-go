@@ -126,6 +126,34 @@ func TestSingleAgentWorkerLifecycle(t *testing.T) {
 	t.Logf("two_slots_active=true third_denied=true cancelled_confirmed_tokens=60 cancelled_estimated_tokens=%d killed_calls=%d replay_additional_calls=0 slots_recovered=true", terminal.Totals.Tokens-60, len(orphan.Calls))
 	noResearchOrders(t, t.Context(), f)
 }
+func TestSingleAgentLostOwnerSession(t *testing.T) {
+	f := researchDemo(t)
+	delay := decisionTurn(t, researchDecision("BUY"))
+	delay.DelayMS = 30000
+	args := researchArgs(t, f, "lost-owner", loopBudget(t), loopScript(delay), "/unused/compute.sock")
+	p := startResearch(t, f, args)
+	pending := pendingModel(t, f, "lost-owner", 1)
+	// Terminate only the dedicated slot-holding session. The actual worker
+	// process and its pool are still running and able to write a receipt.
+	var killed bool
+	err := f.archive.Pool.QueryRow(t.Context(), `SELECT pg_terminate_backend(l.pid,3000)
+		FROM pg_locks l JOIN research_runs r ON l.objid=(500+r.slot)::oid
+		WHERE r.run_id='lost-owner' AND l.locktype='advisory' AND l.classid=781350106::oid AND l.objsubid=2 AND l.granted`).Scan(&killed)
+	if err != nil || !killed {
+		t.Fatal(killed, err)
+	}
+	awaitResearch(t, p)
+	var stopped research.Run
+	if !strings.Contains(p.stderr.String(), "RESEARCH_INTERRUPTED") || json.Unmarshal(p.stdout.Bytes(), &stopped) != nil || stopped.Status != "INTERRUPTED" || stopped.Result != nil || stopped.Totals != pending.Totals || stopped.Calls[0].ID != pending.Calls[0].ID {
+		t.Fatal(stopped.Status, stopped.Totals, p.stderr.String())
+	}
+	r := runArgs(t, f, args, "RESEARCH_INTERRUPTED")
+	if r.Totals.Models != 1 || r.Calls[0].UsageBasis != "ESTIMATED" {
+		t.Fatal(r.Totals, r.Calls)
+	}
+	t.Log("worker_process_alive_during_db_session_loss=true terminal=INTERRUPTED extra_dispatches=0")
+}
+
 func TestSingleAgentDeadline(t *testing.T) {
 	f := researchDemo(t)
 	p := loopBudget(t)
