@@ -20,6 +20,12 @@ jobs:
         run: make prepare
       - name: Compile and run fixture tests
         run: make check test-offline probe-image
+      - name: Index research corpus observations
+        if: always()
+        run: |
+          for events in bin/matrix-runs/*/go-test.jsonl; do
+            python3 -I -B scripts/research-corpus.py --report "$events" > "${events%/*}/research-corpus.json"
+          done
       - name: Save offline matrix results and original events
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -36,3 +42,4 @@ jobs:
         run: |
           make test-sandbox test-research-tools test-evidence-replay test-single-agent test-research-reports test-dual-agent test-research-approval test-research-console demo-replay
           sh scripts/test-offline.sh -run '^TestMatrixRecoveryCrossFaults$'
+          make test-corpus
