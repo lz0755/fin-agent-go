@@ -126,8 +126,10 @@ func (s Archive) save(ctx context.Context, m Meta, value any, news []evidence.It
 		return Meta{}, err
 	}
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO artifacts(id,kind,schema_version,venue,symbol,timeframe,as_of,row_count,storage_ref,sha256)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$1 || '.json',$1) ON CONFLICT(id) DO NOTHING`, m.ID, m.Kind, m.Schema, m.Venue, m.Symbol, m.Timeframe, m.AsOf, m.Rows)
+		// Concurrent publishers can conflict on either the ID or its unique storage_ref.
+		// Re-read and compare all metadata before an existing row counts as this artifact.
+		added, err := tx.Exec(ctx, `INSERT INTO artifacts(id,kind,schema_version,venue,symbol,timeframe,as_of,row_count,storage_ref,sha256)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$1 || '.json',$1) ON CONFLICT DO NOTHING`, m.ID, m.Kind, m.Schema, m.Venue, m.Symbol, m.Timeframe, m.AsOf, m.Rows)
 		if err != nil {
 			return err
 		}
@@ -138,7 +140,7 @@ func (s Archive) save(ctx context.Context, m Meta, value any, news []evidence.It
 		if actual != m {
 			return evidence.ErrCorrupt
 		}
-		return indexNews(ctx, tx, m.Venue, news)
+		return indexNews(ctx, tx, m, news, added.RowsAffected() == 1)
 	})
 	if err != nil {
 		return Meta{}, err
@@ -159,6 +161,10 @@ func (s Archive) SaveDataset(ctx context.Context, d evidence.Dataset) (Meta, err
 	return s.save(ctx, datasetMeta(d), d, nil)
 }
 func (s Archive) SaveNews(ctx context.Context, n evidence.News) (Meta, error) {
+	// Replay copies are admitted only by ImportNewsRecording after checking the original archive.
+	if n.OriginID != "" {
+		return Meta{}, evidence.ErrScope
+	}
 	items, err := n.Items(s.Mode, n.FetchedAt)
 	if err != nil {
 		return Meta{}, err

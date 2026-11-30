@@ -15,6 +15,8 @@ make demo-console
 
 `bin/fin-agent serve-research-mcp` 提供已收盘 K 线、报价、归档新闻、账户快照和固定指标五个 MCP 工具。研究截止时间、账户和可用快照由服务端绑定。运行 `make test-research-tools` 可通过官方客户端复现历史读取、权限和计算结果。仓库附带可直接用于 24 根 BTCUSDT 回放夹具的绑定文件。[启动示例与工具参数](docs/research-tools.md)
 
+`bin/fin-agent verify-news-citations` 在本地重新核验研究引用，可区分当时录制、档案支持的版本和事后重建。`make test-evidence-replay` 复现归档丢失、同一网址改稿、回执范围和旧库升级。[核验一条引用](docs/research-evidence.md#复现一次引用)
+
 ## 计算固定指标
 
 执行器从已归档的 DatasetID 生成独占 Parquet 输入，在一次性容器里计算指标。启动执行器后，用 `bin/fin-agent -config deploy/replay.json compute-indicators SOCKET JOB_ID DATASET_ID` 提交回放作业。`SOCKET` 使用私有 Unix socket 的绝对路径。成功输出含 `run_id` 和已按归档、文件哈希及该次运行核对的指标。`make test-sandbox` 验证数值、隔离、实际内存超限和故障回收。[提交作业与错误码](docs/compute-jobs.md)
