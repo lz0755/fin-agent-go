@@ -17,7 +17,7 @@ with subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True) as process:
             (sub if "/" in test else top).add(pair)
         if event["Action"] == "skip" and test:
             skipped.append(pair)
-        if event["Action"] == "output":
+        if event["Action"] in {"output", "build-output"}:
             print(event["Output"], end="")
     status = process.wait()
 print(f"top_level_pass={len(top)} subtest_pass={len(sub)} skipped={len(skipped)}")

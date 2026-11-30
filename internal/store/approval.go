@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/proposal"
+	"github.com/lz0755/fin-agent-go/internal/risk"
 	"github.com/shopspring/decimal"
 )
 
@@ -22,6 +23,7 @@ type ReviewedRisk struct {
 	PolicyVersion          string
 	AccountAsOf, QuoteAsOf int64
 	FeeBufferUSDT          string
+	capacity               *risk.Decision
 }
 
 // RiskReader exposes transaction-local data for pending orders and unreflected reservations.
@@ -44,24 +46,28 @@ type hold struct {
 	asset, amount, fee, exposure string
 }
 
-func (r ReviewedRisk) reservation(v proposal.Version, portfolio, at int64) (hold, error) {
+func (r ReviewedRisk) checkInputs(v proposal.Version, portfolio, at int64) error {
 	if r.Binding != v.Payload.Binding {
-		return hold{}, evidence.ErrScope
+		return evidence.ErrScope
 	}
 	if r.Reference != v.Reference() {
-		return hold{}, proposal.ErrReference
+		return proposal.ErrReference
 	}
 	if r.PortfolioVersion != portfolio {
-		return hold{}, ErrRiskVersion
+		return ErrRiskVersion
 	}
 	if strings.TrimSpace(r.PolicyVersion) == "" {
-		return hold{}, ErrRiskReview
+		return ErrRiskReview
 	}
 	for _, observed := range []int64{r.AccountAsOf, r.QuoteAsOf} {
 		if !evidence.ValidTime(observed) || observed > at || at-observed > evidence.FreshMillis {
-			return hold{}, evidence.ErrStale
+			return evidence.ErrStale
 		}
 	}
+	return nil
+}
+
+func (r ReviewedRisk) reservation(v proposal.Version) (hold, error) {
 	fee, err := evidence.ParseAmount(r.FeeBufferUSDT, v.Payload.Side == "SELL")
 	if err != nil {
 		return hold{}, ErrRiskReview
@@ -132,6 +138,7 @@ func persistApproval(ctx context.Context, tx pgx.Tx, v proposal.Version, risk Re
 // A pending proposal can only transition with a matching final review and all companion records.
 func (p Proposals) Confirm(ctx context.Context, b proposal.Binding, ref proposal.Reference, rules proposal.RuleSnapshot, review FinalRiskReview) (Intent, error) {
 	var result Intent
+	var denied error
 	err := p.onSelection(ctx, b, ref, func(tx pgx.Tx, h ProposalHead, portfolio int64) error {
 		if h.State == approved {
 			var err error
@@ -148,7 +155,7 @@ func (p Proposals) Confirm(ctx context.Context, b proposal.Binding, ref proposal
 		if review == nil {
 			return ErrRiskReview
 		}
-		risk, err := review(ctx, tx, h.Version, at)
+		reviewed, err := review(ctx, tx, h.Version, at)
 		if err != nil {
 			return err
 		}
@@ -166,18 +173,29 @@ func (p Proposals) Confirm(ctx context.Context, b proposal.Binding, ref proposal
 		if err := h.Version.CheckReview(ref, b, finalAt, rules); err != nil {
 			return err
 		}
-		reservation, err := risk.reservation(h.Version, portfolio, finalAt)
+		if err := reviewed.checkInputs(h.Version, portfolio, finalAt); err != nil {
+			return err
+		}
+		if reviewed.AccountAsOf != latestAccount {
+			return evidence.ErrStale
+		}
+		if reviewed.capacity != nil && reviewed.capacity.Reason != risk.Allow {
+			// Commit only this negative decision. Return its business reason after COMMIT succeeds.
+			denied = reviewed.capacity.Reason
+			return recordCapacity(ctx, tx, h.Version, reviewed, finalAt, nil)
+		}
+		reservation, err := reviewed.reservation(h.Version)
 		if err != nil {
 			return err
 		}
-		if risk.AccountAsOf != latestAccount {
-			return evidence.ErrStale
+		result, err = persistApproval(ctx, tx, h.Version, reviewed, reservation, finalAt)
+		if err != nil || reviewed.capacity == nil {
+			return err
 		}
-		result, err = persistApproval(ctx, tx, h.Version, risk, reservation, finalAt)
-		return err
+		return recordCapacity(ctx, tx, h.Version, reviewed, finalAt, &result.ID)
 	})
 	if err != nil {
 		return Intent{}, err
 	}
-	return result, nil
+	return result, denied
 }

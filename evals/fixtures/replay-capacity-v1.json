@@ -1,0 +1,47 @@
+{
+  "observed_at": 1795168801000,
+  "cases": [
+    {
+      "name": "cash",
+      "balances": [{"asset":"USDT","free":"150","locked":"0"},{"asset":"ETH","free":"18.5","locked":"0"}],
+      "first": {"symbol":"BTCUSDT","side":"BUY","limit_price":"100","quantity":"1"},
+      "second": {"symbol":"BTCUSDT","side":"BUY","limit_price":"100","quantity":"1"},
+      "want": {"reason":"INSUFFICIENT_CASH","nav":"2000","cash":"49.9","base":"0","local_buys":"100","projected":"200","required_cash":"100.1"}
+    },
+    {
+      "name": "symbol_exposure",
+      "balances": [{"asset":"USDT","free":"870","locked":"0"},{"asset":"BTC","free":"1.3","locked":"0"}],
+      "first": {"symbol":"BTCUSDT","side":"BUY","limit_price":"100","quantity":"0.7"},
+      "second": {"symbol":"BTCUSDT","side":"BUY","limit_price":"100","quantity":"0.7"},
+      "want": {"reason":"SYMBOL_EXPOSURE_LIMIT","nav":"1000","cash":"799.93","base":"1.3","local_buys":"70","projected":"270","required_cash":"70.07"}
+    },
+    {
+      "name": "sell_quantity",
+      "balances": [{"asset":"USDT","free":"900","locked":"0"},{"asset":"BTC","free":"1","locked":"0"}],
+      "first": {"symbol":"BTCUSDT","side":"SELL","limit_price":"100","quantity":"0.75"},
+      "second": {"symbol":"BTCUSDT","side":"SELL","limit_price":"100","quantity":"0.75"},
+      "want": {"reason":"INSUFFICIENT_ASSET","nav":"1000","cash":"900","base":"0.25","local_buys":"0","projected":"100","required_cash":"0"}
+    },
+    {
+      "name": "inclusive_exposure",
+      "balances": [{"asset":"USDT","free":"890","locked":"0"},{"asset":"BTC","free":"1.1","locked":"0"}],
+      "first": {"symbol":"BTCUSDT","side":"BUY","limit_price":"100","quantity":"0.7"},
+      "second": {"symbol":"BTCUSDT","side":"BUY","limit_price":"100","quantity":"0.7"},
+      "want": {"reason":"ALLOW","nav":"1000","cash":"819.93","base":"1.1","local_buys":"70","projected":"250","required_cash":"70.07"}
+    },
+    {
+      "name": "cash_across_symbols",
+      "balances": [{"asset":"USDT","free":"150","locked":"1850"}],
+      "first": {"symbol":"BTCUSDT","side":"BUY","limit_price":"100","quantity":"1"},
+      "second": {"symbol":"ETHUSDT","side":"BUY","limit_price":"100","quantity":"1"},
+      "want": {"reason":"INSUFFICIENT_CASH","nav":"2000","cash":"49.9","base":"0","local_buys":"0","projected":"100","required_cash":"100.1"}
+    },
+    {
+      "name": "unfilled_sell",
+      "balances": [{"asset":"USDT","free":"760","locked":"0"},{"asset":"BTC","free":"2.4","locked":"0"},{"asset":"BNB","free":"9999","locked":"0"}],
+      "first": {"symbol":"BTCUSDT","side":"SELL","limit_price":"100","quantity":"1.5"},
+      "second": {"symbol":"BTCUSDT","side":"BUY","limit_price":"100","quantity":"0.2"},
+      "want": {"reason":"SYMBOL_EXPOSURE_LIMIT","nav":"1000","cash":"760","base":"0.9","local_buys":"0","projected":"260","required_cash":"20.02"}
+    }
+  ]
+}

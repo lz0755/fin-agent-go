@@ -31,5 +31,9 @@ export FIN_FAKE_BROKER_DATABASE_URL="host=$tmpdir/socket dbname=fixture_exchange
 export FIN_TEST_DATABASE_URL="host=$tmpdir/socket dbname=finagent user=postgres sslmode=disable"
 export FIN_DATABASE_URL="$FIN_TEST_DATABASE_URL"
 export GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off
+if [ "$#" -gt 0 ]; then
+    python3 scripts/go-tests.py -tags=integration "$@" ./integration
+    exit 0
+fi
 python3 scripts/go-tests.py -tags=integration ./integration
 python3 scripts/restart-probe.py "$root" "$tmpdir"
