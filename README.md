@@ -29,6 +29,8 @@ make check test-offline probe-image
 
 运行 `make probe-cancels` 可复现部分成交与撤单竞争、撤单回包丢失、日内熔断和真实进程恢复。`bin/fin-agent orders` 可查看原意图、交易所委托、撤单结果及剩余预留。[撤单命令](docs/replay-cancels.md) · [验收记录](docs/verification/M2-T05b.md)
 
+运行 `make probe-stream` 可复现订单流断线、成交通知漏发及重连补采。用 `bin/fin-agent reconciliation` 可查看最后一次连接状态、已落盘游标与独立账户核对结果。[运行说明](docs/replay-stream.md) · [A12 验收](docs/verification/M2-T05c.md)
+
 ## 预览订单提案
 
 ```sh

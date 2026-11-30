@@ -39,4 +39,4 @@ FakeBroker 的初始余额由测试控制方在第一笔委托前给定。此后
 bin/fin-agent reconcile-replay "$REPLAY_SOCKET" "$REPLAY_RUNTIME_DIR"
 ```
 
-另一终端可运行 `bin/fin-agent reconciliation` 查看最新启动检查、未决总数和人工核对数量。带 Bearer 令牌的 `GET /api/reconciliation` 返回相同 JSON。列表优先列出人工核对项，最多展示 100 笔，汇总包含当前周期的全部未决意图。每笔包括原客户端订单号、已预留资产与数量、首次未知时点、上次尝试、下次查询及升级时点。查询状态不会消费时隙。[只读 API](data-contracts.md)
+另一终端可运行 `bin/fin-agent reconciliation` 查看最新账户核对、未决总数、人工核对数量及最近一次订单流观察。带 Bearer 令牌的 `GET /api/reconciliation` 返回相同 JSON。列表优先列出人工核对项，最多展示 100 笔，汇总包含当前周期的全部未决意图。每笔包括原客户端订单号、已预留资产与数量、首次未知时点、上次尝试、下次查询及升级时点。查询状态不会消费时隙。[只读 API](data-contracts.md) · [连接状态和断线恢复](replay-stream.md)

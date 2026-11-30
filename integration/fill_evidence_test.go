@@ -216,6 +216,10 @@ func TestReplayFillEventConflictAndEpoch(t *testing.T) {
 			t.Fatal(r)
 		}
 	}
+	var quarantined int
+	if err = f.a.book.Pool.QueryRow(ctx, "SELECT count(*) FROM replay_stream_quarantine WHERE receiver_epoch=$1 AND reason='HTTP_DELIVERY_CONFLICT'", f.a.b.Epoch).Scan(&quarantined); err != nil || quarantined != 2 {
+		t.Fatal(quarantined, err)
+	}
 	kind = "valid"
 	if n, err := s.SyncDeliveries(ctx); err != nil || n != 1 {
 		t.Fatal(n, err)

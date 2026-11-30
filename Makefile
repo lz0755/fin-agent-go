@@ -1,6 +1,6 @@
 GO ?= go
 PG_IMAGE = postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
-.PHONY: prepare fmt fmt-check build test-unit test-offline probe-image probe-proposal probe-capacity probe-drawdown probe-sender probe-reconciliation probe-fills probe-cancels check
+.PHONY: prepare fmt fmt-check build test-unit test-offline probe-image probe-proposal probe-capacity probe-drawdown probe-sender probe-reconciliation probe-fills probe-cancels probe-stream check
 
 prepare:
 	$(GO) mod download all
@@ -46,6 +46,9 @@ probe-fills: build
 
 probe-cancels: build
 	sh scripts/test-offline.sh -run '^TestReplayCancel'
+
+probe-stream: build
+	sh scripts/test-offline.sh -run '^TestReplayStream'
 
 check: fmt-check build test-unit probe-proposal
 	$(GO) vet -mod=readonly ./...

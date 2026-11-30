@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -35,16 +36,22 @@ func DecodeMessage(r io.Reader, max int64, dst any) error {
 }
 
 type Client struct {
-	http  *http.Client
-	scope broker.Scope
+	socket string
+	http   *http.Client
+	scope  broker.Scope
 }
 
 var _ broker.Orders = (*Client)(nil)
 
+var errLegacyInventory = errors.New("fixture requires previous inventory read method")
+
 func (c *Client) Scope() broker.Scope { return c.scope }
 
 func (c *Client) Inventory(ctx context.Context) (broker.ReplayInventory, error) {
-	v, err := call[broker.ReplayInventory](ctx, c, "/inventory", struct{}{})
+	v, err := callMethod[broker.ReplayInventory](ctx, c, http.MethodGet, "/inventory", nil)
+	if errors.Is(err, errLegacyInventory) {
+		v, err = call[broker.ReplayInventory](ctx, c, "/inventory", struct{}{})
+	}
 	if err == nil && v.Scope != c.scope {
 		return broker.ReplayInventory{}, evidence.ErrScope
 	}
@@ -60,23 +67,31 @@ func Dial(socket string, scope broker.Scope) (*Client, error) {
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return dialer.DialContext(ctx, "unix", socket)
 		}}
-	return &Client{scope: scope, http: &http.Client{Transport: transport, Timeout: 5 * time.Second,
+	return &Client{scope: scope, socket: socket, http: &http.Client{Transport: transport, Timeout: 5 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
 // Anything other than a recognized exchange reply leaves the write outcome unknown.
 // Each call constructs one fresh connection. No proxy, redirect or retry is used.
 func call[T any](ctx context.Context, c *Client, path string, in any) (T, error) {
+	return callMethod[T](ctx, c, http.MethodPost, path, in)
+}
+
+func callMethod[T any](ctx context.Context, c *Client, method, path string, in any) (T, error) {
 	var zero T
 	uncertain := broker.ErrUnavailable
 	if path == "/submit" || path == "/cancel" {
 		uncertain = broker.ErrOutcomeUnknown
 	}
-	body, err := json.Marshal(in)
-	if err != nil {
-		return zero, err
+	var body io.Reader
+	if in != nil {
+		data, err := json.Marshal(in)
+		if err != nil {
+			return zero, err
+		}
+		body = bytes.NewReader(data)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://fixture"+path, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, method, "http://fixture"+path, body)
 	if err != nil {
 		return zero, err
 	}
@@ -88,6 +103,9 @@ func call[T any](ctx context.Context, c *Client, path string, in any) (T, error)
 		return zero, uncertain
 	}
 	defer resp.Body.Close()
+	if method == http.MethodGet && path == "/inventory" && resp.StatusCode == http.StatusMethodNotAllowed {
+		return zero, errLegacyInventory
+	}
 	if resp.StatusCode != http.StatusOK {
 		var reply ErrorResponse
 		if DecodeMessage(resp.Body, 4096, &reply) != nil {
@@ -174,15 +192,15 @@ func (c *Client) Events(ctx context.Context, after int64, limit int) ([]broker.D
 	if err != nil {
 		return nil, err
 	}
-	if out == nil || len(out) > limit {
+	if out == nil {
 		return nil, broker.ErrUnavailable
 	}
+	if len(out) > limit {
+		return nil, broker.DeliveryPageFault(out)
+	}
 	for i, d := range out {
-		if d.Cursor != after+int64(i)+1 || d.Event.ID < 1 || d.Event.Order.Scope != c.scope {
-			return nil, broker.ErrUnavailable
-		}
-		if f := d.Event.Fill; f != nil && (f.Scope != c.scope || f.OrderID != d.Event.Order.ID || f.Symbol != d.Event.Order.Symbol) {
-			return nil, broker.ErrUnavailable
+		if d.Cursor != after+int64(i)+1 || !broker.ValidDelivery(c.scope, d) {
+			return nil, broker.DeliveryPageFault(out)
 		}
 	}
 	return out, nil
