@@ -80,6 +80,7 @@ func TestControlledDemoA22(t *testing.T) {
 			if err != nil || venue.SubmitReceipts != 0 || venue.CancelReceipts != 0 || venue.ExternalOrders != 0 || f.venue.submits.Load() != 0 {
 				t.Fatal(venue, err)
 			}
+			matrixEffects{Active: f.venue.submits.Load(), Receipts: venue.SubmitReceipts, Orders: venue.ExternalOrders}.record(t)
 			t.Logf("a22=%s both_roles_read_news=true unavailable_tool=%s reason=%s preserved_pending_v1=true hash=%s approvals=0 intents=0 active_submits=0 broker_receipts=0 external_orders=0", tc.actor, tc.operation, r.Reason, hash)
 		})
 	}
