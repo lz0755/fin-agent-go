@@ -1,0 +1,12 @@
+{
+  "schema_version": "research-budget/v1",
+  "agent_model_calls": 3,
+  "agent_tool_calls": 4,
+  "run_model_calls": 8,
+  "run_tool_calls": 12,
+  "run_tokens": 30000,
+  "max_output_tokens": 1024,
+  "deadline_ms": 120000,
+  "daily_cost_limit_nusd": 1000000000,
+  "monthly_cost_limit_nusd": 10000000000
+}

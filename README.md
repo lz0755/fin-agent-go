@@ -17,6 +17,10 @@ make demo-console
 
 `bin/fin-agent verify-news-citations` 在本地重新核验研究引用，可区分当时录制、档案支持的版本和事后重建。`make test-evidence-replay` 复现归档丢失、同一网址改稿、回执范围和旧库升级。[核验一条引用](docs/research-evidence.md#复现一次引用)
 
+## 运行单 Agent 研究
+
+`bin/fin-agent run-research` 将冻结快照、只读 MCP 工具和模型响应夹具接入同一研究循环。仓库示例会核验新闻引用并给出 `NO_ACTION`。用 `research-run` 查回每次调用及费用，用 `cancel-research` 取消运行中的任务。`make test-single-agent` 可复现并发预算、进程中断和固定计算。[运行示例与费用口径](docs/single-agent.md)
+
 ## 计算固定指标
 
 执行器从已归档的 DatasetID 生成独占 Parquet 输入，在一次性容器里计算指标。启动执行器后，用 `bin/fin-agent -config deploy/replay.json compute-indicators SOCKET JOB_ID DATASET_ID` 提交回放作业。`SOCKET` 使用私有 Unix socket 的绝对路径。成功输出含 `run_id` 和已按归档、文件哈希及该次运行核对的指标。`make test-sandbox` 验证数值、隔离、实际内存超限和故障回收。[提交作业与错误码](docs/compute-jobs.md)
