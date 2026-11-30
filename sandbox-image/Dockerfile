@@ -8,6 +8,15 @@ FROM runtime AS fixed-indicators
 COPY --chmod=0444 indicators.py /app/indicators.py
 ENTRYPOINT ["/usr/bin/timeout", "--kill-after=1s", "30s", "python", "-I", "-B", "/app/indicators.py"]
 
+FROM fixed-indicators AS contract-fixture
+COPY --chmod=0444 contract_fixture.py /app/contract_fixture.py
+
+FROM contract-fixture AS contract-isolation
+ENTRYPOINT ["/usr/bin/timeout", "--kill-after=1s", "30s", "python", "-I", "-B", "/app/contract_fixture.py", "isolation"]
+
+FROM contract-fixture AS contract-invalid
+ENTRYPOINT ["/usr/bin/timeout", "--kill-after=1s", "30s", "python", "-I", "-B", "/app/contract_fixture.py", "invalid"]
+
 FROM runtime AS capability-probe
 COPY --chmod=0444 probe.py /app/probe.py
 ENTRYPOINT ["python", "-I", "-B", "/app/probe.py"]

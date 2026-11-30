@@ -146,6 +146,10 @@ def calculate(raw, dataset_id, venue):
                           parse_constant=invalid_constant)
     except (ValueError, RecursionError) as err:
         raise InvalidInput("INVALID_JSON") from err
+    return result_for(data, dataset_id, actual, venue)
+
+
+def result_for(data, dataset_id, actual, venue):
     closes = validated_closes(data, venue)
     values, warnings = metrics(closes)
     return {"dataset_id": dataset_id, "input_sha256": actual, "tool_version": TOOL_VERSION,
@@ -159,17 +163,61 @@ def calculate(raw, dataset_id, venue):
             "warnings": warnings}
 
 
-def main(args):
-    if len(args) != 2 or not DIGEST.fullmatch(args[0]) or args[1] not in VENUES:
+def from_parquet(raw, dataset_id, venue, input_hash):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    if len(raw) > MAX_BYTES:
+        raise InvalidInput("INPUT_TOO_LARGE")
+    actual = hashlib.sha256(raw).hexdigest()
+    if actual != input_hash:
+        raise InvalidInput("SNAPSHOT_CORRUPT")
+    names = ["venue", "symbol", "timeframe", "open_time", "close_time", "open", "high", "low", "close", "volume"]
+    source = pq.ParquetFile(pa.BufferReader(raw), pre_buffer=False, thrift_string_size_limit=MAX_BYTES,
+                            thrift_container_size_limit=10000)
+    footer, schema = source.metadata, source.schema_arrow
+    if footer.num_columns != len(names) or schema.names != names or not 1 <= footer.num_rows <= MAX_ROWS:
+        raise InvalidInput("INVALID_SCHEMA")
+    if any(f.nullable or f.type != (pa.int64() if f.name.endswith("_time") else pa.string()) for f in schema):
+        raise InvalidInput("INVALID_SCHEMA")
+    if not 1 <= footer.num_row_groups <= footer.num_rows or sum(
+            footer.row_group(i).total_byte_size for i in range(footer.num_row_groups)) > MAX_BYTES:
+        raise InvalidInput("INVALID_WINDOW")
+    m = json.loads((schema.metadata or {}).get(b"fin.dataset", b"null"), object_pairs_hook=unique_keys)
+    if (not isinstance(m, dict) or set(m) != {"format", "dataset_id", "venue", "symbol", "timeframe", "as_of", "rows"}
+            or m["format"] != "bars-parquet/v1" or m["dataset_id"] != dataset_id or m["venue"] != venue
+            or type(m["rows"]) is not int or m["rows"] != footer.num_rows):
         raise InvalidInput("INVALID_BINDING")
+    bars = []
+    for batch in source.iter_batches(batch_size=256, use_threads=False):
+        for row in batch.to_pylist():
+            if any(row.pop(k) != m[k] for k in ("venue", "symbol", "timeframe")):
+                raise InvalidInput("SCOPE_MISMATCH")
+            bars.append(row)
+    if len(bars) != m["rows"]:
+        raise InvalidInput("INVALID_WINDOW")
+    data = {"schema_version": "bars/v1", "venue": venue, "symbol": m["symbol"], "timeframe": m["timeframe"],
+            "as_of": m["as_of"], "bars": bars}
+    return result_for(data, dataset_id, actual, venue)
+
+
+def read_result(args):
+    if (len(args) not in (2, 3) or not DIGEST.fullmatch(args[0]) or args[1] not in VENUES
+            or (len(args) == 3 and not DIGEST.fullmatch(args[2]))):
+        raise InvalidInput("INVALID_BINDING")
+    path = Path("/input/bars.parquet") if len(args) == 3 else INPUT
     try:
-        with INPUT.open("rb") as source:
+        with path.open("rb") as source:
             raw = source.read(MAX_BYTES + 1)
     except FileNotFoundError as err:
         raise InvalidInput("SNAPSHOT_MISSING") from err
     except OSError as err:
         raise InvalidInput("INPUT_UNREADABLE") from err
-    print(json.dumps(calculate(raw, *args), allow_nan=False, separators=(",", ":")))
+    return from_parquet(raw, *args) if len(args) == 3 else calculate(raw, *args)
+
+
+def main(args):
+    print(json.dumps(read_result(args), allow_nan=False, separators=(",", ":")))
 
 
 if __name__ == "__main__":

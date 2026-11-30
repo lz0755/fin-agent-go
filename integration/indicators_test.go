@@ -219,6 +219,9 @@ func TestFixedIndicatorsArchiveBoundary(t *testing.T) {
 			if strings.HasPrefix(v, "DOCKER_HOST=") {
 				cmd.Env[i] = "DOCKER_HOST=unix:///absent-probe.sock"
 			}
+			if strings.HasPrefix(v, "PATH=") {
+				cmd.Env[i] = "PATH=" + t.TempDir()
+			}
 		}
 		raw, err := cmd.Output()
 		var failure *exec.ExitError

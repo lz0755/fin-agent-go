@@ -61,8 +61,13 @@ type Indicators struct {
 
 // DecodeIndicators binds a result to the independently verified archive identity and time window.
 func DecodeIndicators(raw []byte, id string, d evidence.Dataset) (Indicators, error) {
+	return DecodeMountedIndicators(raw, id, id, d)
+}
+
+// DecodeMountedIndicators binds the archive and the exact bytes handed to the container.
+func DecodeMountedIndicators(raw []byte, id, inputHash string, d evidence.Dataset) (Indicators, error) {
 	n := len(d.Bars)
-	if len(raw) > MaxResultBytes || !evidence.DigestPattern.MatchString(id) || n == 0 || !jsontext.Value(raw).IsValid() {
+	if len(raw) > MaxResultBytes || !evidence.DigestPattern.MatchString(id) || !evidence.DigestPattern.MatchString(inputHash) || n == 0 || !jsontext.Value(raw).IsValid() {
 		return Indicators{}, ErrIndicatorResult
 	}
 	schema, err := resolvedSchema()
@@ -81,7 +86,7 @@ func DecodeIndicators(raw []byte, id string, d evidence.Dataset) (Indicators, er
 		return Indicators{}, ErrIndicatorResult
 	}
 	wanted := Window{Venue: d.Venue, Symbol: d.Symbol, Timeframe: d.Timeframe, AsOf: d.AsOf, FirstOpen: d.Bars[0].OpenTime, LastClose: d.Bars[n-1].CloseTime, Rows: n}
-	if r.DatasetID != id || r.InputHash != id || r.Window != wanted {
+	if r.DatasetID != id || r.InputHash != inputHash || r.Window != wanted {
 		return Indicators{}, fmt.Errorf("%w: input binding", ErrIndicatorResult)
 	}
 	var warnings []string
