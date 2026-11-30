@@ -9,6 +9,7 @@ import (
 
 	"github.com/lz0755/fin-agent-go/internal/broker"
 	"github.com/lz0755/fin-agent-go/internal/ledger"
+	"github.com/lz0755/fin-agent-go/internal/proposal"
 	"github.com/lz0755/fin-agent-go/internal/replayclient"
 	"github.com/lz0755/fin-agent-go/internal/risk"
 	"github.com/lz0755/fin-agent-go/internal/store"
@@ -252,4 +253,27 @@ func TestReplayReconciliationMissingKnownTrade(t *testing.T) {
 	defer s.Close()
 	startupResult(t, f, "MISSING_TRADE_EVIDENCE")
 	f.check(t, senderRows{"ACKNOWLEDGED", 1, 1, 1, 1, "60.06"}, 1, 1, 1, 1)
+}
+
+func TestReplayReconciliationBlockedWakePreservesAlert(t *testing.T) {
+	ctx := t.Context()
+	f, s := lostOrder(t, 0)
+	s.Close()
+	s = f.open(t)
+	startupResult(t, f, "UNMAPPED_OPEN_ORDER")
+	f.a.mark(t, f.clock.Add(60001), "100", false)
+	sell := f.a.expectDecision(t, f.a.create(t, "unverified-at-startup", proposal.Draft{Symbol: "ETHUSDT", Side: "SELL", LimitPrice: "100", Quantity: "0.1"}), risk.Allow)
+	var event int64
+	if err := f.a.book.Pool.QueryRow(ctx, "SELECT event_id FROM outbox WHERE intent_id=$1", sell.ID).Scan(&event); err != nil {
+		t.Fatal(err)
+	}
+	ready, err := s.Wake(ctx, event)
+	if !errors.Is(err, store.ErrStartupReconciliation) {
+		t.Fatal(ready, err)
+	}
+	r, err := f.a.accounts.Reconciliation(ctx)
+	if err != nil || r.Manual != 1 || ready != sell {
+		t.Fatal("blocked delivery lost independent escalation", r.Manual, ready, err)
+	}
+	f.check(t, senderRows{"SUBMISSION_UNKNOWN", 2, 2, 1, 0, "60.06"}, 1, 1, 1, 0)
 }

@@ -66,7 +66,9 @@ func (s *ReplaySender) deliver(ctx context.Context, eventID int64) (Intent, erro
 			return err
 		}
 		if err == nil && !s.startup.allows(c.order.Side, pre.risk.AccountAsOf) {
-			return ErrStartupReconciliation
+			// Leave this intent READY, but commit unrelated recovery and overdue alerts.
+			denial = ErrStartupReconciliation
+			return nil
 		}
 		next, reason := "DISPATCHING", "PREFLIGHT_ALLOWED"
 		if err != nil {
