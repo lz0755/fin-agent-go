@@ -1,0 +1,67 @@
+M4-T02. Selected original output, 2026-11-30 UTC. Full commands and CI checks are linked in M4-T02.md.
+
+Local host / Go and Docker
+go version go1.27.4 linux/amd64
+29.9.2
+MemoryLimit=false SwapLimit=false CPUCfsQuota=false PidsLimit=false
+
+Local / final make check probe-image, go mod verify, unit race
+top_level_pass=49 subtest_pass=231 skipped=0
+A16 frozen reference matches 30 windows
+Ran 5 tests in 0.074s
+OK
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+all modules verified
+top_level_pass=49 subtest_pass=231 skipped=0
+
+Local / initial concurrent publication regression (nonzero)
+    research_evidence_upgrade_test.go:118: ERROR: duplicate key value violates unique constraint "artifacts_storage_ref_key" (SQLSTATE 23505)
+--- FAIL: TestResearchEvidenceConcurrentPublication (0.10s)
+top_level_pass=3 subtest_pass=16 skipped=0
+
+Local / scope immutability and publication consistency before fix (nonzero)
+    research_evidence_test.go:119: running scope changed after construction
+--- FAIL: TestResearchEvidenceReceiptReplay/caller_mutation_cannot_change_running_scope (0.00s)
+    research_evidence_test.go:192: publication accepted conflicting index <nil>
+--- FAIL: TestResearchEvidenceReceiptReplay/conflicting_version_index_rolls_back_publication (0.00s)
+--- FAIL: TestResearchEvidenceReceiptReplay (0.39s)
+top_level_pass=0 subtest_pass=8 skipped=0
+
+Local / Go race detector, PostgreSQL and independent processes after fix (f34ec8d)
+=== RUN   TestResearchEvidenceReceiptReplay/caller_mutation_cannot_change_running_scope
+--- PASS: TestResearchEvidenceReceiptReplay/caller_mutation_cannot_change_running_scope (0.02s)
+=== RUN   TestResearchEvidenceReceiptReplay/conflicting_version_index_rolls_back_publication
+--- PASS: TestResearchEvidenceReceiptReplay/conflicting_version_index_rolls_back_publication (0.00s)
+    research_evidence_test.go:205: duplicate_articles=1 selected=2 same_URL_new_body=new_ID excerpt_runes=512 out_of_order_replay=identical fresh_cli=VERIFIED bad_index=SNAPSHOT_CORRUPT publication_rolled_back=true scope_frozen=true missing_original=SNAPSHOT_MISSING newer_edition_substitutions=0
+    research_evidence_test.go:300: synthetic_capture_databases=2 external_calls=0 all_three_time_grades=true later_only_excluded=true older_order_and_dates_retained=true forged_archive_rejected=true damaged_source_import=SNAPSHOT_CORRUPT missing_proof=SNAPSHOT_MISSING
+    research_evidence_upgrade_test.go:84: upgrade=020_to_021 old_ID=preserved prior_earliest=preserved published_observations=pinned new_capture_sees_earlier_backfill=true lost_observation=SNAPSHOT_CORRUPT
+    research_evidence_upgrade_test.go:134: concurrent_publications=8 response_orders=2 unique_snapshots=2 pinned_versions=4
+top_level_pass=4 subtest_pass=18 skipped=0
+
+Local / 30 invocations of the 8-publisher case
+count_of_passing_invocations=30
+    research_evidence_upgrade_test.go:134: concurrent_publications=8 response_orders=2 unique_snapshots=2 pinned_versions=4
+top_level_pass=1 subtest_pass=0 skipped=0
+
+Local / affected M1 and M4-T01 regression with race detector
+    research_mcp_scope_test.go:91: A15_unclosed_rejected=true future_rejected=true wrong_symbol_rejected=true missing_has_no_fallback=true jobs_started=0 registered_role=quote_only duplicate_rejected=true
+    research_mcp_scope_test.go:187: complete_mcp_result_bytes=32767 next_two_bytes_rejected=true
+    research_mcp_scope_test.go:192: frozen_articles=6 eligible=3 unknown_labeled=true provider_dates_checked=true output_count_limit=1 recorded_empty=OK full_wire_size_capped=true quoted_instruction_preserved=true order_tools=0 order_intents=0
+    research_mcp_test.go:304: production_http=true tools=[account.get_snapshot analysis.compute_indicators market.get_closed_bars market.get_quote news.search] frozen_rows=24 preview=3 newer_quote_excluded=true account_epoch=1 recorded_version=1 nav=35000 search_hits=1 out_of_scope_jobs=0 order_intents=0
+top_level_pass=4 subtest_pass=19 skipped=0
+
+Local / documented curl and CLI example and application restart
+documentation_curl_to_CLI=VERIFIED {"receipt_id":"4e63c5eb3e92a039a7d0ae959fbbd993f4e4db778f6784873856b50e41150d73","evidence_id":"a708aa8b840c468fd39b89b27278781d1846964269b299fae4526b772a7b1ddc","source_url":"https://example.org/fixture/btc","content_hash":"b098ef7150c6b7f94f9d001a9faff87f17652ed5b551fda34e9bd4a557cefe1b","time_grade":"RECONSTRUCTED","available_at":null}
+{"http_reads": 4, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500", "halt_nav": "33250", "rebound_nav": "36000"}
+
+Local / full integration on undelegated Docker before last two regressions (nonzero)
+--- FAIL: TestComputeContractA19Isolation (0.13s)
+--- FAIL: TestComputeContractMaximumParquetWindow (0.35s)
+--- FAIL: TestComputeContractA21ZeroExit (0.16s)
+--- FAIL: TestComputeLifecycleA17TimeoutAndCancel (0.03s)
+--- FAIL: TestComputeLifecycleA17Quarantine (0.03s)
+--- FAIL: TestComputeLifecycleA20WorkerRestart (0.02s)
+--- FAIL: TestComputeLifecycleA20TrustedTimeout (0.02s)
+--- FAIL: TestComputeResourceA18 (0.02s)
+--- FAIL: TestResearchMCPFixedCalculation (0.38s)
+top_level_pass=155 subtest_pass=167 skipped=0
