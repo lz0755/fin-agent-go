@@ -45,17 +45,18 @@ type Prices struct {
 }
 
 type Spec struct {
-	Layer          string      `json:"layer"`
-	Provider       string      `json:"provider"`
-	Model          string      `json:"model"`
-	ResponseFormat string      `json:"response_format"`
-	Workflow       string      `json:"workflow_version"`
-	Prompt         string      `json:"prompt_version"`
-	PromptHash     string      `json:"system_prompt_sha256"`
-	FixtureHash    string      `json:"model_fixture_sha256"`
-	Scope          tools.Scope `json:"bindings"`
-	Policy         Policy      `json:"budget"`
-	Prices         Prices      `json:"prices"`
+	Layer          string            `json:"layer"`
+	Provider       string            `json:"provider"`
+	Model          string            `json:"model"`
+	ResponseFormat string            `json:"response_format"`
+	Workflow       string            `json:"workflow_version"`
+	Prompt         string            `json:"prompt_version"`
+	PromptHash     string            `json:"system_prompt_sha256"`
+	FixtureHash    string            `json:"model_fixture_sha256"`
+	Scope          tools.Scope       `json:"bindings"`
+	Policy         Policy            `json:"budget"`
+	Prices         Prices            `json:"prices"`
+	RolePrompts    map[string]string `json:"role_prompt_sha256,omitempty"`
 }
 
 // NumberClaim identifies a value in one tool response and the full context
@@ -124,6 +125,7 @@ type Totals struct {
 	Unreported int   `json:"model_calls_without_usage"`
 }
 type Run struct {
+	Branches        []Branch     `json:"branches,omitempty"`
 	RecordIssue     string       `json:"record_issue,omitempty"`
 	EventCursor     int64        `json:"event_cursor"`
 	ID              string       `json:"run_id"`

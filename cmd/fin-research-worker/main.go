@@ -20,7 +20,7 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/tools"
 )
 
-const usage = "fin-agent [-config FILE] run-research BINDINGS BUDGET MODEL_FIXTURE SOCKET | research-run RUN_ID | research-report RUN_ID | cancel-research RUN_ID"
+const usage = "fin-agent [-config FILE] run-research BINDINGS BUDGET MODEL_FIXTURE SOCKET | run-dual-research BINDINGS BUDGET ROLE_FIXTURE SOCKET | research-run RUN_ID | research-report RUN_ID | cancel-research RUN_ID"
 
 func main() {
 	if err := run(); err != nil {
@@ -95,7 +95,7 @@ func researchCommand(ctx context.Context, a store.Archive, accounts store.Accoun
 		}
 		return json.NewEncoder(os.Stdout).Encode(r)
 	}
-	if args[0] != "run-research" || len(args) != 5 {
+	if (args[0] != "run-research" && args[0] != "run-dual-research") || len(args) != 5 {
 		return errors.New(usage)
 	}
 	scope, err := researchInput(args[1], tools.ReadScope)
@@ -109,6 +109,9 @@ func researchCommand(ctx context.Context, a store.Archive, accounts store.Accoun
 	fixture, err := researchInput(args[3], research.ReadModelFixture)
 	if err != nil {
 		return err
+	}
+	if fixture.Dual() != (args[0] == "run-dual-research") {
+		return errors.New("MODEL_FIXTURE_WORKFLOW_MISMATCH")
 	}
 	r, err := research.RunFixture(ctx, a, accounts, scope, policy, fixture, args[4])
 	if r.ID != "" {

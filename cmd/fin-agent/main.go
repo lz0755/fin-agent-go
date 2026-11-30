@@ -27,7 +27,7 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/tools"
 )
 
-const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | begin-epoch-reset DIR KEY | epoch-status KEY | review-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET | confirm-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET HASH | epoch-audit EPOCH KIND [AFTER] | serve-operator SOCKET RUNTIME_DIR | reconcile-risk-baseline SOCKET RUNTIME_DIR | review-risk-resume SOCKET RUNTIME_DIR | resume-risk SOCKET RUNTIME_DIR KEY HASH | risk-resume-status KEY | observe-replay SOCKET | import-replay-quotes FILE | run-research BINDINGS BUDGET MODEL_FIXTURE SOCKET | research-run RUN_ID | research-report RUN_ID | cancel-research RUN_ID | serve-research-mcp BINDINGS SOCKET | import-news-recording SOURCE_CONFIG SNAPSHOT_ID | verify-news-citations BINDINGS RECEIPTS REFERENCES | compute-indicators SOCKET JOB_ID DATASET_ID | capture-market | capture-account [--reconciled] | capture-news QUERY"
+const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | begin-epoch-reset DIR KEY | epoch-status KEY | review-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET | confirm-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET HASH | epoch-audit EPOCH KIND [AFTER] | serve-operator SOCKET RUNTIME_DIR | reconcile-risk-baseline SOCKET RUNTIME_DIR | review-risk-resume SOCKET RUNTIME_DIR | resume-risk SOCKET RUNTIME_DIR KEY HASH | risk-resume-status KEY | observe-replay SOCKET | import-replay-quotes FILE | run-research BINDINGS BUDGET MODEL_FIXTURE SOCKET | run-dual-research BINDINGS BUDGET ROLE_FIXTURE SOCKET | research-run RUN_ID | research-report RUN_ID | cancel-research RUN_ID | serve-research-mcp BINDINGS SOCKET | import-news-recording SOURCE_CONFIG SNAPSHOT_ID | verify-news-citations BINDINGS RECEIPTS REFERENCES | compute-indicators SOCKET JOB_ID DATASET_ID | capture-market | capture-account [--reconciled] | capture-news QUERY"
 
 func output(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
 
@@ -127,7 +127,7 @@ func run() error {
 	// Keep Eino's runtime and its diagnostics in the research worker. Exec
 	// preserves the CLI process ID and forwards signals without a proxy.
 	switch args[0] {
-	case "run-research", "research-run", "research-report", "cancel-research":
+	case "run-research", "run-dual-research", "research-run", "research-report", "cancel-research":
 		self, err := os.Executable()
 		if err != nil {
 			return err

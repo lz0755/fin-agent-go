@@ -99,7 +99,7 @@ func (l *Lease) reserve(ctx context.Context, actor, kind, name string, input, ou
 			return errActorModels
 		case kind == "tool" && c.all >= p.RunTools:
 			return errRunTools
-		case kind == "tool" && c.actor >= p.AgentTools:
+		case kind == "tool" && c.actor >= p.AgentTools && !(l.spec.Workflow == record.DualWorkflow && actor == record.Shared):
 			return errActorTools
 		case c.tokens+input+output > p.RunTokens:
 			return errTokens

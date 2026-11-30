@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/cloudwego/eino/components/model"
@@ -94,6 +95,20 @@ func RunFixture(parent context.Context, a store.Archive, accounts store.Accounts
 	}
 	stop(nil)
 	<-finished
+	status, reason := executionState(output, problem)
+	final, cancel := context.WithTimeout(context.WithoutCancel(parent), journalTimeout)
+	defer cancel()
+	if err = l.finish(final, status, reason, output); err != nil && !errors.Is(err, errLost) {
+		return Run{}, err
+	}
+	r, err := j.Read(final, l.spec.Scope.RunID)
+	if err != nil {
+		return Run{}, err
+	}
+	return r, terminalError(r)
+}
+
+func executionState(output *Outcome, problem error) (string, string) {
 	status, reason := "COMPLETED", failureCode(problem)
 	switch {
 	case reason == errLost.Error():
@@ -106,19 +121,12 @@ func RunFixture(parent context.Context, a store.Archive, accounts store.Accounts
 		status = "BUDGET_EXHAUSTED"
 	case problem != nil:
 		status = "FAILED"
+	case output == nil:
+		status, reason = "FAILED", "INCOMPLETE_RESEARCH_BRANCHES"
 	case output.Status == "INSUFFICIENT_EVIDENCE":
 		status = "INSUFFICIENT_EVIDENCE"
 	}
-	final, cancel := context.WithTimeout(context.WithoutCancel(parent), journalTimeout)
-	defer cancel()
-	if err = l.finish(final, status, reason, output); err != nil && !errors.Is(err, errLost) {
-		return Run{}, err
-	}
-	r, err := j.Read(final, l.spec.Scope.RunID)
-	if err != nil {
-		return Run{}, err
-	}
-	return r, terminalError(r)
+	return status, reason
 }
 
 func initialMessages(scope tools.Scope, prompt string) []*schema.Message {
@@ -142,7 +150,7 @@ func initialMessages(scope tools.Scope, prompt string) []*schema.Message {
 	return []*schema.Message{schema.SystemMessage(prompt), schema.UserMessage(string(b))}
 }
 
-func (l *Lease) modelTurn(ctx context.Context, m model.ToolCallingChatModel, history []*schema.Message, toolBytes int, repair bool) (*schema.Message, error) {
+func (l *Lease) modelTurn(ctx context.Context, actor string, m model.ToolCallingChatModel, history []*schema.Message, toolBytes int, repair bool) (*schema.Message, error) {
 	raw, err := json.Marshal(history)
 	if err != nil {
 		return nil, err
@@ -150,7 +158,7 @@ func (l *Lease) modelTurn(ctx context.Context, m model.ToolCallingChatModel, his
 	// Version 1 estimates one token per four UTF-8 bytes. Include the full
 	// history and advertised schemas on every request, then reconcile usage.
 	input := int64((len(raw) + toolBytes + 3) / 4)
-	r, err := l.ReserveModel(ctx, singleActor, input)
+	r, err := l.ReserveModel(ctx, actor, input)
 	if err != nil {
 		return nil, err
 	}
@@ -195,9 +203,9 @@ func validCalls(calls []schema.ToolCall, registry map[string]string, seen map[st
 	}
 	return nil
 }
-func (l *Lease) toolTurn(ctx context.Context, t *researchTools, c schema.ToolCall, facts *researchFacts) (*schema.Message, error) {
+func (l *Lease) toolTurn(ctx context.Context, actor string, t *researchTools, c schema.ToolCall, facts *researchFacts) (*schema.Message, error) {
 	name := t.names[c.Function.Name]
-	r, err := l.ReserveTool(ctx, singleActor, name)
+	r, err := l.ReserveTool(ctx, actor, name)
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +219,7 @@ func (l *Lease) toolTurn(ctx context.Context, t *researchTools, c schema.ToolCal
 		return nil, err
 	}
 	if problem != nil {
-		if name != tools.Search || !(reason == "SNAPSHOT_MISSING" || reason == "STALE_DATA" || reason == "TOOL_TIMED_OUT" || reason == "TOOL_UNAVAILABLE") {
+		if name != tools.Search || !record.OptionalNewsFailure(reason) {
 			return nil, problem
 		}
 		facts.optionalMissing = append(facts.optionalMissing, name+"/"+reason)
@@ -230,7 +238,7 @@ func decodeDecision(content string) (Decision, error) {
 	}
 	return d, nil
 }
-func (l *Lease) conclude(ctx context.Context, a store.Archive, accounts store.Accounts, d Decision, f *researchFacts) (*Outcome, error) {
+func (l *Lease) conclude(ctx context.Context, actor string, a store.Archive, accounts store.Accounts, d Decision, f *researchFacts) (*Outcome, error) {
 	ids := []string{}
 	if len(d.Citations) > 0 || len(f.receipts) > 0 {
 		verified, err := tools.VerifyNewsCitations(ctx, a, accounts, l.spec.Scope, f.receipts, d.Citations)
@@ -241,7 +249,10 @@ func (l *Lease) conclude(ctx context.Context, a store.Archive, accounts store.Ac
 			ids = append(ids, v.ID)
 		}
 	}
-	missing := slices.Clone(f.optionalMissing)
+	var missing []string
+	if actor == singleActor {
+		missing = slices.Clone(f.optionalMissing)
+	}
 	if d.Action != "NO_ACTION" {
 		if !f.account {
 			missing = append(missing, "account.get_snapshot")
@@ -268,24 +279,13 @@ func (l *Lease) conclude(ctx context.Context, a store.Archive, accounts store.Ac
 		d.Missing = append(d.Missing, missing...)
 	}
 	out := &Outcome{Decision: d, EvidenceIDs: ids}
-	if l.spec.Prompt == reportPromptVersion || len(d.Claims) > 0 {
+	if l.spec.Prompt == reportPromptVersion || l.spec.Workflow == record.DualWorkflow || len(d.Claims) > 0 {
 		r, err := l.journal.Read(ctx, l.spec.Scope.RunID)
 		if err != nil {
 			return nil, err
 		}
-		// Validate the candidate using the same read-only archive verifier
-		// used by subsequent report reads, before committing a decision.
-		r.Status = "COMPLETED"
-		if d.Status == "INSUFFICIENT_EVIDENCE" {
-			r.Status = d.Status
-		}
-		r.Result = out
-		report, err := record.BuildReport(ctx, a, accounts, r)
-		if err != nil {
+		if err := record.CheckCandidate(ctx, a, accounts, r, actor, out); err != nil {
 			return nil, err
-		}
-		if len(report.Issues) > 0 {
-			return nil, errors.New(report.Issues[0].Code)
 		}
 	}
 	return out, nil
@@ -296,6 +296,17 @@ func (l *Lease) execute(ctx context.Context, a store.Archive, accounts store.Acc
 		return nil, err
 	}
 	defer t.close()
+	if l.spec.Workflow == record.DualWorkflow {
+		return l.runDual(ctx, a, accounts, t, f)
+	}
+	prompt := singlePrompt
+	if l.spec.Prompt == reportPromptVersion {
+		prompt = reportPrompt
+	}
+	return l.runRole(ctx, a, accounts, t, f, singleActor, prompt, sharedInput{}, new(atomic.Bool))
+}
+
+func (l *Lease) runRole(ctx context.Context, a store.Archive, accounts store.Accounts, t *researchTools, f ModelFixture, actor, prompt string, shared sharedInput, repairUsed *atomic.Bool) (*Outcome, error) {
 	m, err := fixtureChat(ctx, f, l.spec.Policy, t.definitions)
 	if err != nil {
 		return nil, err
@@ -304,19 +315,18 @@ func (l *Lease) execute(ctx context.Context, a store.Archive, accounts store.Acc
 	if err != nil {
 		return nil, err
 	}
-	prompt := singlePrompt
-	if l.spec.Prompt == reportPromptVersion {
-		prompt = reportPrompt
+	history := append(initialMessages(l.spec.Scope, prompt), shared.messages...)
+	facts := shared.branchFacts()
+	seen := make(map[string]bool)
+	for _, id := range shared.ids {
+		seen[id] = true
 	}
-	history := initialMessages(l.spec.Scope, prompt)
-	facts := researchFacts{receipts: []tools.NewsReceipt{}, bars: map[string]bool{}, indicators: map[string]bool{}}
-	seen := map[string]bool{}
 	repair := false
 	for {
 		if cause := context.Cause(ctx); cause != nil {
 			return nil, cause
 		}
-		msg, err := l.modelTurn(ctx, m, history, len(defs), repair)
+		msg, err := l.modelTurn(ctx, actor, m, history, len(defs), repair)
 		if err != nil {
 			return nil, err
 		}
@@ -330,7 +340,7 @@ func (l *Lease) execute(ctx context.Context, a store.Archive, accounts store.Acc
 			}
 			history = append(history, msg)
 			for _, call := range msg.ToolCalls {
-				reply, err := l.toolTurn(ctx, t, call, &facts)
+				reply, err := l.toolTurn(ctx, actor, t, call, &facts)
 				if err != nil {
 					return nil, err
 				}
@@ -343,9 +353,9 @@ func (l *Lease) execute(ctx context.Context, a store.Archive, accounts store.Acc
 		}
 		d, err := decodeDecision(msg.Content)
 		if err == nil {
-			return l.conclude(ctx, a, accounts, d, &facts)
+			return l.conclude(ctx, actor, a, accounts, d, &facts)
 		}
-		if repair || len(msg.Content) > 16<<10 {
+		if repair || len(msg.Content) > 16<<10 || !repairUsed.CompareAndSwap(false, true) {
 			return nil, errOutput
 		}
 		repair = true
