@@ -150,6 +150,16 @@ func BuildReport(ctx context.Context, a store.Archive, accounts store.Accounts, 
 	return leafReport(ctx, a, accounts, r, nil)
 }
 
+func validReportBinding(spec Spec, id, hash string) (bool, error) {
+	raw, err := json.Marshal(spec)
+	if err != nil {
+		return false, err
+	}
+	bound, _ := json.Marshal(spec.Scope)
+	_, err = tools.ReadScope(bytes.NewReader(bound))
+	return err == nil && spec.Scope.RunID == id && evidence.Hash(raw) == hash, nil
+}
+
 func leafReport(ctx context.Context, a store.Archive, accounts store.Accounts, r Run, shared *Report) (Report, error) {
 	if a.Mode != config.Replay || accounts.Mode != a.Mode || a.Pool != accounts.Pool || r.Account != accounts.AccountID {
 		return Report{}, evidence.ErrScope
@@ -166,12 +176,11 @@ func leafReport(ctx context.Context, a store.Archive, accounts store.Accounts, r
 		c.Detail = nil
 		p.Calls = append(p.Calls, c)
 	}
-	raw, err := json.Marshal(r.Spec)
+	bound, err := validReportBinding(r.Spec, r.ID, r.BindingHash)
 	if err != nil {
 		return p, err
 	}
-	bound, _ := json.Marshal(r.Spec.Scope)
-	if _, err := tools.ReadScope(bytes.NewReader(bound)); r.RecordIssue == "RESEARCH_BINDING_MISMATCH" || err != nil || r.Spec.Scope.RunID != r.ID || evidence.Hash(raw) != r.BindingHash {
+	if r.RecordIssue == "RESEARCH_BINDING_MISMATCH" || !bound {
 		p.invalid(0, "RESEARCH_BINDING_MISMATCH")
 		return p, nil
 	}

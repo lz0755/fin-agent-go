@@ -694,7 +694,7 @@ onUnmounted(() => {
                 <dd>{{ utc(card.preview?.quote_as_of) }}</dd>
                 <dt>研究数据时间</dt>
                 <dd v-if="card.research_run_id">
-                  {{ utc(card.research_as_of) }}
+                  {{ card.research_as_of ? utc(card.research_as_of) : '研究时点待核验' }}
                   <button @click="openResearch(card.research_run_id)">查看关联研究</button>
                 </dd>
                 <dd v-else>无（人工提案）</dd>

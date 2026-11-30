@@ -6,7 +6,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"github.com/lz0755/fin-agent-go/internal/research/record"
 	"net"
 	"net/http"
 	"os"
@@ -15,6 +14,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/lz0755/fin-agent-go/internal/research/record"
 )
 
 // Run the command used by make demo-research-console in another fresh pair of

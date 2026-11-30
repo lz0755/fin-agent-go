@@ -220,7 +220,11 @@ onUnmounted(() => {
           ><span class="pill">{{ label(report.status) }}</span
           ><span>{{ label(report.report_status) }}</span>
         </div>
-        <p>研究数据截至 {{ utc(report.spec.bindings.as_of) }} · 事件 #{{ report.event_cursor }}</p>
+        <p>
+          <template v-if="!report.issues?.some((i) => i.code === 'RESEARCH_BINDING_MISMATCH')"
+            >研究数据截至 {{ utc(report.spec.bindings.as_of) }}</template
+          ><template v-else>研究时点待核验</template> · 事件 #{{ report.event_cursor }}
+        </p>
         <div class="usage">
           <span
             >模型 <b>{{ report.totals.model_calls }}</b> 次</span

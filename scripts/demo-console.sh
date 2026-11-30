@@ -10,7 +10,7 @@ import json, os, pathlib, secrets, sys
 path,root=map(pathlib.Path,sys.argv[1:])
 cfg=json.loads(pathlib.Path('deploy/replay.json').read_text())
 cfg['snapshot_dir']=str(root/'snapshots')
-cfg['listen']=os.environ.get('FIN_DEMO_LISTEN',cfg['listen'])
+cfg['listen']=os.environ.get('FIN_DEMO_LISTEN') or cfg['listen']
 path.write_text(json.dumps(cfg))
 for name in ('operator-token','read-token'):
     with open(root/name,'x',opener=lambda p,f: os.open(p,f,0o600)) as f:

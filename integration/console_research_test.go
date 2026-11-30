@@ -180,6 +180,16 @@ func TestReplayConsoleResearchProgress(t *testing.T) {
 	if len(list) != 1 {
 		t.Fatal(list)
 	}
+	reader := record.Reader{Pool: f.archive.Pool, Account: f.binding.AccountID}
+	if at := reader.ConsoleAsOf(t.Context(), f.binding.Epoch, id); at != v.Spec.Scope.AsOf {
+		t.Fatal(at)
+	}
+	if _, err = f.archive.Pool.Exec(t.Context(), `UPDATE research_runs SET spec=jsonb_set(spec,'{bindings,as_of}',to_jsonb($2::bigint)) WHERE run_id=$1`, id, v.Spec.Scope.AsOf+1); err != nil {
+		t.Fatal(err)
+	}
+	if reader.ConsoleAsOf(t.Context(), f.binding.Epoch, id) != 0 {
+		t.Fatal("altered timestamp displayed as verified")
+	}
 }
 
 func TestReplayConsoleResearchFixedApproval(t *testing.T) {
@@ -268,6 +278,21 @@ func TestReplayConsoleResearchFixedApproval(t *testing.T) {
 	if report.Totals.Models != 4 || report.Totals.Tools != 6 || report.Synthesis == nil || report.Synthesis.Eligible {
 		t.Fatal(report.Totals, report.Synthesis)
 	}
+	prior := f.cli(t, "", "research-approval", "browser-buy")
+	if _, err = f.archive.Pool.Exec(ctx, `UPDATE research_runs SET spec=jsonb_set(spec,'{bindings,as_of}','"damaged"') WHERE run_id='browser-buy'`); err != nil {
+		t.Fatal(err)
+	}
+	client := (consoleClient{origin: origin}).login(t, token)
+	var card store.ProposalCard
+	client.check(t, "GET", "/api/proposals/"+prior.Current.ProposalID, nil, 200, &card)
+	if card.ResearchAsOf != 0 || card.ResearchRunID != "browser-buy" || card.State != "APPROVED" || card.Reference() != prior.Current {
+		t.Fatal(card)
+	}
+	client.check(t, "GET", "/api/proposals/"+prior.Current.ProposalID+"/research", nil, 200, &prior)
+	if prior.Intent == nil || prior.Intent.State != "SUBMISSION_UNKNOWN" {
+		t.Fatal(prior)
+	}
+	t.Log("damaged_research_time_omitted=true committed_card_and_intent_readable=true")
 	t.Log("A03 A04 A24 version=2 live_intents=1 holds=1 outbox=1 active_submits=1 broker_receipts=1 external_orders=1 SUBMISSION_UNKNOWN rejected_intents=0 expired_intents=0 replayed_model_calls=0")
 }
 

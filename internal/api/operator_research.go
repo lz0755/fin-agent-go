@@ -3,12 +3,13 @@ package api
 import (
 	"context"
 	"crypto/sha256"
-	"github.com/lz0755/fin-agent-go/internal/evidence"
-	"github.com/lz0755/fin-agent-go/internal/research/record"
-	"github.com/lz0755/fin-agent-go/internal/store"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/lz0755/fin-agent-go/internal/evidence"
+	"github.com/lz0755/fin-agent-go/internal/research/record"
+	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
 const operatorResearchEvents = "GET /api/operator/research-runs/{id}/events"

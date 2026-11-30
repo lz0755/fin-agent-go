@@ -172,11 +172,6 @@ func (r RiskResumer) ConsoleProposal(ctx context.Context, b proposal.Binding, id
 			return err
 		}
 		card.Version, card.State, card.ResearchRunID = h.Version, h.State, h.ResearchRunID
-		if h.ResearchRunID != "" {
-			if err := tx.QueryRow(ctx, `SELECT (spec->'bindings'->>'as_of')::bigint FROM research_runs WHERE run_id=$1 AND account_id=$2`, h.ResearchRunID, b.AccountID).Scan(&card.ResearchAsOf); err != nil {
-				return err
-			}
-		}
 		var preview ProposalPreview
 		err = tx.QueryRow(ctx, "SELECT facts FROM replay_proposal_previews WHERE proposal_id=$1 AND version=$2 AND payload_hash=$3", id, h.Version.Payload.Version, h.Version.PayloadHash).Scan(&preview)
 		if errors.Is(err, pgx.ErrNoRows) {

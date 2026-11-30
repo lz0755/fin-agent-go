@@ -2,9 +2,11 @@ package record
 
 import (
 	"context"
+	jsonv2 "encoding/json/v2"
+	"time"
+
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
-	"time"
 )
 
 type RunSummary struct {
@@ -37,6 +39,23 @@ func (j Reader) Recent(ctx context.Context, epoch int64) ([]RunSummary, error) {
 	return out, rows.Err()
 }
 
+// ConsoleAsOf returns only a timestamp from a verified original binding. A
+// missing or damaged research record must not hide lasting business decisions.
+func (j Reader) ConsoleAsOf(ctx context.Context, epoch int64, id string) int64 {
+	var raw []byte
+	var digest string
+	if err := j.Pool.QueryRow(ctx, "SELECT spec,binding_hash"+consoleRuns+" AND run_id=$3", j.Account, epoch, id).Scan(&raw, &digest); err != nil {
+		return 0
+	}
+	var spec Spec
+	if err := jsonv2.Unmarshal(raw, &spec, jsonv2.RejectUnknownMembers(true)); err != nil {
+		return 0
+	}
+	if ok, err := validReportBinding(spec, id, digest); err != nil || !ok {
+		return 0
+	}
+	return spec.Scope.AsOf
+}
 func (j Reader) CheckConsoleRun(ctx context.Context, epoch int64, id string) error {
 	if !config.ValidIdentifier(id) {
 		return evidence.ErrInvalid

@@ -111,11 +111,17 @@ export async function checkStudy({
   await linked.getByText(/已过期 · v1/).waitFor()
 
   async function prepare(id) {
-    await select(id)
+    const [reportResponse] = await Promise.all([
+      page.waitForResponse(
+        (r) => r.request().method() === 'GET' && new URL(r.url()).pathname === study(id),
+      ),
+      select(id),
+    ])
+    assert.equal(reportResponse.status(), 200)
+    const report = await reportResponse.json()
     await page.getByLabel('拟议金额 (USDT)').fill('75')
     const link = await clickReply('生成确认卡', study(id) + '/proposal')
     await heading('提案确认卡').waitFor()
-    const report = await (await page.request.get(origin + study(id))).json()
     const asOf =
       new Date(report.spec.bindings.as_of).toISOString().slice(0, 19).replace('T', ' ') + ' UTC'
     assert.ok(

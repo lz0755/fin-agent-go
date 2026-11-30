@@ -88,7 +88,11 @@ func (s Server) OperatorHandler(readToken, operatorToken string, operator store.
 		operatorReply(w, v, err)
 	})
 	mux.HandleFunc("GET /api/proposals/{id}", func(w http.ResponseWriter, r *http.Request) {
-		v, err := app.operator.ConsoleProposal(r.Context(), sessionFor(r).Binding, r.PathValue("id"))
+		b := sessionFor(r).Binding
+		v, err := app.operator.ConsoleProposal(r.Context(), b, r.PathValue("id"))
+		if err == nil && v.ResearchRunID != "" {
+			v.ResearchAsOf = s.researchReader().ConsoleAsOf(r.Context(), b.Epoch, v.ResearchRunID)
+		}
 		operatorReply(w, v, err)
 	})
 	s.operatorResearch(mux, app)
