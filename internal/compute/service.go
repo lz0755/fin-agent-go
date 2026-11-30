@@ -56,11 +56,17 @@ func ArchiveProbe(parent context.Context, a store.Archive, id string) (analysis.
 }
 
 func (s *Service) Run(parent context.Context, r Request) (Result, error) {
+	result, _, err := s.submit(parent, r)
+	return result, err
+}
+
+// Return an attempt ID only after its queue record has committed.
+func (s *Service) submit(parent context.Context, r Request) (Result, string, error) {
 	if err := r.validate(); err != nil {
-		return Result{}, err
+		return Result{}, "", err
 	}
 	if !r.Deadline.After(time.Now()) {
-		return Result{}, ErrDeadline
+		return Result{}, "", ErrDeadline
 	}
 	deadline, stop := context.WithDeadline(parent, r.Deadline)
 	defer stop()
@@ -69,11 +75,11 @@ func (s *Service) Run(parent context.Context, r Request) (Result, error) {
 	a := &attempt{service: s, job: r.JobID, run: newRunID()}
 	remove, err := s.register(a.job, a.run, cancel)
 	if err != nil {
-		return Result{}, err
+		return Result{}, "", err
 	}
 	defer remove()
 	if err = a.enqueue(ctx, r); err != nil {
-		return Result{}, err
+		return Result{}, "", err
 	}
 	// Hold the slot until the container and input have both been accounted for.
 	release, err := s.reserve(ctx)
@@ -118,9 +124,9 @@ func (s *Service) Run(parent context.Context, r Request) (Result, error) {
 		s.blocked.Store(true)
 	}
 	if err = errors.Join(err, finishErr, cleanupErr); err != nil {
-		return Result{}, err
+		return Result{}, a.run, err
 	}
-	return Result{r.JobID, result}, nil
+	return Result{r.JobID, result}, a.run, nil
 }
 
 func (s *Service) execute(parent context.Context, a *attempt, r Request) (out analysis.Indicators, err error) {
@@ -144,7 +150,7 @@ func (s *Service) execute(parent context.Context, a *attempt, r Request) (out an
 			return analysis.Indicators{}, ErrQuarantine
 		}
 	}
-	if err = a.update(ctx, "state='PREPARING'"); err != nil {
+	if err = a.update(ctx, "state='PREPARING', preparing_at=clock_timestamp()"); err != nil {
 		return analysis.Indicators{}, err
 	}
 	data, err := readSnapshot(ctx, s.archive, r.DatasetID)
@@ -198,6 +204,15 @@ func (e *Engine) calculate(ctx context.Context, job string, data snapshot, a *at
 	}
 	if err = errors.Join(err, f.Close()); err != nil {
 		return analysis.Indicators{}, err
+	}
+	if formal {
+		info, err := os.Stat(path)
+		if err != nil {
+			return analysis.Indicators{}, err
+		}
+		if err = a.update(ctx, "input_sha256=$3,input_rows=$4,input_bytes=$5", inputHash, len(data.dataset.Bars), info.Size()); err != nil {
+			return analysis.Indicators{}, err
+		}
 	}
 	out, err := e.run(ctx, job, inputFile{path, "/input/" + name, args}, a)
 	if err != nil {

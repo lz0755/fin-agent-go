@@ -8,12 +8,13 @@ import (
 	"io"
 	"time"
 
+	"github.com/lz0755/fin-agent-go/internal/analysis"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 )
 
 const (
-	ToolID          = "fixed-indicators/v1"
+	ToolID          = analysis.FixedToolID
 	MaxRequestBytes = 4096
 	QueueTimeout    = 30 * time.Second
 	RunTimeout      = 30 * time.Second
@@ -28,16 +29,11 @@ var (
 	ErrOutputLimit = errors.New("JOB_OUTPUT_LIMIT")
 	ErrStream      = errors.New("INVALID_CONTAINER_STREAM")
 	ErrExit        = errors.New("JOB_PROCESS_FAILED")
+	ErrMemory      = errors.New("JOB_MEMORY_LIMIT")
 	ErrCleanup     = errors.New("JOB_CLEANUP_FAILED")
 )
 
-type Request struct {
-	JobID      string                     `json:"job_id"`
-	DatasetID  string                     `json:"dataset_id"`
-	ToolID     string                     `json:"tool_id"`
-	Parameters map[string]json.RawMessage `json:"parameters"`
-	Deadline   time.Time                  `json:"deadline"`
-}
+type Request analysis.JobRequest
 
 // Fixed v1 defaults may be restated, but cannot select a different calculation.
 var fixedParameters = map[string]string{

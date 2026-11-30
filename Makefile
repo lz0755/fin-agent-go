@@ -1,6 +1,6 @@
 GO ?= go
 PG_IMAGE = postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
-.PHONY: prepare fmt fmt-check build test-unit test-offline probe-image probe-proposal probe-capacity probe-drawdown probe-sender probe-reconciliation probe-fills probe-cancels probe-stream probe-restore probe-epochs probe-resume probe-indicators test-indicators test-job-contract test-job-lifecycle web-build web-check demo-console check
+.PHONY: prepare fmt fmt-check build test-unit test-offline probe-image probe-proposal probe-capacity probe-drawdown probe-sender probe-reconciliation probe-fills probe-cancels probe-stream probe-restore probe-epochs probe-resume probe-indicators test-indicators test-job-contract test-job-lifecycle test-sandbox web-build web-check demo-console check
 
 prepare:
 	npm --prefix web ci --ignore-scripts --no-audit --no-fund
@@ -46,6 +46,9 @@ test-job-contract: build
 
 test-job-lifecycle: build
 	sh scripts/test-offline.sh -run '^TestComputeLifecycle'
+
+test-sandbox: build test-indicators
+	sh scripts/test-offline.sh -run '^Test(FixedIndicators|Compute(Contract|Lifecycle|Resource))'
 
 probe-image:
 	sh scripts/probe-image.sh

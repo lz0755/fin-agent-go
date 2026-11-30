@@ -85,7 +85,7 @@ func OpenService(parent context.Context, a store.Archive, e *Engine, dir string)
 	var ready bool
 	schema, stopSchema := context.WithTimeout(ctx, 5*time.Second)
 	defer stopSchema()
-	if err = a.Pool.QueryRow(schema, "SELECT to_regclass('public.calculation_jobs') IS NOT NULL").Scan(&ready); err != nil || !ready {
+	if err = a.Pool.QueryRow(schema, `SELECT EXISTS (SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='calculation_jobs' AND column_name='memory_sample_max_bytes')`).Scan(&ready); err != nil || !ready {
 		cancel()
 		lock.Close()
 		return nil, errors.Join(errors.New("compute journal requires database migration"), err)

@@ -41,7 +41,7 @@ func computeRuntime(t *testing.T) string {
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	return dir
 }
-func installedFixture(t *testing.T) string {
+func installedFixture(t *testing.T, image string) string {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "compute-executor")
@@ -58,7 +58,7 @@ func installedFixture(t *testing.T) string {
 	if err = errors.Join(err, dst.Close()); err != nil {
 		t.Fatal(err)
 	}
-	iid, err := os.ReadFile("../bin/lifecycle-fixture.iid")
+	iid, err := os.ReadFile(filepath.Join("../bin", image+".iid"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,11 +11,15 @@ import (
 
 const MaxStderrBytes = 64 << 10
 
-// Docker's non-TTY attach protocol prefixes each payload with an 8-byte header.
-// Bound each stream before copying any payload, including a single oversized frame.
-func readOutput(src io.Reader) ([]byte, error) {
+type outputCounts struct {
+	stdout, stderr int64
+	limitStream    string
+}
+
+// Count payload bytes actually copied. An oversized frame is rejected on its
+// header, before retaining or consuming any bytes from its payload.
+func readOutput(src io.Reader, counts *outputCounts) ([]byte, error) {
 	var stdout bytes.Buffer
-	stderrLeft := uint64(MaxStderrBytes)
 	var header [8]byte
 	for {
 		_, err := io.ReadFull(src, header[:])
@@ -28,24 +32,28 @@ func readOutput(src io.Reader) ([]byte, error) {
 		if header[1] != 0 || header[2] != 0 || header[3] != 0 {
 			return nil, ErrStream
 		}
-		n := uint64(binary.BigEndian.Uint32(header[4:]))
+		n := int64(binary.BigEndian.Uint32(header[4:]))
 		var dst io.Writer
+		var count *int64
 		switch header[0] {
 		case 1:
-			if n > uint64(analysis.MaxResultBytes-stdout.Len()) {
+			if n > analysis.MaxResultBytes-counts.stdout {
+				counts.limitStream = "stdout"
 				return nil, ErrOutputLimit
 			}
-			dst = &stdout
+			dst, count = &stdout, &counts.stdout
 		case 2:
-			if n > stderrLeft {
+			if n > MaxStderrBytes-counts.stderr {
+				counts.limitStream = "stderr"
 				return nil, ErrOutputLimit
 			}
-			stderrLeft -= n
-			dst = io.Discard
+			dst, count = io.Discard, &counts.stderr
 		default:
 			return nil, ErrStream
 		}
-		if _, err = io.CopyN(dst, src, int64(n)); err != nil {
+		copied, err := io.CopyN(dst, src, n)
+		*count += copied
+		if err != nil {
 			return nil, errors.Join(ErrStream, err)
 		}
 	}

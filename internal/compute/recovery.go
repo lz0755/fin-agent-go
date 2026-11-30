@@ -18,6 +18,8 @@ type cleanupReport struct {
 	verifiedID           string
 	kill, exited, absent bool
 	failure              string
+	exitCode             *int64
+	oomKilled            *bool
 }
 
 // stopContainer only acts on an inspected instance. When the daemon returns an
@@ -64,7 +66,8 @@ func (e *Engine) stopContainer(ctx context.Context, id, owner, run string) (r cl
 	}
 	if c.State.Status != container.StateCreated {
 		waitCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		_, err = e.wait(waitCtx, id)
+		var code int64
+		code, err = e.wait(waitCtx, id)
 		cancel()
 		if errdefs.IsNotFound(err) {
 			r.absent = true
@@ -75,6 +78,11 @@ func (e *Engine) stopContainer(ctx context.Context, id, owner, run string) (r cl
 			return
 		}
 		r.exited = true
+		r.exitCode = &code
+		final, inspectErr := e.docker.ContainerInspect(ctx, id, opts)
+		if inspectErr == nil && final.Container.State != nil && !final.Container.State.Running {
+			r.oomKilled = &final.Container.State.OOMKilled
+		}
 	}
 	_, _ = e.docker.ContainerRemove(ctx, id, client.ContainerRemoveOptions{RemoveVolumes: true})
 	_, err = e.docker.ContainerInspect(ctx, id, opts)
@@ -139,8 +147,9 @@ func (s *Service) clean(a *attempt) error {
         cleanup_attempts=cleanup_attempts+1,cleanup_failures=cleanup_failures+CASE WHEN $4='' THEN 0 ELSE 1 END,
         last_cleanup_error=CASE WHEN $4='' THEN last_cleanup_error ELSE $4 END,
         kill_sent=kill_sent OR $5,exit_observed=exit_observed OR $6,container_absent=$7,
-        container_id=CASE WHEN $8='' THEN container_id ELSE $8 END WHERE worker_id=$1 AND run_id=$2`,
-		s.owner, a.run, status, r.failure, r.kill, r.exited, r.absent, r.verifiedID)
+        container_id=CASE WHEN $8='' THEN container_id ELSE $8 END,
+        exit_code=coalesce($9,exit_code),oom_killed=coalesce($10,oom_killed) WHERE worker_id=$1 AND run_id=$2`,
+		s.owner, a.run, status, r.failure, r.kill, r.exited, r.absent, r.verifiedID, r.exitCode, r.oomKilled)
 	if err != nil || tag.RowsAffected() != 1 || r.failure != "" {
 		return errors.Join(ErrCleanup, err)
 	}
