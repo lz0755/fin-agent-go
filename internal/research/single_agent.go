@@ -307,11 +307,18 @@ func (l *Lease) execute(ctx context.Context, a store.Archive, accounts store.Acc
 }
 
 func (l *Lease) runRole(ctx context.Context, a store.Archive, accounts store.Accounts, t *researchTools, f ModelFixture, actor, prompt string, shared sharedInput, repairUsed *atomic.Bool) (*Outcome, error) {
-	m, err := fixtureChat(ctx, f, l.spec.Policy, t.definitions)
+	// WithTools in the pinned Eino adapter sorts required fields in place.
+	// ToolInfo's JSON round trip preserves its schema and gives each role
+	// its own definitions while the MCP registry stays immutable.
+	defs, err := json.Marshal(t.definitions)
 	if err != nil {
 		return nil, err
 	}
-	defs, err := json.Marshal(t.definitions)
+	var owned []*schema.ToolInfo
+	if err := json.Unmarshal(defs, &owned); err != nil {
+		return nil, err
+	}
+	m, err := fixtureChat(ctx, f, l.spec.Policy, owned)
 	if err != nil {
 		return nil, err
 	}
