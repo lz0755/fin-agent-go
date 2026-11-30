@@ -165,6 +165,26 @@ func TestResearchMCPNewsTimeAndData(t *testing.T) {
 		bound.scope.News = []tools.NewsBinding{x.binding}
 		mcpCall(t, bound.memory(t, ""), tools.Search, searchArgs(x.binding.Query), nil, x.code)
 	}
+	// Size the exact MCP result, including SDK-added protocol metadata.
+	sizeCase := func(extra int, code string) int {
+		bound := f
+		id := save(query, f.scope.AsOf, []evidence.Article{article("size"+strings.Repeat("a", extra), "", "", "size fixture")})
+		bound.scope.News = []tools.NewsBinding{{Query: query, TimeRange: "day", SnapshotID: id}}
+		r := mcpCall(t, bound.memory(t, ""), tools.Search, searchArgs(query), &got, code)
+		wire, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(wire)
+	}
+	base := sizeCase(0, "")
+	n := (tools.MaxResult - base) / 2 // one ASCII byte occurs in each representation
+	near := sizeCase(n, "")
+	if near > tools.MaxResult || near < tools.MaxResult-1 {
+		t.Fatal("unexpected encoded size", base, near)
+	}
+	sizeCase(n+1, "TOOL_RESULT_TOO_LARGE")
+	t.Logf("complete_mcp_result_bytes=%d next_two_bytes_rejected=true", near)
 	var orders int
 	if err := f.archive.Pool.QueryRow(ctx, "SELECT count(*) FROM order_intents").Scan(&orders); err != nil || orders != 0 {
 		t.Fatal(orders, err)

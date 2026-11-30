@@ -147,7 +147,7 @@ func mcpCall(t *testing.T, cs *mcp.ClientSession, name string, args any, out any
 	}
 	if code != "" {
 		if !got.IsError || got.StructuredContent != nil || len(got.Content) != 1 {
-			t.Fatalf("%s expected %s, got %+v", name, code, got)
+			t.Fatalf("%s expected %s, got isError=%t content_parts=%d", name, code, got.IsError, len(got.Content))
 		}
 		msg, ok := got.Content[0].(*mcp.TextContent)
 		if !ok || msg.Text != code {

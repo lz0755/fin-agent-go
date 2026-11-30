@@ -50,8 +50,9 @@ func NewServer(archive store.Archive, accounts store.Accounts, scope Scope, sock
 	scope.Bars = slices.Clone(scope.Bars)
 	scope.News = slices.Clone(scope.News)
 	s := &sources{scope: scope, archive: archive, accounts: accounts, socket: socket, slots: make(chan struct{}, ConcurrentCalls)}
-	server := mcp.NewServer(&mcp.Implementation{Name: "fin-agent-research", Version: "1"},
-		&mcp.ServerOptions{Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}})
+	impl := &mcp.Implementation{Name: "fin-agent-research", Version: "1"}
+	server := mcp.NewServer(impl, &mcp.ServerOptions{Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}})
+	server.AddReceivingMiddleware(limitToolResult(impl))
 	indicators, err := analysis.ResultSchema()
 	if err != nil {
 		return nil, err
@@ -81,6 +82,37 @@ func NewServer(archive store.Archive, accounts store.Accounts, scope Scope, sock
 		}
 	}
 	return server, nil
+}
+
+// The SDK sets resultType after the tool handler and may subsequently add
+// serverInfo. Include the same identity here and measure the negotiated result.
+func limitToolResult(impl *mcp.Implementation) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			result, err := next(ctx, method, req)
+			tool, ok := result.(*mcp.CallToolResult)
+			if err != nil || !ok || tool == nil {
+				return result, err
+			}
+			if tool.Meta == nil {
+				tool.Meta = mcp.Meta{}
+			}
+			tool.Meta[mcp.MetaKeyServerInfo] = impl
+			wire, err := json.Marshal(tool)
+			if err == nil && len(wire) <= MaxResult {
+				return tool, nil
+			}
+			// Keep the SDK's protocol discriminator when replacing the content.
+			tool.StructuredContent = nil
+			tool.Content = nil
+			if err != nil {
+				tool.SetError(errors.New("INVALID_TOOL_RESULT"))
+			} else {
+				tool.SetError(evidence.ErrTooLarge)
+			}
+			return tool, nil
+		}
+	}
 }
 
 func failure(code string) *mcp.CallToolResult {
@@ -176,14 +208,6 @@ func register[In, Out any](server *mcp.Server, s *sources, name, description str
 		}
 		result := &mcp.CallToolResult{Meta: mcp.Meta{"research_run_id": s.scope.RunID, "as_of": s.scope.AsOf},
 			StructuredContent: json.RawMessage(raw), Content: []mcp.Content{&mcp.TextContent{Text: string(raw)}}}
-		// Count both representations including JSON escaping used on the wire.
-		wire, err := json.Marshal(result)
-		if err != nil {
-			return failure("INVALID_TOOL_RESULT"), nil
-		}
-		if len(wire) > MaxResult {
-			return failure(evidence.ErrTooLarge.Error()), nil
-		}
 		if ctx.Err() != nil {
 			return failure(errorCode(ctx.Err())), nil
 		}
