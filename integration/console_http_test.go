@@ -326,6 +326,21 @@ func TestReplayConsoleLegacyProposalAndFinalRisk(t *testing.T) {
 	a := seedCapacity(t, store.Accounts{Pool: pool, Mode: config.Replay, AccountID: "legacy-" + rand.Text()}, fixture.Account, capacityBalances("900", "1"), at)
 	f := epochFixture{senderFixture: senderForAccount(t, a, "BUY", "0.2", fakebroker.Script{})}
 	legacy := a.create(t, "legacy-pending", etherBuy())
+	oldRules, err := proposal.ReplayRules("ETHUSDT")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range oldRules.Market.Filters {
+		if oldRules.Market.Filters[i].Type == "PRICE_FILTER" {
+			oldRules.Market.Filters[i].Tick = "0.01"
+		}
+	}
+	order := etherBuy()
+	order.LimitPrice = "100.01"
+	old, err := a.book.Create(ctx, a.b, "legacy-price", order, oldRules)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for range 2 {
 		if err = store.Migrate(ctx, pool); err != nil {
 			t.Fatal(err)
@@ -336,6 +351,19 @@ func TestReplayConsoleLegacyProposalAndFinalRisk(t *testing.T) {
 	card, err := op.ConsoleProposal(ctx, a.b, "legacy-pending")
 	if err != nil || card.Preview == nil || card.Preview.Amount != "25.025" || card.PayloadHash != legacy.v.PayloadHash {
 		t.Fatal(card, err)
+	}
+	changed, err := op.ConsoleProposal(ctx, a.b, "legacy-price")
+	if err != nil || changed.PayloadHash != old.PayloadHash || changed.Preview != nil || changed.PreviewIssue != proposal.ErrTerms.Error() {
+		t.Fatal(changed, err)
+	}
+	selection := store.ConsoleAction{Key: "old-terms", Number: 1, Hash: old.PayloadHash}
+	if _, err = op.ConsoleWrite(ctx, a.b, "approve", "legacy-price", 0, selection); !errors.Is(err, proposal.ErrTerms) {
+		t.Fatal(err)
+	}
+	selection.Key = "decline-old-terms"
+	declined, err := op.ConsoleWrite(ctx, a.b, "reject", "legacy-price", 0, selection)
+	if err != nil || declined.State != "REJECTED" {
+		t.Fatal(declined, err)
 	}
 	prior, err := op.ConsoleProposal(ctx, a.b, "send")
 	if err != nil || prior.State != "APPROVED" || prior.Preview != nil {

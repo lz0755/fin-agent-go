@@ -179,9 +179,16 @@ func (r RiskResumer) ConsoleProposal(ctx context.Context, b proposal.Binding, id
 			preview, err = previewProposal(ctx, tx, h.Version, r.nowMillis())
 			if err != nil {
 				var reason risk.Reason
-				if errors.As(err, &reason) || errors.Is(err, evidence.ErrStale) || errors.Is(err, proposal.ErrExpired) {
-					card.PreviewIssue = err.Error()
+				if errors.As(err, &reason) {
+					card.PreviewIssue = reason.Error()
 					return nil
+				}
+				// Keep verified historical terms visible when today's inputs prevent a new precheck.
+				for _, issue := range []error{proposal.ErrTerms, proposal.ErrRules, proposal.ErrExpired, proposal.ErrTime, evidence.ErrStale, evidence.ErrMissing} {
+					if errors.Is(err, issue) {
+						card.PreviewIssue = issue.Error()
+						return nil
+					}
 				}
 			}
 		}
