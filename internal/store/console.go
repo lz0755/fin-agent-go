@@ -28,9 +28,11 @@ type ProposalPreview struct {
 }
 type ProposalCard struct {
 	proposal.Version
-	State        string           `json:"state"`
-	Preview      *ProposalPreview `json:"preview,omitempty"`
-	PreviewIssue string           `json:"preview_issue,omitempty"`
+	ResearchRunID string           `json:"research_run_id,omitempty"`
+	ResearchAsOf  int64            `json:"research_as_of,omitempty"`
+	State         string           `json:"state"`
+	Preview       *ProposalPreview `json:"preview,omitempty"`
+	PreviewIssue  string           `json:"preview_issue,omitempty"`
 }
 type ConsoleProposal struct {
 	proposal.Reference
@@ -169,7 +171,7 @@ func (r RiskResumer) ConsoleProposal(ctx context.Context, b proposal.Binding, id
 		if err != nil {
 			return err
 		}
-		card.Version, card.State = h.Version, h.State
+		card.Version, card.State, card.ResearchRunID = h.Version, h.State, h.ResearchRunID
 		var preview ProposalPreview
 		err = tx.QueryRow(ctx, "SELECT facts FROM replay_proposal_previews WHERE proposal_id=$1 AND version=$2 AND payload_hash=$3", id, h.Version.Payload.Version, h.Version.PayloadHash).Scan(&preview)
 		if errors.Is(err, pgx.ErrNoRows) {

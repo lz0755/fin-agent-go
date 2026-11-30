@@ -1,0 +1,70 @@
+M5-T03 offline verification. Go 1.27.4 / PostgreSQL 17.6 / Eino v0.9.23.
+Source fa268edfeba45a51d3bd6bd1962a898b5b22fb38
+https://github.com/lz0755/fin-agent-go/actions/runs/46442597198
+
+Ubuntu 24.04, complete ordinary regression.
+top_level_pass=51 subtest_pass=254 skipped=0
+console_research_demo_test.go:123: published_demo=2 verified_reports=2 eligible=1 disagreements=1 automatic_proposals=0 order_intents=0
+console_research_test.go:136: {"sse_reconnected":true,"restored_run":"browser-progress","mobile_width":390,"refresh_writes":0}
+console_research_test.go:150: browser_sse_cut=12 native_last_event_id=12 terminal_cursor=16 models=2 tools=2 tokens=200 approvals=0 intents=0 holds=0 receipts=0 external_orders=0
+console_research_test.go:247: {"stale_approval":"PROPOSAL_VERSION_MISMATCH","expired_approval":"PROPOSAL_EXPIRED","version":2,"receipt_intent":1,"resolution":"APPROVED","order_state":"SUBMISSION_UNKNOWN","refresh_writes":0}
+console_research_test.go:295: damaged_research_time_omitted=true committed_card_and_intent_readable=true
+console_research_test.go:296: A03 A04 A24 version=2 live_intents=1 holds=1 outbox=1 active_submits=1 broker_receipts=1 external_orders=1 SUBMISSION_UNKNOWN rejected_intents=0 expired_intents=0 replayed_model_calls=0
+top_level_pass=202 subtest_pass=259 skipped=0
+
+Ubuntu 24.04, targeted research console suite with -race.
+console_research_demo_test.go:123: published_demo=2 verified_reports=2 eligible=1 disagreements=1 automatic_proposals=0 order_intents=0
+console_research_test.go:136: {"sse_reconnected":true,"restored_run":"browser-progress","mobile_width":390,"refresh_writes":0}
+console_research_test.go:150: browser_sse_cut=12 native_last_event_id=12 terminal_cursor=16 models=2 tools=2 tokens=200 approvals=0 intents=0 holds=0 receipts=0 external_orders=0
+console_research_test.go:247: {"stale_approval":"PROPOSAL_VERSION_MISMATCH","expired_approval":"PROPOSAL_EXPIRED","version":2,"receipt_intent":1,"resolution":"APPROVED","order_state":"SUBMISSION_UNKNOWN","refresh_writes":0}
+console_research_test.go:295: damaged_research_time_omitted=true committed_card_and_intent_readable=true
+console_research_test.go:296: A03 A04 A24 version=2 live_intents=1 holds=1 outbox=1 active_submits=1 broker_receipts=1 external_orders=1 SUBMISSION_UNKNOWN rejected_intents=0 expired_intents=0 replayed_model_calls=0
+top_level_pass=3 subtest_pass=0 skipped=0
+
+Local initial browser test (harness waited for a request header through Playwright).
+        page.waitForRequest: Timeout 25000ms exceeded while waiting for event "request"
+--- FAIL: TestReplayConsoleResearchProgress (26.40s)
+
+Local Chromium, ordinary browser tests and a race run with independent cursor and business assertions.
+    console_browser_test.go:146: {"engine":"156.0.8078.79","revised_version":2,"buy_intent":1,"sell_intent":2,"cancel_state":"CONFIRMED","rejected":1,"mobile_width":390}
+        external_page_requests=0 page_errors=0
+    console_browser_test.go:205: {"engine":"156.0.8078.79","blocked_buy":"DAILY_DRAWDOWN_HALT","ready_sells":1,"resumed":true}
+        external_page_requests=0 page_errors=0
+    console_research_test.go:136: {"sse_reconnected":true,"restored_run":"browser-progress","mobile_width":390,"refresh_writes":0}
+        external_page_requests=0 page_errors=0
+    console_research_test.go:150: browser_sse_cut=12 native_last_event_id=12 terminal_cursor=16 models=2 tools=2 tokens=200 approvals=0 intents=0 holds=0 receipts=0 external_orders=0
+top_level_pass=3 subtest_pass=0 skipped=0
+    console_research_test.go:136: {"sse_reconnected":true,"restored_run":"browser-progress","mobile_width":390,"refresh_writes":0}
+        external_page_requests=0 page_errors=0
+    console_research_test.go:150: browser_sse_cut=12 native_last_event_id=12 terminal_cursor=16 models=2 tools=2 tokens=200 approvals=0 intents=0 holds=0 receipts=0 external_orders=0
+top_level_pass=1 subtest_pass=0 skipped=0
+
+Local public demo launcher and operator API. rootless Docker 29.9.2, cgroup v2, driver none.
+docker=29.9.2 cgroup_driver=none cgroup_version=2 memory_limit=false swap_limit=false cpu_quota=false pids_limit=false
+{"eligible": false, "report_status": "PARTIAL", "run_id": "console-approval", "status": "INSUFFICIENT_EVIDENCE", "totals": {"accounted_cost_nusd": 280000, "accounted_tokens": 200, "model_calls": 2, "model_calls_without_usage": 0, "tool_calls": 4}}
+{"eligible": false, "report_status": "PARTIAL", "run_id": "console-disagreement", "status": "INSUFFICIENT_EVIDENCE", "totals": {"accounted_cost_nusd": 560000, "accounted_tokens": 400, "model_calls": 4, "model_calls_without_usage": 0, "tool_calls": 6}}
+proposals 0 intent_count 0 current_nav 56000
+
+Local make check probe-image, full unit race and full integration.
+top_level_pass=51 subtest_pass=254 skipped=0
+A16 frozen reference matches 30 windows
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+top_level_pass=51 subtest_pass=254 skipped=0
+--- FAIL: TestComputeContractA19Isolation (0.28s)
+--- FAIL: TestComputeContractMaximumParquetWindow (0.39s)
+--- FAIL: TestComputeContractA21ZeroExit (0.30s)
+--- FAIL: TestComputeLifecycleA17TimeoutAndCancel (0.03s)
+--- FAIL: TestComputeLifecycleA17Quarantine (0.03s)
+--- FAIL: TestComputeLifecycleA20WorkerRestart (0.03s)
+--- FAIL: TestComputeLifecycleA20TrustedTimeout (0.02s)
+--- FAIL: TestComputeResourceA18 (0.03s)
+--- FAIL: TestReplayConsoleResearchPublishedDemo (9.30s)
+--- FAIL: TestReplayConsoleResearchFixedApproval (0.44s)
+--- FAIL: TestDualAgentFixedResearch (1.34s)
+--- FAIL: TestResearchApprovalFixedRecovery (0.40s)
+--- FAIL: TestResearchApprovalFixedExpiry (0.38s)
+--- FAIL: TestResearchApprovalFixedLifecycle (0.36s)
+--- FAIL: TestSingleAgentFixedFacts (0.53s)
+--- FAIL: TestResearchMCPFixedCalculation (0.26s)
+--- FAIL: TestResearchReportFixedBaseline (0.29s)
+top_level_pass=185 subtest_pass=237 skipped=0

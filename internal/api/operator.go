@@ -70,6 +70,9 @@ func (s Server) OperatorHandler(readToken, operatorToken string, operator store.
 	if operator.Accounts.Mode != config.Replay || !config.ValidIdentifier(operator.Owner) || !config.ValidIdentifier(operator.Accounts.AccountID) || !filepath.IsAbs(operator.RuntimeDir) || operator.Reader == nil {
 		return nil, evidence.ErrScope
 	}
+	if s.Accounts.AccountID != operator.Accounts.AccountID || s.Accounts.Mode != config.Replay || s.Archive.Mode != config.Replay || s.Accounts.Pool != operator.Accounts.Pool || s.Archive.Pool != s.Accounts.Pool {
+		return nil, evidence.ErrScope
+	}
 	operator.ResearchCheck = record.ProposalResearchCheck(s.Archive)
 	app := &operatorWeb{operator: operator, secret: sha256.Sum256([]byte(operatorToken)), sessions: make(map[[32]byte]operatorSession)}
 	mux := http.NewServeMux()
@@ -85,9 +88,14 @@ func (s Server) OperatorHandler(readToken, operatorToken string, operator store.
 		operatorReply(w, v, err)
 	})
 	mux.HandleFunc("GET /api/proposals/{id}", func(w http.ResponseWriter, r *http.Request) {
-		v, err := app.operator.ConsoleProposal(r.Context(), sessionFor(r).Binding, r.PathValue("id"))
+		b := sessionFor(r).Binding
+		v, err := app.operator.ConsoleProposal(r.Context(), b, r.PathValue("id"))
+		if err == nil && v.ResearchRunID != "" {
+			v.ResearchAsOf = s.researchReader().ConsoleAsOf(r.Context(), b.Epoch, v.ResearchRunID)
+		}
 		operatorReply(w, v, err)
 	})
+	s.operatorResearch(mux, app)
 	mux.HandleFunc("POST /api/operator/research-runs/{id}/proposal", func(w http.ResponseWriter, r *http.Request) { s.researchAction(w, r, true) })
 	mux.HandleFunc("POST /api/proposals/{id}/research-resume", func(w http.ResponseWriter, r *http.Request) { s.researchAction(w, r, false) })
 	mux.HandleFunc("GET /api/operator/research-runs/{id}/proposal", func(w http.ResponseWriter, r *http.Request) {
@@ -157,7 +165,9 @@ func (s Server) OperatorHandler(readToken, operatorToken string, operator store.
 			respond(w, 403, map[string]string{"error": "LOOPBACK_REQUIRED"})
 			return
 		}
-		if r.URL.RawQuery != "" || strings.Contains(r.URL.EscapedPath(), "%") {
+		_, pattern := mux.Handler(r)
+		stream := pattern == operatorResearchEvents
+		if (!stream && r.URL.RawQuery != "") || strings.Contains(r.URL.EscapedPath(), "%") {
 			problem(w, evidence.ErrInvalid)
 			return
 		}
@@ -165,7 +175,11 @@ func (s Server) OperatorHandler(readToken, operatorToken string, operator store.
 			serveConsole(w, r)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		timeout := 5 * time.Second
+		if stream {
+			timeout = 130 * time.Second
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		guarded.ServeHTTP(w, r.WithContext(ctx))
 	}), nil

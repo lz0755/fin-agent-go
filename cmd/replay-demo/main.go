@@ -32,8 +32,8 @@ func quotes(at int64) []evidence.Quote {
 }
 
 func run(ctx context.Context, args []string) error {
-	if len(args) != 3 || !filepath.IsAbs(args[1]) || !filepath.IsAbs(args[2]) {
-		return errors.New("usage: replay-demo CONFIG ABSOLUTE_SOCKET RUNTIME_DIR")
+	if (len(args) != 3 && (len(args) != 4 || args[3] != "--research")) || !filepath.IsAbs(args[1]) || !filepath.IsAbs(args[2]) {
+		return errors.New("usage: replay-demo CONFIG ABSOLUTE_SOCKET RUNTIME_DIR [--research]")
 	}
 	c, err := config.Load(args[0])
 	if err != nil {
@@ -75,7 +75,33 @@ func run(ctx context.Context, args []string) error {
 	accounts := store.Accounts{Pool: db, Mode: c.Mode, AccountID: c.AccountID}
 	at := time.Now().UnixMilli()
 	balances := []ledger.Balance{{Asset: "USDT", Free: "900", Locked: "0"}, {Asset: "BTC", Free: "1", Locked: "0"}}
-	initial := ledger.Snapshot{Schema: "account/v1", Venue: c.Mode.Venue(), ObservedAt: at, Balances: balances, OpenOrders: []ledger.Order{}, Quotes: quotes(at)}
+	archive := store.Archive{Pool: db, Mode: c.Mode, Dir: c.SnapshotDir}
+	prices := quotes(at)
+	if len(args) == 4 {
+		raw, err := os.ReadFile("evals/fixtures/replay-v1.json")
+		if err != nil {
+			return err
+		}
+		var historical store.Fixture
+		if err = config.Decode(raw, &historical); err != nil {
+			return err
+		}
+		if _, err = archive.Import(ctx, accounts, historical); err != nil {
+			return err
+		}
+		// The independent venue starts with a fresh portfolio. Historical
+		// positions and open orders belong solely to the research snapshot.
+		balances = []ledger.Balance{{Asset: "USDT", Free: "50000", Locked: "0"}, {Asset: "BTC", Free: "0.1", Locked: "0"}}
+		prices = historical.Account.Quotes
+	}
+	refreshAt := func(at int64) []evidence.Quote {
+		for i := range prices {
+			prices[i].SourceTime = at
+			prices[i].ReceivedAt = at
+		}
+		return prices
+	}
+	initial := ledger.Snapshot{Schema: "account/v1", Venue: c.Mode.Venue(), ObservedAt: at, Balances: balances, OpenOrders: []ledger.Order{}, Quotes: refreshAt(at)}
 	if err = accounts.Record(ctx, initial, at, false); err != nil {
 		return err
 	}
@@ -107,7 +133,6 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer worker.Close()
-	archive := store.Archive{Pool: db, Mode: c.Mode, Dir: c.SnapshotDir}
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
@@ -119,7 +144,7 @@ func run(ctx context.Context, args []string) error {
 		case <-ticker.C:
 		}
 		at = time.Now().UnixMilli()
-		if err = archive.SaveQuotes(ctx, quotes(at), at); err != nil {
+		if err = archive.SaveQuotes(ctx, refreshAt(at), at); err != nil {
 			return err
 		}
 		if _, err = accounts.ObserveReplay(ctx, client); err != nil {

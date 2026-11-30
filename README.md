@@ -11,6 +11,8 @@ make demo-console
 
 在本机打开 `http://127.0.0.1:8080/console/`，用终端提示的私有文件中的令牌登录。演示初始净值为 1,000 USDT，关闭时回收临时账户和数据库。要自动复现浏览器操作，可运行 `make web-check`。[操作手册](docs/operator-console.md) · [离线验收](docs/verification/M2-T06d.md)
 
+使用 `make demo-research-console` 可以打开带两份冻结研究的同一操作台。在「研究工作台」查看情报与反方进度、分歧、新闻来源和指标，或从符合条件的研究生成确认卡。刷新后可沿原编号查询研究、审批与订单状态。[研究工作台运行手册](docs/research-console.md)
+
 ## 调用只读研究工具
 
 `bin/fin-agent serve-research-mcp` 提供已收盘 K 线、报价、归档新闻、账户快照和固定指标五个 MCP 工具。研究截止时间、账户和可用快照由服务端绑定。运行 `make test-research-tools` 可通过官方客户端复现历史读取、权限和计算结果。仓库附带可直接用于 24 根 BTCUSDT 回放夹具的绑定文件。[启动示例与工具参数](docs/research-tools.md)
