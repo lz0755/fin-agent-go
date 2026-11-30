@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/research"
@@ -34,6 +35,11 @@ type modelEvidence struct {
 }
 
 type armResult struct {
+	AcceptedAt     time.Time `json:"accepted_at"`
+	FinishedAt     time.Time `json:"finished_at"`
+	ComputeJob     string    `json:"indicator_job_id"`
+	ComputeAttempt string    `json:"indicator_run_id"`
+
 	ID           string               `json:"id"`
 	Event        string               `json:"event"`
 	Split        string               `json:"split"`

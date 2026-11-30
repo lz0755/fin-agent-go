@@ -25,7 +25,7 @@ func TestComputeResourceA18(t *testing.T) {
 	p := launchCompute(t, dsn, cfg, dir, installedFixture(t, "resource-fixture"))
 	socket := filepath.Join(dir, "executor.sock")
 	goodID := archivedWindow(t, a, fx, 24)
-	healthy := func(t *testing.T, job string) compute.JobStatus {
+	healthy := func(t *testing.T, job, label string) compute.JobStatus {
 		t.Helper()
 		cmd := recoveryCommand(t.Context(), dsn, cfg, "compute-indicators", socket, job, goodID)
 		cmd.Env = []string{"PATH=/no-docker-cli", "FIN_DATABASE_URL=" + dsn}
@@ -39,7 +39,7 @@ func TestComputeResourceA18(t *testing.T) {
 			j.ExitCode == nil || *j.ExitCode != 0 || j.OOMKilled == nil || *j.OOMKilled || j.StdoutBytes == nil || *j.StdoutBytes <= 0 {
 			t.Fatal("healthy receipt", j, x)
 		}
-		assertRemoved(t, dir, j)
+		recordPerformanceJob(t, dir, label, j)
 		return j
 	}
 	const job = "resource-series"
@@ -67,7 +67,7 @@ func TestComputeResourceA18(t *testing.T) {
 				if got := actualContainer(t, running.RunID, true); got == "" {
 					t.Fatal("memory job did not start")
 				}
-				peer = healthy(t, "healthy-peer")
+				peer = healthy(t, "healthy-peer", "a18/cgroup-memory/peer")
 			}
 			var failure *computeclient.Failure
 			if err := <-fail; !errors.As(err, &failure) || failure.HTTPStatus != 422 || failure.Code != tc.code || len(failure.RunID) != 32 {
@@ -84,7 +84,7 @@ func TestComputeResourceA18(t *testing.T) {
 				*j.StdoutBytes > analysis.MaxResultBytes || *j.StderrBytes > compute.MaxStderrBytes || j.OutputLimitStream != tc.stream {
 				t.Fatal("fault receipt", j)
 			}
-			assertRemoved(t, dir, j)
+			recordPerformanceJob(t, dir, "a18/"+tc.name+"/fault", j)
 			oom := tc.code == compute.ErrMemory.Error()
 			if *j.OOMKilled != oom || (oom || tc.rows == 19) && *j.ExitCode != 137 ||
 				tc.rows == 20 && (*j.ExitCode != 0 || *j.StdoutBytes == 0) ||
@@ -99,7 +99,7 @@ func TestComputeResourceA18(t *testing.T) {
 			if oom && (sampled <= 0 || peer.FinishedAt == nil || !peer.FinishedAt.Before(*j.FinishedAt) || peer.CreatedAt.Before(*j.StartedAt)) {
 				t.Fatal("concurrent healthy job or memory sample missing", j, peer)
 			}
-			later := healthy(t, job)
+			later := healthy(t, job, "a18/"+tc.name+"/next")
 			old, status := jobStatus(t, p.client, "GET", statusURL(job, failure.RunID))
 			if status != 200 || old.RunID != j.RunID || old.Error != tc.code || later.RunID == old.RunID {
 				t.Fatal("attempt history", old, later)

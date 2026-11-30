@@ -35,7 +35,7 @@ func TestComputeLifecycleA17TimeoutAndCancel(t *testing.T) {
 	}
 	wantReply(t, reply, 408, compute.ErrDeadline.Error())
 	done := awaitJob(t, p.client, timed.JobID, started.RunID, "TIMED_OUT", "CLEAN")
-	assertRemoved(t, dir, done)
+	recordPerformanceJob(t, dir, "a17/timeout", done)
 	if !done.KillSent || !done.ExitObserved || done.Error != compute.ErrDeadline.Error() || done.Indicators != nil {
 		t.Fatal(done)
 	}
@@ -62,7 +62,7 @@ func TestComputeLifecycleA17TimeoutAndCancel(t *testing.T) {
 	explicitCancel(t, p.client, q)
 	wantReply(t, qReply, 408, compute.ErrCancelled.Error())
 	q = awaitJob(t, p.client, q.JobID, q.RunID, "CANCELLED", "CLEAN")
-	assertRemoved(t, dir, q)
+	recordPerformanceJob(t, dir, "a17/queued_cancel", q)
 	if q.StartedAt != nil || q.KillSent || !q.CancelRequested {
 		t.Fatal(q)
 	}
@@ -78,12 +78,12 @@ func TestComputeLifecycleA17TimeoutAndCancel(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("disconnect failed")
 	}
-	for _, x := range []compute.JobStatus{one, two} {
+	for index, x := range []compute.JobStatus{one, two} {
 		j := awaitJob(t, p.client, x.JobID, x.RunID, "CANCELLED", "CLEAN")
 		if !j.KillSent || !j.ExitObserved || j.Indicators != nil {
 			t.Fatal(j)
 		}
-		assertRemoved(t, dir, j)
+		recordPerformanceJob(t, dir, []string{"a17/running_cancel", "a17/disconnect"}[index], j)
 	}
 	shutdown := computeRequest(slow)
 	departing := requestJob(p.client, t.Context(), shutdown)
@@ -92,7 +92,7 @@ func TestComputeLifecycleA17TimeoutAndCancel(t *testing.T) {
 	wantReply(t, departing, 408, compute.ErrCancelled.Error())
 	p = launchCompute(t, dsn, cfg, dir, bin)
 	last = awaitJob(t, p.client, last.JobID, last.RunID, "CANCELLED", "CLEAN")
-	assertRemoved(t, dir, last)
+	recordPerformanceJob(t, dir, "a17/shutdown", last)
 	if !last.KillSent || !last.ExitObserved {
 		t.Fatal(last)
 	}
@@ -102,6 +102,7 @@ func TestComputeLifecycleA17TimeoutAndCancel(t *testing.T) {
 	if j.Indicators == nil || j.Indicators.DatasetID != fast {
 		t.Fatal(j)
 	}
+	recordPerformanceJob(t, dir, "a17/healthy", j)
 	t.Log("timeout_running=true explicit_cancel_running=true disconnect_running=true queue_cancel_before_start=true graceful_shutdown=true kill_wait_remove_confirmed=4 stale_cancel_changed_new_attempt=false remaining_containers=0 remaining_input_dirs=0 next_job=SUCCEEDED")
 }
 
@@ -123,6 +124,7 @@ func TestComputeLifecycleA17Quarantine(t *testing.T) {
 	if !bad.ContainerAbsent || !bad.ExitObserved || bad.Indicators != nil || bad.CleanupFailures < 1 || bad.LastCleanupError != "UNEXPECTED_INPUT_ENTRY" {
 		t.Fatal(bad)
 	}
+	recordPerformanceJob(t, dir, "a17/quarantined", bad)
 	res, err := p.client.Get("http://compute/v1/quarantine")
 	if err != nil {
 		t.Fatal(err)
@@ -142,12 +144,14 @@ func TestComputeLifecycleA17Quarantine(t *testing.T) {
 	if fixed.CleanupAttempts <= bad.CleanupAttempts || fixed.CleanupFailures < 1 || fixed.LastCleanupError != bad.LastCleanupError || fixed.Indicators == nil {
 		t.Fatal(fixed)
 	}
-	assertRemoved(t, dir, fixed)
+	recordPerformanceJob(t, dir, "a17/remediated", fixed)
 	// The reaper finishes its pass before restoring admission.
 	for i := 0; ; i++ {
 		good = computeRequest(good.DatasetID)
 		x := <-requestJob(p.client, t.Context(), good)
 		if x.status == 200 {
+			j := awaitJob(t, p.client, good.JobID, "", "SUCCEEDED", "CLEAN")
+			recordPerformanceJob(t, dir, "a17/after_quarantine", j)
 			break
 		}
 		if i >= 20 || x.status != 503 || !strings.Contains(string(x.body), compute.ErrQuarantine.Error()) {
