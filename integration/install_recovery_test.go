@@ -185,9 +185,23 @@ func TestInstalledUpgradeAndSameVersionRestore(t *testing.T) {
 	var onSource, onTarget store.AccountState
 	cliJSON(t, cmd("account"), &onSource, "")
 	cliJSON(t, recoveryCommand(t.Context(), targetDSN, targetCfg, "account"), &onTarget, "")
-	if !reflect.DeepEqual(original, onSource) || !reflect.DeepEqual(original, onTarget) ||
-		!bytes.Equal(payload, interruptedPayload(t, target, interrupted.Checkpoint)) {
-		t.Fatal("account or interrupted checkpoint changed across upgrade or restore")
+	if !reflect.DeepEqual(original, onSource) {
+		t.Fatalf("source account changed during upgrade: original=%+v current=%+v", original, onSource)
+	}
+	// Sealing the restored ledger advances its risk-view version once, even with no orders.
+	wantTarget := original
+	wantTarget.Version++
+	if !reflect.DeepEqual(wantTarget, onTarget) {
+		t.Fatalf("restored account: want=%+v got=%+v", wantTarget, onTarget)
+	}
+	var retry store.AccountState
+	cliJSON(t, recoveryCommand(t.Context(), targetDSN, targetCfg, "restore-replay", bundle, runtimeDir), nil, "")
+	cliJSON(t, recoveryCommand(t.Context(), targetDSN, targetCfg, "account"), &retry, "")
+	if !reflect.DeepEqual(onTarget, retry) {
+		t.Fatal("repeating restore changed the account", retry)
+	}
+	if !bytes.Equal(payload, interruptedPayload(t, target, interrupted.Checkpoint)) {
+		t.Fatal("restored checkpoint differs from original bytes")
 	}
 	var resumed research.ProbeResult
 	installedCLI(t, current, sourceDSN, "capability", &resumed, "resume", interrupted.Checkpoint, interrupted.Interrupt)
@@ -198,7 +212,8 @@ func TestInstalledUpgradeAndSameVersionRestore(t *testing.T) {
 	requireNoTradeAuthority(t, target)
 	receipt, err := json.Marshal(map[string]any{
 		"previous_migrations": len(before), "current_migrations": len(after), "added_migration": after[24],
-		"epoch": original.Epoch, "nav_usdt": onTarget.Valuation.NAV, "snapshots": refs, "bundle_sha256": status.Bundle,
+		"epoch": original.Epoch, "source_portfolio_version": onSource.Version, "restored_portfolio_version": onTarget.Version,
+		"retry_portfolio_version": retry.Version, "nav_usdt": onTarget.Valuation.NAV, "snapshots": refs, "bundle_sha256": status.Bundle,
 		"dump_sha256": manifest.DumpSHA256, "checkpoint_sha256": evidence.Hash(payload), "source_resume": resumed.Status,
 		"restored_phase": status.Phase, "deployment_marker": status.Marker, "database_fenced": status.DatabaseFenced,
 	})
