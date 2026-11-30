@@ -104,9 +104,14 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, signed bool
 
 type Filter struct {
 	Type        string `json:"filterType"`
+	MinPrice    string `json:"minPrice,omitempty"`
+	MaxPrice    string `json:"maxPrice,omitempty"`
 	Tick        string `json:"tickSize,omitempty"`
+	MinQty      string `json:"minQty,omitempty"`
+	MaxQty      string `json:"maxQty,omitempty"`
 	Step        string `json:"stepSize,omitempty"`
 	MinNotional string `json:"minNotional,omitempty"`
+	MaxNotional string `json:"maxNotional,omitempty"`
 }
 type Market struct {
 	Symbol     string   `json:"symbol"`
@@ -118,6 +123,11 @@ type Market struct {
 	Filters    []Filter `json:"filters"`
 }
 
+func (m Market) SupportsSpotLimit() bool {
+	return evidence.Symbol(m.Symbol) && m.Base+"USDT" == m.Symbol && m.Quote == "USDT" &&
+		m.Spot && m.Status == "TRADING" && slices.Contains(m.OrderTypes, "LIMIT")
+}
+
 func (c *Client) Markets(ctx context.Context) ([]Market, error) {
 	var info struct{ Symbols []Market }
 	if err := c.get(ctx, "/api/v3/exchangeInfo", url.Values{"symbols": {`["BTCUSDT","ETHUSDT"]`}}, false, &info); err != nil {
@@ -126,7 +136,7 @@ func (c *Client) Markets(ctx context.Context) ([]Market, error) {
 	valid := make([]Market, 0, 2)
 	seen := map[string]bool{}
 	for _, m := range info.Symbols {
-		if !evidence.Symbol(m.Symbol) || m.Base+"USDT" != m.Symbol || m.Quote != "USDT" || !m.Spot || m.Status != "TRADING" || !slices.Contains(m.OrderTypes, "LIMIT") {
+		if !m.SupportsSpotLimit() {
 			continue
 		}
 		if seen[m.Symbol] {

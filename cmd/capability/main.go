@@ -4,13 +4,21 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/lz0755/fin-agent-go/internal/research"
-	"github.com/lz0755/fin-agent-go/internal/store"
 	"os"
 	"time"
+
+	"github.com/lz0755/fin-agent-go/internal/research"
+	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
 func run() error {
+	args := os.Args[1:]
+	if len(args) > 0 && args[0] == "preview-proposal" {
+		if len(args) != 2 {
+			return fmt.Errorf("usage: capability preview-proposal FIXTURE.json")
+		}
+		return previewProposal(args[1], os.Stdout)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	pool, err := store.Open(ctx, os.Getenv("FIN_DATABASE_URL"), true)
@@ -18,7 +26,7 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
-	r, err := research.RunProbe(ctx, research.Checkpoints{Pool: pool}, os.Args[1:])
+	r, err := research.RunProbe(ctx, research.Checkpoints{Pool: pool}, args)
 	if err != nil {
 		return err
 	}

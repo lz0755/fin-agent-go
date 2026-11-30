@@ -30,7 +30,10 @@ func (m Mode) Venue() string {
 	}
 }
 
-var accountID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`)
+var identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`)
+
+// ValidIdentifier reports whether s is a bounded server-side account, owner or proposal ID.
+func ValidIdentifier(s string) bool { return identifier.MatchString(s) }
 
 type Config struct {
 	Mode        Mode   `json:"mode"`
@@ -55,7 +58,7 @@ func Load(path string) (Config, error) {
 	if err != nil || ipErr != nil || !ip.IsLoopback() || portErr != nil || p == 0 {
 		return c, errors.New("listen must be a loopback IP and a nonzero port")
 	}
-	if c.Mode.Venue() == "" || !accountID.MatchString(c.AccountID) || c.SnapshotDir == "" {
+	if c.Mode.Venue() == "" || !ValidIdentifier(c.AccountID) || c.SnapshotDir == "" {
 		return c, errors.New("invalid mode, account_id or snapshot_dir")
 	}
 	return c, nil

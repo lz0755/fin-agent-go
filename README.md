@@ -1,6 +1,6 @@
 # fin-agent-go
 
-单用户 Go 投研与现货模拟盘系统。当前分支提供 M0 框架能力样例、M1 只读数据底座以及 M2-T01 的离线交易所夹具。导入一份离线夹具即可查看行情、新闻证据、余额、开放订单和 UTC 日初基线。阶段验收与外部联调状态见 [里程碑](docs/milestones.md)。
+单用户 Go 投研与现货模拟盘系统。当前分支可离线查看行情、新闻证据、余额、开放订单和 UTC 日初基线，也可预览固定人工提案、复现模拟交易所故障。阶段验收与外部联调状态见[里程碑](docs/milestones.md)。
 
 ## 从干净环境运行验收
 
@@ -14,6 +14,14 @@ make check test-offline probe-image
 `prepare` 下载锁定的 Go 模块、PostgreSQL 镜像和按哈希校验的 Python wheels，再构建本机指标镜像。第二条命令编译两个程序，运行测试与 vet，在禁网 PostgreSQL 容器中验证事务，并在新进程恢复研究和账户。独立的十进制估值断言、指标金标准和测试数量会显示在终端。离线验收自行创建和回收临时数据库，日常开发数据库不参与。
 
 `make test-offline` 还会建立独立的模拟交易所账本，运行受理后断连、进程终止、延迟查单、部分成交和已成交 ID 再用的样例。[Broker 契约](docs/broker-contract.md)
+
+## 预览订单提案
+
+```sh
+make probe-proposal
+```
+
+该命令只读取仓库内的固定输入。样例把 BTC 买入限价规范为 60123.05 USDT，首版数量为 0.00425 BTC。把名义预算改为 345.707537499999999999 USDT 后，第二版数量为 0.0055 BTC，对应限价名义金额为 330.676775 USDT。命令会打印两版各自的到期时间与完整哈希。准备好 Go 依赖即可运行，无需数据库或账户凭证。[提案契约与冻结样例](docs/proposal-contract.md)
 
 ## 查看第一份回放
 
@@ -52,7 +60,7 @@ docker compose -f deploy/compose.yaml stop
 | 路径 | 用途 |
 | --- | --- |
 | `cmd/fin-agent` | 迁移、离线导入、只读服务与显式采集 |
-| `cmd/capability` | Eino Graph 与 ADK 的研究中断和恢复样例 |
+| `cmd/capability`、`internal/proposal` | Eino 研究恢复样例、固定提案的规范化与版本复核 |
 | `internal/evidence`、`internal/store`、`internal/ledger` | 时点与十进制校验、文件归档、PostgreSQL 索引和账户估值 |
 | `internal/broker`、`internal/testutil/fakebroker` | Testnet 只读协议、订单接口及离线故障夹具；夹具仅在测试中启动 |
 | `integration`、`scripts`、`evals/fixtures` | PostgreSQL 断言、真实进程探针、可分发夹具 |
