@@ -21,6 +21,7 @@ import (
 
 	"github.com/lz0755/fin-agent-go/internal/analysis"
 	"github.com/lz0755/fin-agent-go/internal/compute"
+	"github.com/lz0755/fin-agent-go/internal/computeclient"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
 	"github.com/lz0755/fin-agent-go/internal/store"
 	"github.com/moby/moby/api/types/container"
@@ -56,9 +57,6 @@ func computeRequest(id string) compute.Request {
 	return compute.Request{JobID: "j-" + strings.ToLower(rand.Text()), DatasetID: id, ToolID: compute.ToolID,
 		Parameters: map[string]json.RawMessage{}, Deadline: time.Now().Add(time.Minute).UTC()}
 }
-func computeWorker(t *testing.T, dsn, cfg string) *http.Client {
-	return launchCompute(t, dsn, cfg, computeRuntime(t), "../bin/compute-executor").client
-}
 func postCompute(t *testing.T, c *http.Client, raw []byte, code int, reason string) []byte {
 	t.Helper()
 	r, err := c.Post("http://compute/v1/jobs", "application/json", bytes.NewReader(raw))
@@ -90,7 +88,8 @@ func TestComputeContractWorker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := computeWorker(t, dsn, cfg)
+	dir := computeRuntime(t)
+	c := launchCompute(t, dsn, cfg, dir, "../bin/compute-executor").client
 	req := computeRequest(m.ID)
 	raw, err := json.Marshal(req)
 	if err != nil {
@@ -116,6 +115,7 @@ func TestComputeContractWorker(t *testing.T) {
 	err = probe.CheckLimits(t.Context())
 	if errors.Is(err, compute.ErrLimits) {
 		postCompute(t, c, raw, 503, compute.ErrLimits.Error())
+		cliJSON(t, recoveryCommand(t.Context(), dsn, cfg, "compute-indicators", filepath.Join(dir, "executor.sock"), req.JobID, m.ID), nil, "JOB_ISOLATION_UNAVAILABLE run_id=")
 		t.Log("worker_socket_mode=0600 unavailable_cgroups_or_seccomp=503 numerical_success=false")
 		return
 	}
@@ -137,7 +137,14 @@ func TestComputeContractWorker(t *testing.T) {
 	if err = json.Unmarshal(postCompute(t, c, repeat, 200, ""), &second); err != nil || second.Indicators.InputHash != got.InputHash {
 		t.Fatal(second, err)
 	}
-	t.Logf("production_socket=0600 archive=%s parquet_sha256=%s repeat_same=true rows=%d RSI=100 middle=59990.5", m.ID, got.InputHash, got.Window.Rows)
+	cmd := recoveryCommand(t.Context(), dsn, cfg, "compute-indicators", filepath.Join(dir, "executor.sock"), req.JobID, m.ID)
+	cmd.Env = []string{"PATH=/no-docker-cli", "FIN_DATABASE_URL=" + dsn}
+	var cli computeclient.Result
+	cliJSON(t, cmd, &cli, "")
+	if cli.JobID != req.JobID || len(cli.RunID) != 32 || cli.Indicators.InputHash != got.InputHash || cli.Indicators.Window != got.Window {
+		t.Fatal("production CLI did not bind to this archived window", cli)
+	}
+	t.Logf("production_cli=verified production_socket=0600 archive=%s parquet_sha256=%s repeat_same=true rows=%d RSI=100 middle=59990.5", m.ID, got.InputHash, got.Window.Rows)
 }
 
 func dockerContract(t *testing.T, args ...string) []byte {

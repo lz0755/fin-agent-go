@@ -192,6 +192,7 @@ func (e *Engine) run(ctx context.Context, job string, in inputFile, a *attempt) 
 		return nil, err
 	}
 	if a != nil {
+		a.exitCode = &code
 		// A signal status alone cannot distinguish an OOM from another exit.
 		info, err := e.docker.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
 		if err != nil {
@@ -200,6 +201,7 @@ func (e *Engine) run(ctx context.Context, job string, in inputFile, a *attempt) 
 		if info.Container.State == nil {
 			return nil, errors.New("container exit state unavailable")
 		}
+		a.oomKilled = &info.Container.State.OOMKilled
 		if info.Container.State.OOMKilled {
 			return nil, ErrMemory
 		}

@@ -70,7 +70,7 @@ func TestComputeResourceA18(t *testing.T) {
 				peer = healthy(t, "healthy-peer")
 			}
 			var failure *computeclient.Failure
-			if err := <-fail; !errors.As(err, &failure) || failure.Code != tc.code || len(failure.RunID) != 32 {
+			if err := <-fail; !errors.As(err, &failure) || failure.HTTPStatus != 422 || failure.Code != tc.code || len(failure.RunID) != 32 {
 				t.Fatal("job error/attempt", err)
 			}
 			j, status := jobStatus(t, p.client, "GET", statusURL(job, failure.RunID))
@@ -133,7 +133,7 @@ func TestComputeResourceUpgradeAndEarlyFailure(t *testing.T) {
 	socket := filepath.Join(dir, "executor.sock")
 	_, err = computeclient.Calculate(ctx, socket, a, "missing-snapshot", strings.Repeat("f", 64))
 	var failure *computeclient.Failure
-	if !errors.As(err, &failure) || failure.Code != evidence.ErrMissing.Error() || failure.RunID == "" {
+	if !errors.As(err, &failure) || failure.HTTPStatus != 404 || failure.Code != evidence.ErrMissing.Error() || failure.RunID == "" {
 		t.Fatal(err)
 	}
 	missing, code := jobStatus(t, p.client, "GET", statusURL("missing-snapshot", failure.RunID))

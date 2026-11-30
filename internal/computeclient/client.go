@@ -30,8 +30,9 @@ type Result struct {
 var runPattern = regexp.MustCompile("^[0-9a-f]{32}$")
 
 type Failure struct {
-	Code  string
-	RunID string
+	Code       string
+	RunID      string
+	HTTPStatus int
 }
 
 func (f *Failure) Error() string {
@@ -79,7 +80,7 @@ func readReply(ctx context.Context, client *http.Client, method, path string, bo
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil || int64(len(raw)) > limit || !jsontext.Value(raw).IsValid() {
-		return nil, run, &Failure{"INVALID_COMPUTE_RECEIPT", run}
+		return nil, run, &Failure{Code: "INVALID_COMPUTE_RECEIPT", RunID: run}
 	}
 	if resp.StatusCode != http.StatusOK {
 		var f struct {
@@ -91,10 +92,10 @@ func readReply(ctx context.Context, client *http.Client, method, path string, bo
 				"SNAPSHOT_MISSING", "SNAPSHOT_CORRUPT", "SCOPE_MISMATCH", "INVALID_DATA", "JOB_PROCESS_FAILED", "JOB_OUTPUT_LIMIT",
 				"JOB_MEMORY_LIMIT", "INVALID_CONTAINER_STREAM", "INVALID_INDICATOR_RESULT", "JOB_ISOLATION_UNAVAILABLE",
 				"JOB_CLEANUP_FAILED", "JOB_RECOVERY_PENDING", "COMPUTE_UNAVAILABLE":
-				return nil, run, &Failure{f.Code, run}
+				return nil, run, &Failure{Code: f.Code, RunID: run, HTTPStatus: resp.StatusCode}
 			}
 		}
-		return nil, run, &Failure{"INVALID_COMPUTE_RECEIPT", run}
+		return nil, run, &Failure{Code: "INVALID_COMPUTE_RECEIPT", RunID: run}
 	}
 	return raw, run, nil
 }
@@ -126,7 +127,7 @@ func Calculate(parent context.Context, socket string, archive store.Archive, job
 	if err != nil {
 		return Result{}, err
 	}
-	invalid := &Failure{"INVALID_COMPUTE_RECEIPT", run}
+	invalid := &Failure{Code: "INVALID_COMPUTE_RECEIPT", RunID: run}
 	var post success
 	if run == "" || jsonv2.Unmarshal(raw, &post, jsonv2.RejectUnknownMembers(true)) != nil || post.JobID != job {
 		return Result{}, invalid
@@ -147,7 +148,7 @@ func Calculate(parent context.Context, socket string, archive store.Archive, job
 	}
 	_, snapshot, err := archive.Read(ctx, "dataset", dataset)
 	if err != nil {
-		return Result{}, errors.Join(err, &Failure{"COMPUTE_ARCHIVE_UNAVAILABLE", run})
+		return Result{}, errors.Join(err, &Failure{Code: "COMPUTE_ARCHIVE_UNAVAILABLE", RunID: run})
 	}
 	var d evidence.Dataset
 	if jsonv2.Unmarshal(snapshot, &d, jsonv2.RejectUnknownMembers(true)) != nil || len(d.Bars) != audit.InputRows {

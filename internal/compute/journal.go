@@ -104,6 +104,8 @@ type attempt struct {
 	planned     bool
 	output      *outputCounts
 	memory      memoryObservation
+	exitCode    *int64
+	oomKilled   *bool
 }
 
 func newRunID() string {
@@ -155,9 +157,10 @@ func (a *attempt) finish(state, code string, value *analysis.Indicators) (string
         state=CASE WHEN cancel_requested THEN 'CANCELLED' ELSE $3 END,
         error_code=CASE WHEN cancel_requested THEN 'JOB_CANCELLED' ELSE $4 END,
         result=CASE WHEN cancel_requested THEN NULL ELSE $5::jsonb END,finished_at=clock_timestamp(),
-        stdout_bytes=$6,stderr_bytes=$7,output_limit_stream=nullif($8,''),memory_peak_bytes=$9,memory_sample_max_bytes=$10
+        stdout_bytes=$6,stderr_bytes=$7,output_limit_stream=nullif($8,''),memory_peak_bytes=$9,memory_sample_max_bytes=$10,
+        exit_code=$11,oom_killed=$12
         WHERE worker_id=$1 AND run_id=$2 AND finished_at IS NULL RETURNING state`,
-		a.service.owner, a.run, state, code, result, stdout, stderr, limit, a.memory.peak, a.memory.sampleMax).Scan(&actual)
+		a.service.owner, a.run, state, code, result, stdout, stderr, limit, a.memory.peak, a.memory.sampleMax, a.exitCode, a.oomKilled).Scan(&actual)
 	return actual, err
 }
 

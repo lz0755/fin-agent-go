@@ -10,7 +10,15 @@
 bin/compute-executor -config deploy/replay.json -runtime-dir ./var/replay/compute
 ```
 
-另开终端提交已导入的 24 根 BTCUSDT 小时样本。`deadline` 为本次请求的绝对截止时间。成功响应包含原 `job_id` 和 `indicators`，样本的 RSI 为 100，布林带中轨为 59990.5。
+另开终端，从回放应用提交已归档的 24 根 BTCUSDT 小时样本。成功时，CLI 输出 `job_id`、`run_id` 和 `indicators`。该样本的 RSI 为 100，布林带中轨为 59990.5。调用方只需访问回放数据库、归档和执行器的私有 socket。
+
+```sh
+bin/fin-agent -config deploy/replay.json compute-indicators \
+  "$PWD/var/replay/compute/executor.sock" example-1 \
+  922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d
+```
+
+直接调用同一接口时，`deadline` 是本次请求的绝对截止时间。成功响应体包含 `job_id` 和 `indicators`。对于已持久登记的成功或失败请求，响应头 `X-Compute-Run-ID` 给出本次运行的编号。接纳前的请求错误没有运行编号。CLI 使用该编号精确查询回执，核验计算已成功、清理已确认、回执结果与本次响应相符，再对照同一归档的时间窗口、行数及已挂载文件哈希。
 
 ```sh
 deadline=$(date -u -d '+55 seconds' '+%Y-%m-%dT%H:%M:%SZ')
@@ -44,12 +52,12 @@ curl --unix-socket ./var/replay/compute/executor.sock --fail-with-body \
 | 400 / 404 | `INVALID_JOB_REQUEST` / `SNAPSHOT_MISSING` | 请求不符合契约，或当前来源下没有可读归档 |
 | 409 / 429 | `JOB_ALREADY_ACTIVE` / `JOB_QUEUE_TIMEOUT` | 作业 ID 正在使用，或等待名额超过期限 |
 | 408 | `JOB_TIMED_OUT`、`JOB_CANCELLED` | 绝对截止时间或执行期限已到，或运行已取消 |
-| 422 | `SNAPSHOT_CORRUPT`、`JOB_PROCESS_FAILED`、`JOB_OUTPUT_LIMIT`、`INVALID_CONTAINER_STREAM`、`INVALID_INDICATOR_RESULT` | 归档、子进程、输出流或数值结果无效，无可用计算结果 |
+| 422 | `SNAPSHOT_CORRUPT`、`JOB_PROCESS_FAILED`、`JOB_OUTPUT_LIMIT`、`JOB_MEMORY_LIMIT`、`INVALID_CONTAINER_STREAM`、`INVALID_INDICATOR_RESULT` | 归档、子进程、输出流或数值结果无效，无可用计算结果 |
 | 503 | `JOB_ISOLATION_UNAVAILABLE`、`JOB_CLEANUP_FAILED`、`JOB_RECOVERY_PENDING`、`COMPUTE_UNAVAILABLE` | 缺少资源隔离能力、本次清理未确认、部署正在等待隔离资源复查，或本地服务不可用 |
 
 ## 查看、取消与重启
 
-升级已有回放部署时，先用 `bin/fin-agent -config deploy/replay.json migrate` 应用迁移 019。`calculation_jobs` 保存每次已接纳的运行、原始 DatasetID、镜像身份、截止时间和计算结果。格式不符或提交时已过期的请求在接纳前返回。部署使用固定的 `-runtime-dir` 绝对位置；同一目录由一个执行器持有独占锁，目录位置决定部署的资源归属。输入文件位于其 `inputs/<run_id>` 下。[数据库迁移](../migrations/019_calculation_jobs.sql)
+升级已有回放部署时，先用 `bin/fin-agent -config deploy/replay.json migrate` 应用迁移 019 和 020。`calculation_jobs` 保存每次已接纳的运行、原始 DatasetID、镜像身份、截止时间和计算结果。格式不符或提交时已过期的请求在接纳前返回。部署使用固定的 `-runtime-dir` 绝对位置；同一目录由一个执行器持有独占锁，目录位置决定部署的资源归属。输入文件位于其 `inputs/<run_id>` 下。[作业表](../migrations/019_calculation_jobs.sql) · [资源记录迁移](../migrations/020_calculation_resources.sql)
 
 | 私有 Unix socket 接口 | 用途 |
 | --- | --- |
@@ -76,4 +84,17 @@ curl --fail-with-body --unix-socket "$sock" "http://localhost/v1/jobs/$job/attem
 
 从 T02 升级时应先结束旧执行器的作业。旧探针和旧执行器没有此版本的部署及运行标签，自动回收器只处理能核实归属的资源。
 
-`make test-job-contract` 验证固定作业边界，`make test-job-lifecycle` 使用临时 PostgreSQL 和专用固定镜像验证超时、取消、真实进程退出、隔离与恢复。资源故障服务集成归 M3-T04。[M3 验收索引](verification/M3.md)
+## 读取资源记录
+
+| 回执字段 | 含义 |
+| --- | --- |
+| `created_at`、`preparing_at`、`started_at`、`finished_at`、`cleanup_at` | 对应入队、取得名额开始准备、容器启动、计算结算、清理检查。相邻时间可计算排队、准备、运行和回收用时。 |
+| `dataset_id`、`input_sha256`、`input_rows`、`input_bytes` | 原始归档身份，以及执行器写成的独占 Parquet 的 SHA-256、行数和实际字节数。 |
+| `stdout_bytes`、`stderr_bytes`、`output_limit_stream` | 执行器实际从两条流读取的有效载荷字节。越过限额的帧在读取其载荷前被拒绝，回执指出哪条流先超限。 |
+| `exit_code`、`oom_killed` | Docker 实际等待到的退出码及其报告的 OOM 状态。`JOB_MEMORY_LIMIT` 需要 Docker 确认 OOM。普通程序主动返回 137 会得到 `JOB_PROCESS_FAILED`。因输出超限而被回收的容器保留原输出错误。 |
+| `memory_peak_bytes`、`memory_sample_max_bytes` | 前者是 Docker 报告的内核内存高水位，后者是执行器定期采样的最大观测值。未上报高水位时仍可显示采样值，短作业可能在取得第一份样本前已退出。 |
+| `cleanup_status`、`cleanup_failures`、`container_absent` | 检查进度、累计失败次数，以及是否已确认容器消失。 |
+
+未观测的字段在数据库为 NULL，状态 JSON 省略该字段；已读过且没有输出的流会返回 0。迁移保留旧回执的结果和错误，新增字段从实际观测开始填写。
+
+`make test-sandbox` 在准备好的机器上使用临时 PostgreSQL、真实 Docker 和专用固定测试镜像，运行 A16–A21。运行机器需能实际实施 CPU、内存、swap 和 PID 配额。仍可通过 `make test-job-contract` 或 `make test-job-lifecycle` 分项复验。[M3 验收索引](verification/M3.md)
