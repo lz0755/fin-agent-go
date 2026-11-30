@@ -52,7 +52,7 @@ curl --silent --show-error --fail-with-body http://127.0.0.1:8080/mcp \
 | --- | --- |
 | HTTP | 仅回环地址，Bearer 认证和跨源检查。HTTP 请求体最多 16 KiB，同一实例最多 8 个在处理的 HTTP 请求。 |
 | 单次工具 | 参数最多 4 KiB。同一研究服务实例最多 2 个并发调用。读操作限时 5 秒，计算调用限时 70 秒，执行器另有 30 秒排队和 30 秒运行时限。 |
-| 输出 | 每次成功工具结果最多 32 KiB，同时计入结构化值、文本、转义和结果元数据。超限返回 `TOOL_RESULT_TOO_LARGE`。 |
+| 输出 | 每次成功工具结果最多 32 KiB，计入结构化值、文本、转义、结果类型与 SDK 协议元数据。超限返回 `TOOL_RESULT_TOO_LARGE`。 |
 | 绑定文件 | 最多 32 KiB，可各绑定 32 个行情窗口及新闻查询。同一行数、同一查询与时间窗只对应一个归档。 |
 
 格式或参数范围错误返回 MCP `isError=true` 和 `INVALID_TOOL_ARGUMENTS`。业务范围错误返回 `SCOPE_MISMATCH`。超大参数、名额用尽、超时和取消分别返回 `TOOL_INPUT_TOO_LARGE`、`TOOL_BUSY`、`TOOL_TIMED_OUT`、`TOOL_CANCELLED`。固定计算的识别错误码保留到 MCP，例如 `JOB_ISOLATION_UNAVAILABLE`。执行器已接纳的失败作业会在 `_meta` 中返回 `compute_job_id` 和 `compute_run_id`，可据此查询原始回执。未知或未授权的工具使用 MCP 协议的工具不存在错误。HTTP 入口的未认证、跨源及超大请求分别返回 401、403、413。

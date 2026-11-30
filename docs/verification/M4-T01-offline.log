@@ -1,0 +1,84 @@
+M4-T01. Selected original output. Each command reports its pass and skip counts.
+Go 1.27.4 / MCP Go SDK v1.8.0. See M4-T01.md for reproduction and full run links.
+
+Local host / go version, Docker server version, docker info
+go version go1.27.4 linux/amd64
+29.9.2
+MemoryLimit=false SwapLimit=false CPUCfsQuota=false PidsLimit=false
+
+Local / make check probe-image (20f5f4b)
+top_level_pass=48 subtest_pass=225 skipped=0
+A16 frozen reference matches 30 windows
+Ran 5 tests in 0.057s
+OK
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+
+Local / go mod verify, unit tests with race detector (20f5f4b)
+all modules verified
+top_level_pass=48 subtest_pass=225 skipped=0
+
+Local / first full integration run on undelegated Docker (202032b, nonzero)
+--- FAIL: TestComputeContractA19Isolation (0.15s)
+--- FAIL: TestComputeContractMaximumParquetWindow (0.27s)
+--- FAIL: TestComputeContractA21ZeroExit (0.18s)
+--- FAIL: TestComputeLifecycleA17TimeoutAndCancel (0.03s)
+--- FAIL: TestComputeLifecycleA17Quarantine (0.02s)
+--- FAIL: TestComputeLifecycleA20WorkerRestart (0.03s)
+--- FAIL: TestComputeLifecycleA20TrustedTimeout (0.02s)
+--- FAIL: TestComputeResourceA18 (0.02s)
+--- FAIL: TestResearchMCPFixedCalculation (0.26s)
+top_level_pass=150 subtest_pass=151 skipped=0
+
+Local / strict make test-research-tools with race detector (685030f, nonzero)
+    research_mcp_test.go:363: formal five-tool acceptance requires enforcing Docker: JOB_ISOLATION_UNAVAILABLE
+--- FAIL: TestResearchMCPFixedCalculation (0.67s)
+    research_mcp_test.go:410: mcp_failure=JOB_ISOLATION_UNAVAILABLE accepted_job_and_attempt_match=true stored_result=null cleanup=CLEAN
+top_level_pass=6 subtest_pass=19 skipped=0
+
+Local / supported MCP cases with race detector (20f5f4b)
+    research_mcp_scope_test.go:91: A15_unclosed_rejected=true future_rejected=true wrong_symbol_rejected=true missing_has_no_fallback=true jobs_started=0 registered_role=quote_only duplicate_rejected=true
+    research_mcp_scope_test.go:187: complete_mcp_result_bytes=32767 next_two_bytes_rejected=true
+    research_mcp_scope_test.go:192: frozen_articles=6 eligible=3 unknown_labeled=true provider_dates_checked=true output_count_limit=1 recorded_empty=OK full_wire_size_capped=true quoted_instruction_preserved=true order_tools=0 order_intents=0
+    research_mcp_scope_test.go:219: account_config_bound=true epoch_bound=true quote_receipt_bound=true stale_account_and_quote_rejected=true stored_NAV_checked=true
+    research_mcp_scope_test.go:279: simultaneous_db_reads=2 third=TOOL_BUSY timed_out=2 elapsed_ms=5049 next_quote=OK
+    research_mcp_test.go:304: production_http=true tools=[account.get_snapshot analysis.compute_indicators market.get_closed_bars market.get_quote news.search] frozen_rows=24 preview=3 newer_quote_excluded=true account_epoch=1 recorded_version=1 nav=35000 search_hits=1 out_of_scope_jobs=0 order_intents=0
+    research_mcp_test.go:410: mcp_failure=JOB_ISOLATION_UNAVAILABLE accepted_job_and_attempt_match=true stored_result=null cleanup=CLEAN
+top_level_pass=6 subtest_pass=19 skipped=0
+
+Local / regression before and after counting the SDK metadata (oversized synthetic URL omitted)
+news.search expected TOOL_RESULT_TOO_LARGE
+--- FAIL: TestResearchMCPNewsTimeAndData (0.31s)
+top_level_pass=0 subtest_pass=0 skipped=0
+    research_mcp_scope_test.go:187: complete_mcp_result_bytes=32767 next_two_bytes_rejected=true
+--- PASS: TestResearchMCPNewsTimeAndData (0.27s)
+top_level_pass=1 subtest_pass=0 skipped=0
+
+Local / application CLI and independent-process restart
+{"http_reads": 4, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500", "halt_nav": "33250", "rebound_nav": "36000"}
+
+GitHub Actions 46395463927 / 685030f / full fixture tests and image probe
+top_level_pass=48 subtest_pass=225 skipped=0
+A16 frozen reference matches 30 windows
+Ran 5 tests in 0.062s
+    research_mcp_scope_test.go:91: A15_unclosed_rejected=true future_rejected=true wrong_symbol_rejected=true missing_has_no_fallback=true jobs_started=0 registered_role=quote_only duplicate_rejected=true
+    research_mcp_scope_test.go:172: frozen_articles=6 eligible=3 unknown_labeled=true provider_dates_checked=true output_count_limit=1 recorded_empty=OK full_wire_size_capped=true quoted_instruction_preserved=true order_tools=0 order_intents=0
+    research_mcp_scope_test.go:199: account_config_bound=true epoch_bound=true quote_receipt_bound=true stale_account_and_quote_rejected=true stored_NAV_checked=true
+    research_mcp_scope_test.go:259: simultaneous_db_reads=2 third=TOOL_BUSY timed_out=2 elapsed_ms=5012 next_quote=OK
+    research_mcp_test.go:304: production_http=true tools=[account.get_snapshot analysis.compute_indicators market.get_closed_bars market.get_quote news.search] frozen_rows=24 preview=3 newer_quote_excluded=true account_epoch=1 recorded_version=1 nav=35000 search_hits=1 out_of_scope_jobs=0 order_intents=0
+    research_mcp_test.go:383: warmup_rows=14 warmup_metrics=null warmup_quality=INSUFFICIENT_HISTORY http_mcp_to_private_worker=true job=research-demo-s5nsm7bp3mmgutx6seiz4niurb exact_attempt=f58c71db78da24e063b6e29dd0631643 physical_sha256=0b04bfe8bd6fc0787d3d0aada98386ff8f6be93e7170a450d1aa6b09df16b8ac rows=24 RSI=100 middle=59990.5 receipt=SUCCEEDED/CLEAN
+    research_mcp_test.go:410: mcp_failure=INVALID_INDICATOR_RESULT accepted_job_and_attempt_match=true stored_result=null cleanup=CLEAN
+top_level_pass=160 subtest_pass=160 skipped=0
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+
+GitHub Actions 46395463927 / 685030f / sandbox and research tools under the race detector
+A16 frozen reference matches 30 windows
+Ran 5 tests in 0.061s
+top_level_pass=15 subtest_pass=45 skipped=0
+    research_mcp_scope_test.go:91: A15_unclosed_rejected=true future_rejected=true wrong_symbol_rejected=true missing_has_no_fallback=true jobs_started=0 registered_role=quote_only duplicate_rejected=true
+    research_mcp_scope_test.go:172: frozen_articles=6 eligible=3 unknown_labeled=true provider_dates_checked=true output_count_limit=1 recorded_empty=OK full_wire_size_capped=true quoted_instruction_preserved=true order_tools=0 order_intents=0
+    research_mcp_scope_test.go:199: account_config_bound=true epoch_bound=true quote_receipt_bound=true stale_account_and_quote_rejected=true stored_NAV_checked=true
+    research_mcp_scope_test.go:259: simultaneous_db_reads=2 third=TOOL_BUSY timed_out=2 elapsed_ms=5017 next_quote=OK
+    research_mcp_test.go:304: production_http=true tools=[account.get_snapshot analysis.compute_indicators market.get_closed_bars market.get_quote news.search] frozen_rows=24 preview=3 newer_quote_excluded=true account_epoch=1 recorded_version=1 nav=35000 search_hits=1 out_of_scope_jobs=0 order_intents=0
+    research_mcp_test.go:383: warmup_rows=14 warmup_metrics=null warmup_quality=INSUFFICIENT_HISTORY http_mcp_to_private_worker=true job=research-demo-ecqothdptvbn3hj2fquxx4pcx3 exact_attempt=6ef8bfeda06515e6abbc2c46056347b6 physical_sha256=0b04bfe8bd6fc0787d3d0aada98386ff8f6be93e7170a450d1aa6b09df16b8ac rows=24 RSI=100 middle=59990.5 receipt=SUCCEEDED/CLEAN
+    research_mcp_test.go:410: mcp_failure=INVALID_INDICATOR_RESULT accepted_job_and_attempt_match=true stored_result=null cleanup=CLEAN
+top_level_pass=7 subtest_pass=19 skipped=0
