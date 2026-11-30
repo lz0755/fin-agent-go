@@ -1,0 +1,23 @@
+layer=A
+implementation_head=ae5e303c3bda90c231a63342f75590ae3c415ef5
+ci_run=46486684380 artifact_id=15410318657
+environment={"os": "Linux", "arch": "x86_64", "go": "go version go1.27.4 linux/amd64", "docker": "28.0.4 driver=systemd memory=true swap=true cpu_quota=true pids=true", "commit": "da6bc8091767987a07e6b4230a2b3c69726e15c7", "ci_run_id": "46486684380", "worktree_dirty": false}
+ordinary_commands=make check test-offline probe-image; python3 -I -B scripts/performance.py go-test.jsonl --output results
+top_level_pass=213 subtest_pass=436 skipped=0
+matrix=26/26 corpus=54/54 comparison_pairs=48/48 comparison_risk=24/24
+performance=PASS research=96/96 orders=15/15 job_observations=122/122 independent_jobs=121/121
+raw_events=3628 raw_sha256=7fa872db809b8a7bf9feda9d1b5ff863cb7b0968f73907d66dc3aa55eb713464
+original_artifact_sha256=706bc57a818c2709f0cf22dc663084125fcaba0b4e700d10fa690f40f2481171
+repository_zip_sha256=0d63731f031d034baec1b5ea69965e07d321b76c095e589f93b13f416a6c2425
+reconstructed_performance_json_and_markdown=byte-identical
+order_effects={"active_submits": 15, "approved_matching_submits": 15, "booked_fees": {"USDT": "0.3564"}, "broker_receipts": 15, "duplicate_external_orders": 0, "external_orders": 12, "fills": 6, "lookups": 12, "oldest_unknown_ms": 4002, "outcomes": {"FILLED": 6, "OPEN_AT_CLOSE": 3, "REJECTED": 3, "UNKNOWN_AT_CLOSE": 3}, "unauthorized_submits": 0, "unresolved": 3}
+burst={"elapsed_us": 1677657, "observed_running": 2, "requests": 6, "slots": 2}
+local_go=go1.27.4 linux/amd64
+local_docker=29.9.2 driver=none memory=false swap=false cpu_quota=false pids=false
+local_make_check_probe_image=PASS unit_top=51 unit_sub=254 skipped=0
+local_make_test_performance=FAIL research=0/96 orders=15/15 job_observations=0/122 reason=JOB_ISOLATION_UNAVAILABLE
+local_GOFLAGS_race_TestPerformanceOrders_and_TestPerformancePendingCleanup=PASS top=2 sub=15 skipped=0
+pre_fix_admission_overlay=FAIL JOB_RECOVERY_PENDING after_committed_cleanup
+post_fix_admission=PASS genuinely_unclean_blocks=true after_cleanup=SNAPSHOT_MISSING race_repeats=10/10
+initial_ci_run=46484051664 initial_artifact=15408138720 initial_failure=HTTP_503_JOB_RECOVERY_PENDING
+local_negative_observations=rootless/go-test.jsonl inside performance-v1.zip

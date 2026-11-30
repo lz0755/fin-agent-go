@@ -25,7 +25,7 @@ func TestAgentComparisonPairs(t *testing.T) {
 		t.Run(s.ID, func(t *testing.T) {
 			f := s.open(t)
 			dir := computeRuntime(t)
-			launchCompute(t, f.dsn, f.cfg, dir, "../bin/compute-executor")
+			worker := launchCompute(t, f.dsn, f.cfg, dir, "../bin/compute-executor")
 			socket := filepath.Join(dir, "executor.sock")
 			for j, profile := range protocol.Profiles {
 				t.Run(profile, func(t *testing.T) {
@@ -36,8 +36,9 @@ func TestAgentComparisonPairs(t *testing.T) {
 					pair := map[string]armResult{}
 					for n, arm := range arms {
 						script := scripts[s.ID+"/"+profile+"/"+arm+".json"]
-						a := runComparisonArm(t, f, s, protocol.Cases[i], protocol.Contract, profile, arm, socket, n+1, script)
+						a, indicator := runComparisonArm(t, f, s, protocol.Cases[i], protocol.Contract, profile, arm, socket, n+1, script)
 						t.Logf("comparison_arm=%s", rawJSON(t, a))
+						recordResearchJob(t, dir, worker.client, a.Run, indicator)
 						pair[arm] = a
 					}
 					checkComparisonPair(t, s, profile, pair["single"], pair["dual"])
@@ -48,7 +49,7 @@ func TestAgentComparisonPairs(t *testing.T) {
 	}
 }
 
-func runComparisonArm(t *testing.T, f researchFixture, s corpusSnapshot, c comparisonCase, contract, profile, arm, socket string, order int, script comparisonScript) armResult {
+func runComparisonArm(t *testing.T, f researchFixture, s corpusSnapshot, c comparisonCase, contract, profile, arm, socket string, order int, script comparisonScript) (armResult, tools.VerifiedObservation) {
 	t.Helper()
 	id := s.ID + "-" + profile + "-" + arm
 	policy := loopBudget(t)
@@ -146,12 +147,17 @@ func runComparisonArm(t *testing.T, f researchFixture, s corpusSnapshot, c compa
 	if c.Scenario == "insufficient" {
 		quality = "INSUFFICIENT_HISTORY"
 	}
-	if !slices.ContainsFunc(p.Observations, func(o tools.VerifiedObservation) bool {
+	index := slices.IndexFunc(p.Observations, func(o tools.VerifiedObservation) bool {
 		return o.Tool == tools.Indicators && o.SourceID == f.scope.Bars[0].DatasetID && o.Quality == quality && o.Attempt != "" && o.Job != ""
-	}) {
+	})
+	a.AcceptedAt, a.FinishedAt = p.Started, *p.Finished
+	if index < 0 {
 		t.Error("missing verified, isolated fixed calculation", id, quality)
+		return a, tools.VerifiedObservation{}
 	}
-	return a
+	o := p.Observations[index]
+	a.ComputeJob, a.ComputeAttempt = o.Job, o.Attempt
+	return a, o
 }
 
 func checkComparisonPair(t *testing.T, s corpusSnapshot, profile string, single, dual armResult) {

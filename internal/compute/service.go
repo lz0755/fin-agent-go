@@ -146,7 +146,7 @@ func (s *Service) execute(parent context.Context, a *attempt, r Request) (out an
 		return analysis.Indicators{}, err
 	}
 	for _, p := range pending {
-		if p.quarantined || (p.planned && !s.isLive(p.run)) {
+		if p.quarantined || p.planned {
 			return analysis.Indicators{}, ErrQuarantine
 		}
 	}

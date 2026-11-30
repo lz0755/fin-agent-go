@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/containerd/errdefs"
+	"github.com/jackc/pgx/v5"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 )
@@ -161,10 +162,30 @@ type unfinished struct {
 	terminal, quarantined bool
 }
 
+// A handler registers before inserting its journal row and never reuses a run
+// ID. An ID observed in the journal and then found inactive cannot acquire a
+// new handler. Read its current journal state after that ownership check: the
+// old snapshot may have preceded a successful cleanup and deregistration.
 func (s *Service) pending(ctx context.Context) ([]unfinished, error) {
-	rows, err := s.archive.Pool.Query(ctx, `SELECT run_id,coalesce(job_id,''),container_id,docker_planned,finished_at IS NOT NULL,
+	rows, err := s.archive.Pool.Query(ctx, `SELECT run_id FROM calculation_jobs
+		WHERE worker_id=$1 AND (cleanup_status<>'CLEAN' OR finished_at IS NULL)`, s.owner)
+	if err != nil {
+		return nil, err
+	}
+	runs, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	inactive := make([]string, 0, len(runs))
+	for _, run := range runs {
+		if !s.isLive(run) {
+			inactive = append(inactive, run)
+		}
+	}
+	// Quarantine blocks new work even during the failing handler's last steps.
+	rows, err = s.archive.Pool.Query(ctx, `SELECT run_id,coalesce(job_id,''),container_id,docker_planned,finished_at IS NOT NULL,
         cleanup_status='QUARANTINED' FROM calculation_jobs WHERE worker_id=$1 AND (cleanup_status<>'CLEAN' OR finished_at IS NULL)
-        ORDER BY created_at,run_id`, s.owner)
+        AND (cleanup_status='QUARANTINED' OR run_id=ANY($2::text[])) ORDER BY created_at,run_id`, s.owner, inactive)
 	if err != nil {
 		return nil, err
 	}
