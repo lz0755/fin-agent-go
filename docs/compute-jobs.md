@@ -21,7 +21,7 @@ curl --unix-socket ./var/replay/compute/executor.sock --fail-with-body \
 
 | 请求字段 | 规则 |
 | --- | --- |
-| `job_id` | 1–64 位，首字符为 ASCII 字母或数字，后续也可用下划线和连字符。同一执行器中正在排队或运行的 ID 仅占用一次。完成后重复使用 ID 会再次计算。 |
+| `job_id` | 1–64 位，首字符为 ASCII 字母或数字，后续也可用下划线和连字符。同一执行器中正在排队或运行的 ID 仅占用一次。完成后重复使用 ID 会再次计算，并分配新的 `run_id`。 |
 | `dataset_id` | 64 位小写 SHA-256，以部署配置绑定的 venue 从归档索引查找。 |
 | `tool_id` | `fixed-indicators/v1`。 |
 | `parameters` | `{}` 使用全部固定值。也可显式写入其中任意一项，示例 `{"rsi_period":14,"annualized":false}`。可选字段和值见结果 Schema。 |
@@ -43,8 +43,37 @@ curl --unix-socket ./var/replay/compute/executor.sock --fail-with-body \
 | --- | --- | --- |
 | 400 / 404 | `INVALID_JOB_REQUEST` / `SNAPSHOT_MISSING` | 请求不符合契约，或当前来源下没有可读归档 |
 | 409 / 429 | `JOB_ALREADY_ACTIVE` / `JOB_QUEUE_TIMEOUT` | 作业 ID 正在使用，或等待名额超过期限 |
-| 408 | `JOB_TIMED_OUT` | 绝对截止时间或执行期限已到 |
+| 408 | `JOB_TIMED_OUT`、`JOB_CANCELLED` | 绝对截止时间或执行期限已到，或运行已取消 |
 | 422 | `SNAPSHOT_CORRUPT`、`JOB_PROCESS_FAILED`、`JOB_OUTPUT_LIMIT`、`INVALID_CONTAINER_STREAM`、`INVALID_INDICATOR_RESULT` | 归档、子进程、输出流或数值结果无效，无可用计算结果 |
-| 503 | `JOB_ISOLATION_UNAVAILABLE`、`JOB_CLEANUP_FAILED`、`COMPUTE_UNAVAILABLE` | 缺少资源隔离能力、清理未确认或本地服务不可用 |
+| 503 | `JOB_ISOLATION_UNAVAILABLE`、`JOB_CLEANUP_FAILED`、`JOB_RECOVERY_PENDING`、`COMPUTE_UNAVAILABLE` | 缺少资源隔离能力、本次清理未确认、部署正在等待隔离资源复查，或本地服务不可用 |
 
-`make test-job-contract` 使用临时 PostgreSQL、固定生产镜像和两个独立测试镜像。测试镜像仅由验收代码选择。作业持久状态、取消、崩溃后的回收与资源故障验收由 M3-T03、T04 接续。[M3 验收索引](verification/M3.md)
+## 查看、取消与重启
+
+升级已有回放部署时，先用 `bin/fin-agent -config deploy/replay.json migrate` 应用迁移 019。`calculation_jobs` 保存每次已接纳的运行、原始 DatasetID、镜像身份、截止时间和计算结果。格式不符或提交时已过期的请求在接纳前返回。部署使用固定的 `-runtime-dir` 绝对位置；同一目录由一个执行器持有独占锁，目录位置决定部署的资源归属。输入文件位于其 `inputs/<run_id>` 下。[数据库迁移](../migrations/019_calculation_jobs.sql)
+
+| 私有 Unix socket 接口 | 用途 |
+| --- | --- |
+| `GET /v1/jobs/{job_id}` | 最近一次已接纳的运行，含 `run_id`、计算及清理状态 |
+| `GET /v1/jobs/{job_id}/attempts/{run_id}` | 精确读取某次历史运行。未知运行返回 `404 JOB_NOT_FOUND` |
+| `POST /v1/jobs/{job_id}/attempts/{run_id}/cancel` | 请求取消这一次运行；返回当前数据库记录。重复请求可查询同一终态 |
+| `GET /v1/quarantine` | 当前部署待复查的清理失败记录，最多 100 条，按创建时间排序 |
+
+在另一个终端查看正在执行的作业。从响应中取 `run_id` 后可以提交取消。`cancel_requested=true` 表示请求已落盘。检查 `state=CANCELLED` 和 `cleanup_status=CLEAN` 可确认取消和回收都已完成。
+
+```sh
+sock=./var/replay/compute/executor.sock
+job=example-1
+run=$(curl --fail --silent --unix-socket "$sock" "http://localhost/v1/jobs/$job" | python3 -c 'import json,sys; print(json.load(sys.stdin)["run_id"])')
+curl --fail-with-body --unix-socket "$sock" -X POST "http://localhost/v1/jobs/$job/attempts/$run/cancel"
+curl --fail-with-body --unix-socket "$sock" "http://localhost/v1/jobs/$job/attempts/$run"
+```
+
+**计算状态**从 `QUEUED`、`PREPARING`、`RUNNING` 进入 `SUCCEEDED`、`FAILED`、`TIMED_OUT` 或 `CANCELLED`。客户端断开正在提交的同步请求也会取消计算。取消与结算竞争时，以先提交的数据库更新为准。上一次运行的取消地址不能影响后来使用同一 JobID 的作业。
+
+**清理状态**为 `PENDING`、`CLEAN` 或 `QUARANTINED`。执行器使用独立的有限期 context 终止仍运行的容器，等待退出，按已核实的容器 ID 删除，并再次检查资源是否存在。确认容器不存在后删除该运行的已知输入文件和空目录。`kill_sent`、`exit_observed`、`container_absent` 反映实际观察；在创建容器之前结束的任务可直接确认无容器。只有 `SUCCEEDED` 且 `CLEAN` 才可读出指标。清理失败保留 `cleanup_attempts`、`cleanup_failures` 和 `last_cleanup_error`，成功复查后仍可追溯上次失败。
+
+执行器启动时先扫描归属本部署的 Docker 标签、独占输入目录和未完成记录。中断的计算保存 `FAILED / JOB_EXECUTOR_INTERRUPTED`，已接受的取消保存 `CANCELLED`。后台每 3 秒复查遗留资源。未确认的挂载和额外目录项会保留，期间新计算返回 `JOB_RECOVERY_PENDING`。排查时读取 `/v1/quarantine` 的原因，恢复 Docker 的可达性或确认额外文件归属后，再观察 `cleanup_status`。执行器停机期间，镜像内的 30 秒受信任时限仍可终止程序。启动后按原 DatasetID 回读，丢失快照返回 `SNAPSHOT_MISSING`。
+
+从 T02 升级时应先结束旧执行器的作业。旧探针和旧执行器没有此版本的部署及运行标签，自动回收器只处理能核实归属的资源。
+
+`make test-job-contract` 验证固定作业边界，`make test-job-lifecycle` 使用临时 PostgreSQL 和专用固定镜像验证超时、取消、真实进程退出、隔离与恢复。资源故障服务集成归 M3-T04。[M3 验收索引](verification/M3.md)
