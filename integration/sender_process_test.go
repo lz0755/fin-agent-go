@@ -78,6 +78,9 @@ func senderChild(t *testing.T, role string) {
 	}
 	cfg := store.ReplaySenderConfig{Accounts: store.Accounts{Pool: pool, AccountID: req.Scope.AccountID, Mode: config.Replay},
 		RuntimeDir: req.RuntimeDir, Now: replayClock(capacityAt + 1), Rules: replayRules(req.Rules)}
+	if role == "recover" {
+		cfg.Now = replayClock(capacityAt + 1001)
+	}
 	if role == "after_claim" {
 		cfg.Now = func() time.Time {
 			var committed bool

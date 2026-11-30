@@ -23,7 +23,19 @@ func (p Proposals) ConfirmReplayCapacity(ctx context.Context, b proposal.Binding
 }
 
 func reviewReplayCapacity(ctx context.Context, db RiskReader, v proposal.Version, at int64) (ReviewedRisk, error) {
-	return reviewReplayOrder(ctx, db, v, at, 0)
+	r, err := reviewReplayOrder(ctx, db, v, at, 0)
+	if err != nil || v.Payload.Side != "BUY" || r.capacity.Reason != risk.Allow {
+		return r, err
+	}
+	err = db.QueryRow(ctx, `SELECT check_id,result FROM replay_startup_checks
+	    WHERE epoch=$1 ORDER BY check_id DESC LIMIT 1`, v.Payload.Epoch).Scan(&r.capacity.StartupCheckID, &r.capacity.StartupResult)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return r, nil
+	}
+	if err == nil && r.capacity.StartupResult != "CONSISTENT" {
+		r.capacity.Reason = risk.ReconciliationRequired
+	}
+	return r, err
 }
 
 // At dispatch the current order is evaluated once as a new effect. The caller has

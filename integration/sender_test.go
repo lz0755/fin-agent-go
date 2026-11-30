@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/lz0755/fin-agent-go/internal/broker"
 	"github.com/lz0755/fin-agent-go/internal/config"
@@ -40,6 +41,7 @@ type senderFixture struct {
 	socket   string
 	event    int64
 	intent   store.Intent
+	clock    *atomic.Int64
 }
 
 func replayRules(r proposal.RuleSnapshot) func(string) (proposal.RuleSnapshot, error) {
@@ -52,13 +54,18 @@ func replayRules(r proposal.RuleSnapshot) func(string) (proposal.RuleSnapshot, e
 
 func newSenderFixture(t *testing.T, side string, script fakebroker.Script) senderFixture {
 	t.Helper()
+	return newSenderFixtureAt(t, side, script, capacityAt)
+}
+
+func newSenderFixtureAt(t *testing.T, side string, script fakebroker.Script, at int64) senderFixture {
+	t.Helper()
 	balances := []ledger.Balance{{Asset: "USDT", Free: "60.06", Locked: "0"}, {Asset: "ETH", Free: "9.3994", Locked: "0"}}
 	qty := "0.6"
 	if side == "SELL" {
 		balances = capacityBalances("900", "1")
 		qty = "1"
 	}
-	a := newNamedCapacityAccount(t, "s-"+rand.Text(), balances, capacityAt)
+	a := newNamedCapacityAccount(t, "s-"+rand.Text(), balances, at)
 	p := a.create(t, "send", atPar(side, qty))
 	i, err := p.confirm(t.Context(), a.book)
 	if err != nil {
@@ -73,9 +80,14 @@ func newSenderFixture(t *testing.T, side string, script fakebroker.Script) sende
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err = book.SetOpeningBalances(t.Context(), balances); err != nil {
+		t.Fatal(err)
+	}
 	client, socket, _ := listenBook(t, book, scope)
-	cfg := store.ReplaySenderConfig{Accounts: a.accounts, RuntimeDir: t.TempDir(), Now: replayClock(capacityAt + 1), Rules: replayRules(a.rules)}
-	return senderFixture{a: a, cfg: cfg, exchange: book, venue: &countedVenue{ReplayOrderClient: client}, socket: socket, event: event, intent: i}
+	clock := new(atomic.Int64)
+	clock.Store(at + 1)
+	cfg := store.ReplaySenderConfig{Accounts: a.accounts, RuntimeDir: t.TempDir(), Now: func() time.Time { return time.UnixMilli(clock.Load()) }, Rules: replayRules(a.rules)}
+	return senderFixture{a: a, cfg: cfg, exchange: book, venue: &countedVenue{ReplayOrderClient: client}, socket: socket, event: event, intent: i, clock: clock}
 }
 
 func (f senderFixture) open(t *testing.T) *store.ReplaySender {
@@ -180,6 +192,7 @@ func TestReplaySenderDroppedReplyAndLookup(t *testing.T) {
 	if err != nil || replay != i {
 		t.Fatal(replay, err)
 	}
+	f.clock.Add(1000)
 	replay, err = s.LookupUnknown(t.Context(), f.event)
 	if !errors.Is(err, broker.ErrOrderNotFound) || replay != i {
 		t.Fatal(replay, err)
@@ -188,6 +201,7 @@ func TestReplaySenderDroppedReplyAndLookup(t *testing.T) {
 	if _, err = f.exchange.Fill(t.Context(), broker.OrderRef{Symbol: "BTCUSDT", OrderID: 1}, "0.2", "100"); err != nil {
 		t.Fatal(err)
 	}
+	f.clock.Add(2000)
 	i, err = s.LookupUnknown(t.Context(), f.event)
 	if err != nil || i.State != "ACKNOWLEDGED" {
 		t.Fatal(i, err)

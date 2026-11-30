@@ -91,6 +91,14 @@ type Fill struct {
 	CommissionAsset string `json:"commission_asset"`
 }
 
+// ReplayInventory is one atomic read of the independent fixture ledger.
+type ReplayInventory struct {
+	Scope      Scope            `json:"scope"`
+	Balances   []ledger.Balance `json:"balances"`
+	OpenOrders []ExternalOrder  `json:"open_orders"`
+	Fills      []Fill           `json:"fills"`
+}
+
 type OrderEvent struct {
 	ID    int64         `json:"event_id"`
 	Order ExternalOrder `json:"order"`

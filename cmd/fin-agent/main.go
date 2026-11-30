@@ -18,10 +18,11 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/broker"
 	"github.com/lz0755/fin-agent-go/internal/config"
 	"github.com/lz0755/fin-agent-go/internal/evidence"
+	"github.com/lz0755/fin-agent-go/internal/replayclient"
 	"github.com/lz0755/fin-agent-go/internal/store"
 )
 
-const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | capture-market | capture-account [--reconciled] | capture-news QUERY"
+const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | reconcile-replay SOCKET RUNTIME_DIR | capture-market | capture-account [--reconciled] | capture-news QUERY"
 
 func output(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
 
@@ -128,6 +129,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if (args[0] == "reconcile-replay" || args[0] == "reconciliation") && c.Mode != config.Replay {
+		return evidence.ErrScope
+	}
 	root, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	ctx, cancel := context.WithTimeout(root, 30*time.Second)
@@ -144,6 +148,26 @@ func run() error {
 		return store.Migrate(ctx, pool)
 	case len(args) == 1 && args[0] == "serve":
 		return serve(root, c, api.Server{Archive: a, Accounts: accounts, Logger: slog.New(slog.NewJSONHandler(os.Stderr, nil))})
+	case len(args) == 1 && args[0] == "reconciliation":
+		report, err := accounts.Reconciliation(ctx)
+		if err != nil {
+			return err
+		}
+		return output(report)
+	case len(args) == 3 && args[0] == "reconcile-replay":
+		account, err := accounts.Current(ctx)
+		if err != nil {
+			return err
+		}
+		reader, err := replayclient.Dial(args[1], broker.Scope{Venue: c.Mode.Venue(), AccountID: c.AccountID, Epoch: account.Epoch})
+		if err != nil {
+			return err
+		}
+		err = store.RunReplayReads(root, accounts, args[2], reader)
+		if errors.Is(err, context.Canceled) && root.Err() != nil {
+			return nil
+		}
+		return err
 	case len(args) == 2 && args[0] == "import-fixture":
 		if c.Mode != config.Replay {
 			return evidence.ErrScope
