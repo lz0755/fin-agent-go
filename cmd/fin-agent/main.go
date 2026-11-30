@@ -26,7 +26,7 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/tools"
 )
 
-const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | begin-epoch-reset DIR KEY | epoch-status KEY | review-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET | confirm-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET HASH | epoch-audit EPOCH KIND [AFTER] | serve-operator SOCKET RUNTIME_DIR | reconcile-risk-baseline SOCKET RUNTIME_DIR | review-risk-resume SOCKET RUNTIME_DIR | resume-risk SOCKET RUNTIME_DIR KEY HASH | risk-resume-status KEY | observe-replay SOCKET | import-replay-quotes FILE | serve-research-mcp BINDINGS SOCKET | import-news-recording SOURCE_CONFIG SNAPSHOT_ID | verify-news-citations BINDINGS RECEIPTS REFERENCES | compute-indicators SOCKET JOB_ID DATASET_ID | capture-market | capture-account [--reconciled] | capture-news QUERY"
+const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | begin-epoch-reset DIR KEY | epoch-status KEY | review-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET | confirm-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET HASH | epoch-audit EPOCH KIND [AFTER] | serve-operator SOCKET RUNTIME_DIR | reconcile-risk-baseline SOCKET RUNTIME_DIR | review-risk-resume SOCKET RUNTIME_DIR | resume-risk SOCKET RUNTIME_DIR KEY HASH | risk-resume-status KEY | observe-replay SOCKET | import-replay-quotes FILE | run-research BINDINGS BUDGET MODEL_FIXTURE SOCKET | research-run RUN_ID | cancel-research RUN_ID | serve-research-mcp BINDINGS SOCKET | import-news-recording SOURCE_CONFIG SNAPSHOT_ID | verify-news-citations BINDINGS RECEIPTS REFERENCES | compute-indicators SOCKET JOB_ID DATASET_ID | capture-market | capture-account [--reconciled] | capture-news QUERY"
 
 func output(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
 
@@ -128,7 +128,7 @@ func run() error {
 		return err
 	}
 	switch args[0] {
-	case "serve-research-mcp", "import-news-recording", "verify-news-citations", "compute-indicators", "serve-operator", "reconcile-risk-baseline", "review-risk-resume", "resume-risk", "risk-resume-status", "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes", "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
+	case "run-research", "research-run", "cancel-research", "serve-research-mcp", "import-news-recording", "verify-news-citations", "compute-indicators", "serve-operator", "reconcile-risk-baseline", "review-risk-resume", "resume-risk", "risk-resume-status", "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes", "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
 		if c.Mode != config.Replay {
 			return evidence.ErrScope
 		}
@@ -145,6 +145,8 @@ func run() error {
 	a := store.Archive{Pool: pool, Dir: c.SnapshotDir, Mode: c.Mode}
 	accounts := store.Accounts{Pool: pool, Mode: c.Mode, AccountID: c.AccountID}
 	switch args[0] {
+	case "run-research", "research-run", "cancel-research":
+		return researchCommand(root, a, accounts, args)
 	case "import-news-recording", "verify-news-citations":
 		return newsCommand(ctx, a, accounts, args)
 	case "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes":

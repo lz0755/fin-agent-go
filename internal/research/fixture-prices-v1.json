@@ -1,0 +1,10 @@
+{
+  "version": "fixture-prices/v1",
+  "effective_date": "2026-11-30",
+  "model": "fixture-model-v1",
+  "currency": "USD",
+  "synthetic": true,
+  "input_nusd_per_token": 1000,
+  "output_nusd_per_token": 3000,
+  "local_tool_nusd": 0
+}
