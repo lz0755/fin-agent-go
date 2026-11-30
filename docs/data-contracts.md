@@ -29,6 +29,7 @@
 | `/api/evidence/{id}` | 原始响应、来源和逐版本证据项 |
 | `/api/quotes/{symbol}` | 白名单标的的最新已录制买卖价、数量、来源与接收时间 |
 | `/api/account` | epoch 和版本、原快照、受管估值、范围外余额、基线和日内变化。回放环境另含首次熔断观察和触发日基线。[字段定义](replay-drawdown.md) |
+| `/api/orders` | 活动回放周期内最新 100 笔订单意图、映射、撤单状态、剩余预留及终态释放额。[字段与命令](replay-cancels.md) |
 | `/api/fills` | 当前回放账户周期内最近 100 笔入账成交、逐笔费用、累计已入账与已结算数量、各资产净变化和剩余预留。[口径与命令](replay-fills.md) |
 | `/api/reconciliation` | 回放账户的最近启动核对、未决总数和人工核对数量。优先列出已升级的意图，包含原预留、结果与查询时点。[字段与命令](replay-reconciliation.md) |
 
