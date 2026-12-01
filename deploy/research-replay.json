@@ -1,0 +1,15 @@
+{
+  "schema_version": "research-tools/v1",
+  "run_id": "research-demo",
+  "symbol": "BTCUSDT",
+  "as_of": 1795168801000,
+  "account_epoch": 1,
+  "account_observed_at": 1795168801000,
+  "quote_received_at": 1795168800950,
+  "tools": [
+    "market.get_closed_bars", "market.get_quote", "news.search",
+    "account.get_snapshot", "analysis.compute_indicators"
+  ],
+  "bars": [{"limit": 24, "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d"}],
+  "news": [{"query": "BTC market news", "time_range": "day", "snapshot_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7"}]
+}

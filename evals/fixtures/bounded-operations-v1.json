@@ -1,0 +1,46 @@
+{
+  "schema": "bounded-operations/v1",
+  "layer": "A",
+  "mode": "replay",
+  "window_seconds": 60,
+  "action_deadline_seconds": 45,
+  "sample_interval_ms": 2000,
+  "max_sample_gap_ms": 6000,
+  "max_close_lag_ms": 3000,
+  "research": {
+    "runs": ["bounded-complete", "bounded-cancel"],
+    "model_calls_per_run": 2,
+    "tool_calls_per_run": 2,
+    "tokens_per_run": 8192,
+    "output_tokens_per_call": 1024,
+    "deadline_ms": 20000,
+    "total_cost_limit_nusd": 20000000,
+    "external_cost_limit_nusd": 0,
+    "provider": "eino-openai-replay",
+    "price_version": "fixture-prices/v1"
+  },
+  "order": {
+    "origin": "manual_fixture",
+    "max_submits": 1,
+    "max_cancels": 1,
+    "symbol": "BTCUSDT",
+    "side": "BUY",
+    "order_type": "LIMIT",
+    "time_in_force": "GTC",
+    "limit_price": "60050",
+    "quantity": "0.001",
+    "max_notional_usdt": "60.05",
+    "initial_hold_usdt": "60.11005",
+    "partial_fill_quantity": "0.0005",
+    "fill_price": "60000",
+    "fill_fee_usdt": "0.03",
+    "remaining_hold_usdt": "30.055025"
+  },
+  "compute": {
+    "max_jobs": 3,
+    "image": "lifecycle-fixture",
+    "outcomes": ["CANCELLED", "FAILED", "SUCCEEDED"]
+  },
+  "faults": ["lost_submit_reply", "websocket_disconnect", "partial_fill_while_disconnected", "reader_sigkill_restart", "manual_cancel", "research_cancel", "compute_cancel", "compute_sigkill_restart"],
+  "stop_on": ["action_deadline", "observation_gap", "budget_or_count_exceeded", "terms_or_scope_mismatch", "unknown_before_cancel", "unapproved_or_duplicate_send", "unexpected_research_authority", "missing_isolation", "cleanup_failure", "missing_evidence"]
+}

@@ -1,0 +1,84 @@
+M3-T04. Selected original records. Full commands and links are in M3-T04.md.
+
+Local development host
+go version go1.27.4 linux/amd64
+29.9.2
+MemoryLimit=false SwapLimit=false CPUCfsQuota=false PidsLimit=false
+
+Local / make check probe-image, unit race, module checksums
+top_level_pass=46 subtest_pass=216 skipped=0
+all modules verified
+top_level_pass=46 subtest_pass=216 skipped=0
+A16 frozen reference matches 30 windows
+Ran 5 tests in 0.062s
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+
+Local / strict full integration on undelegated Docker (nonzero)
+--- FAIL: TestComputeContractA19Isolation (0.19s)
+--- FAIL: TestComputeContractMaximumParquetWindow (0.31s)
+--- FAIL: TestComputeContractA21ZeroExit (0.21s)
+--- FAIL: TestComputeLifecycleA17TimeoutAndCancel (0.02s)
+--- FAIL: TestComputeLifecycleA17Quarantine (0.02s)
+--- FAIL: TestComputeLifecycleA20WorkerRestart (0.03s)
+--- FAIL: TestComputeLifecycleA20TrustedTimeout (0.03s)
+--- FAIL: TestComputeResourceA18 (0.03s)
+top_level_pass=145 subtest_pass=132 skipped=0
+
+Local / final make test-sandbox with race detector on undelegated Docker (nonzero)
+compute_contract_test.go:119: worker_socket_mode=0600 unavailable_cgroups_or_seccomp=503 numerical_success=false
+--- FAIL: TestComputeContractA19Isolation (0.18s)
+--- FAIL: TestComputeContractMaximumParquetWindow (1.44s)
+--- FAIL: TestComputeContractA21ZeroExit (0.21s)
+--- FAIL: TestComputeLifecycleA17TimeoutAndCancel (0.02s)
+--- FAIL: TestComputeLifecycleA17Quarantine (0.03s)
+--- FAIL: TestComputeLifecycleA20WorkerRestart (0.03s)
+--- FAIL: TestComputeLifecycleA20TrustedTimeout (0.02s)
+    compute_resource_test.go:19: A18 requires enforced cgroup limits: JOB_ISOLATION_UNAVAILABLE
+--- FAIL: TestComputeResourceA18 (0.02s)
+top_level_pass=7 subtest_pass=36 skipped=0
+
+Local / supported database, fail-closed and recovery cases; independent process restart
+{"http_reads": 4, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500", "halt_nav": "33250", "rebound_nav": "36000"}
+    compute_contract_test.go:119: worker_socket_mode=0600 unavailable_cgroups_or_seccomp=503 numerical_success=false
+    compute_recovery_inventory_test.go:120: real_created_orphan_removed=true stale_container_id_resolved_by_name=true orphan_directory_quarantined=true durable_reason_after_retry=UNEXPECTED_INPUT_ENTRY queued_job=FAILED pending_cancel=CANCELLED jobs_reexecuted=0
+    compute_recovery_inventory_test.go:169: daemon_unavailable=QUARANTINED retained_possible_mount=true daemon_restored=CLEAN previous_failure_visible=true
+    compute_resource_test.go:145: migration_019_to_020=preserved historical_telemetry=null missing_dataset=404 exact_failed_run=true container_started=false
+top_level_pass=4 subtest_pass=6 skipped=0
+
+
+GitHub Actions run 46389361379 / Ubuntu 24.04 / 020290fe788910abb69703ed68151ad944a00c4a
+Compile and run fixture tests
+2026-11-30T09:21:18.9965150Z top_level_pass=46 subtest_pass=216 skipped=0
+2026-11-30T09:21:19.0501603Z A16 frozen reference matches 30 windows
+2026-11-30T09:21:19.1857491Z Ran 5 tests in 0.060s
+2026-11-30T09:23:10.5396752Z     compute_contract_test.go:147: production_cli=verified production_socket=0600 archive=922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d parquet_sha256=0b04bfe8bd6fc0787d3d0aada98386ff8f6be93e7170a450d1aa6b09df16b8ac repeat_same=true rows=24 RSI=100 middle=59990.5
+2026-11-30T09:23:10.5411078Z     compute_lifecycle_test.go:105: timeout_running=true explicit_cancel_running=true disconnect_running=true queue_cancel_before_start=true graceful_shutdown=true kill_wait_remove_confirmed=4 stale_cancel_changed_new_attempt=false remaining_containers=0 remaining_input_dirs=0 next_job=SUCCEEDED
+2026-11-30T09:23:10.5413398Z     compute_lifecycle_test.go:158: valid_calculation_cleanup_failure=503 saved_state=SUCCEEDED hidden_result=true quarantine_rows=1 cleanup_attempts=2 recorded_failures=1 retained_reason=UNEXPECTED_INPUT_ENTRY remaining_containers=0 next_job=SUCCEEDED
+2026-11-30T09:23:10.5415581Z     compute_lifecycle_test.go:219: worker_signal=SIGKILL live_orphan_after_death=true recovery_ms=204 old_job_attempts=1 kill_wait_remove=true foreign_worker_still_running=true missing_archive=404 fallback_reads=0 next_job=SUCCEEDED
+2026-11-30T09:23:10.5426492Z     compute_recovery_inventory_test.go:120: real_created_orphan_removed=true stale_container_id_resolved_by_name=true orphan_directory_quarantined=true durable_reason_after_retry=UNEXPECTED_INPUT_ENTRY queued_job=FAILED pending_cancel=CANCELLED jobs_reexecuted=0
+2026-11-30T09:23:10.5439602Z     compute_resource_test.go:107: rows=21 code=JOB_OUTPUT_LIMIT stdout_read=237568 stderr_read=0 limit_stream="stdout" exit=137 oom=false sample_max_bytes=1646592 reported_peak_available=false cleanup=CLEAN remaining_containers=0 remaining_inputs=0 peer_completed_during_fault=false same_worker_next=SUCCEEDED
+2026-11-30T09:23:10.5450303Z     compute_resource_test.go:107: rows=22 code=JOB_OUTPUT_LIMIT stdout_read=0 stderr_read=65536 limit_stream="stderr" exit=137 oom=false sample_max_bytes=2629632 reported_peak_available=false cleanup=CLEAN remaining_containers=0 remaining_inputs=0 peer_completed_during_fault=false same_worker_next=SUCCEEDED
+2026-11-30T09:23:10.5454974Z     compute_resource_test.go:107: rows=20 code=INVALID_INDICATOR_RESULT stdout_read=2 stderr_read=0 limit_stream="" exit=0 oom=false sample_max_bytes=2367488 reported_peak_available=false cleanup=CLEAN remaining_containers=0 remaining_inputs=0 peer_completed_during_fault=false same_worker_next=SUCCEEDED
+2026-11-30T09:23:10.5459911Z     compute_resource_test.go:107: rows=19 code=JOB_PROCESS_FAILED stdout_read=0 stderr_read=0 limit_stream="" exit=137 oom=false sample_max_bytes=2646016 reported_peak_available=false cleanup=CLEAN remaining_containers=0 remaining_inputs=0 peer_completed_during_fault=false same_worker_next=SUCCEEDED
+2026-11-30T09:23:10.5464615Z     compute_resource_test.go:107: rows=23 code=JOB_MEMORY_LIMIT stdout_read=0 stderr_read=0 limit_stream="" exit=137 oom=true sample_max_bytes=1040207872 reported_peak_available=false cleanup=CLEAN remaining_containers=0 remaining_inputs=0 peer_completed_during_fault=true same_worker_next=SUCCEEDED
+2026-11-30T09:23:10.5468958Z     compute_resource_test.go:145: migration_019_to_020=preserved historical_telemetry=null missing_dataset=404 exact_failed_run=true container_started=false
+2026-11-30T09:23:22.4908481Z     indicators_test.go:175: reference_series=7 archive_windows=30 repeat_runs=1 atol=1e-8 rtol=1e-8
+2026-11-30T09:23:56.3253169Z top_level_pass=153 subtest_pass=141 skipped=0
+
+GitHub Actions run 46389361379 / Ubuntu 24.04 / 020290fe788910abb69703ed68151ad944a00c4a
+Verify the sandbox with the race detector
+2026-11-30T09:25:13.9126348Z A16 frozen reference matches 30 windows
+2026-11-30T09:25:14.0133430Z Ran 5 tests in 0.058s
+2026-11-30T09:26:43.8527447Z     compute_contract_test.go:147: production_cli=verified production_socket=0600 archive=922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d parquet_sha256=0b04bfe8bd6fc0787d3d0aada98386ff8f6be93e7170a450d1aa6b09df16b8ac repeat_same=true rows=24 RSI=100 middle=59990.5
+2026-11-30T09:26:43.8556275Z     compute_lifecycle_test.go:105: timeout_running=true explicit_cancel_running=true disconnect_running=true queue_cancel_before_start=true graceful_shutdown=true kill_wait_remove_confirmed=4 stale_cancel_changed_new_attempt=false remaining_containers=0 remaining_input_dirs=0 next_job=SUCCEEDED
+2026-11-30T09:26:43.8559603Z     compute_lifecycle_test.go:158: valid_calculation_cleanup_failure=503 saved_state=SUCCEEDED hidden_result=true quarantine_rows=1 cleanup_attempts=2 recorded_failures=1 retained_reason=UNEXPECTED_INPUT_ENTRY remaining_containers=0 next_job=SUCCEEDED
+2026-11-30T09:26:43.8562286Z     compute_lifecycle_test.go:219: worker_signal=SIGKILL live_orphan_after_death=true recovery_ms=255 old_job_attempts=1 kill_wait_remove=true foreign_worker_still_running=true missing_archive=404 fallback_reads=0 next_job=SUCCEEDED
+2026-11-30T09:26:43.8567414Z     compute_recovery_inventory_test.go:120: real_created_orphan_removed=true stale_container_id_resolved_by_name=true orphan_directory_quarantined=true durable_reason_after_retry=UNEXPECTED_INPUT_ENTRY queued_job=FAILED pending_cancel=CANCELLED jobs_reexecuted=0
+2026-11-30T09:26:43.8582468Z     compute_resource_test.go:107: rows=21 code=JOB_OUTPUT_LIMIT stdout_read=262144 stderr_read=0 limit_stream="stdout" exit=137 oom=false sample_max_bytes=2371584 reported_peak_available=false cleanup=CLEAN remaining_containers=0 remaining_inputs=0 peer_completed_during_fault=false same_worker_next=SUCCEEDED
+2026-11-30T09:26:43.8587184Z     compute_resource_test.go:107: rows=22 code=JOB_OUTPUT_LIMIT stdout_read=0 stderr_read=36864 limit_stream="stderr" exit=137 oom=false sample_max_bytes=2101248 reported_peak_available=false cleanup=CLEAN remaining_containers=0 remaining_inputs=0 peer_completed_during_fault=false same_worker_next=SUCCEEDED
+2026-11-30T09:26:43.8592742Z     compute_resource_test.go:107: rows=20 code=INVALID_INDICATOR_RESULT stdout_read=2 stderr_read=0 limit_stream="" exit=0 oom=false sample_max_bytes=1855488 reported_peak_available=false cleanup=CLEAN remaining_containers=0 remaining_inputs=0 peer_completed_during_fault=false same_worker_next=SUCCEEDED
+2026-11-30T09:26:43.8597299Z     compute_resource_test.go:107: rows=19 code=JOB_PROCESS_FAILED stdout_read=0 stderr_read=0 limit_stream="" exit=137 oom=false sample_max_bytes=2379776 reported_peak_available=false cleanup=CLEAN remaining_containers=0 remaining_inputs=0 peer_completed_during_fault=false same_worker_next=SUCCEEDED
+2026-11-30T09:26:43.8600957Z     compute_resource_test.go:107: rows=23 code=JOB_MEMORY_LIMIT stdout_read=0 stderr_read=0 limit_stream="" exit=137 oom=true sample_max_bytes=1040236544 reported_peak_available=false cleanup=CLEAN remaining_containers=0 remaining_inputs=0 peer_completed_during_fault=true same_worker_next=SUCCEEDED
+2026-11-30T09:26:43.8604268Z     compute_resource_test.go:145: migration_019_to_020=preserved historical_telemetry=null missing_dataset=404 exact_failed_run=true container_started=false
+2026-11-30T09:26:52.2920400Z     indicators_test.go:175: reference_series=7 archive_windows=30 repeat_runs=1 atol=1e-8 rtol=1e-8
+2026-11-30T09:26:52.2978543Z top_level_pass=15 subtest_pass=45 skipped=0

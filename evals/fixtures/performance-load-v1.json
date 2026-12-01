@@ -1,0 +1,14 @@
+{
+  "version": "offline-performance/v1",
+  "order_repetitions": 3,
+  "order_window_ms": 4000,
+  "orders": [
+    {"name": "accepted_fill", "reply": "accept", "hidden_lookups": 0, "outcome": "FILLED"},
+    {"name": "ack_open", "reply": "accept", "hidden_lookups": 0, "outcome": "OPEN_AT_CLOSE"},
+    {"name": "broker_reject", "reply": "reject", "hidden_lookups": 0, "outcome": "REJECTED"},
+    {"name": "recover_fill", "reply": "drop_after_accept", "hidden_lookups": 1, "outcome": "FILLED"},
+    {"name": "unknown_at_close", "reply": "drop_after_accept", "hidden_lookups": 10, "outcome": "UNKNOWN_AT_CLOSE"}
+  ],
+  "burst_requests": 6,
+  "worker_slots": 2
+}

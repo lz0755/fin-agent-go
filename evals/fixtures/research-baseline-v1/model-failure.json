@@ -1,0 +1,53 @@
+{
+  "schema_version": "model-replay/v2",
+  "model": "fixture-model-v1",
+  "turns": [
+    {
+      "http_status": 200,
+      "response": {
+        "model": "fixture-model-v1",
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "tool_calls",
+            "message": {
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "id": "quote",
+                  "type": "function",
+                  "function": {
+                    "name": "market_get_quote",
+                    "arguments": "{\"symbol\":\"BTCUSDT\"}"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 80,
+          "completion_tokens": 20,
+          "total_tokens": 100
+        }
+      }
+    },
+    {
+      "http_status": 429,
+      "expect_tool_replies": [
+        "quote"
+      ],
+      "response": {
+        "error": {
+          "message": "frozen rate limit",
+          "type": "rate_limit"
+        },
+        "usage": {
+          "prompt_tokens": 17,
+          "completion_tokens": 0,
+          "total_tokens": 17
+        }
+      }
+    }
+  ]
+}

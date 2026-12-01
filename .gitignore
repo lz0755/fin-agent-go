@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+/bin/
+/var/
+/.coverage/
+/sandbox-image/*.iid
+/sandbox-image/wheels/
+/web/node_modules/
+/web/assets/console.js

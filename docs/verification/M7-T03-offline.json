@@ -1,0 +1,132 @@
+{
+  "schema": "operator-guide-verification/v1",
+  "layer": "A",
+  "date_utc": "2026-11-30",
+  "source_commit": "df51c35101ae00f46dfb1a6700103e1d33927f7a",
+  "environment": {
+    "go": "go version go1.27.4 linux/amd64",
+    "node": "v24.22.3",
+    "python": "Python 3.12.14",
+    "docker": "29.9.2",
+    "compose": "2.40.3",
+    "docker_controls": "cgroup=none cpu=false memory=false swap=false pids=false"
+  },
+  "persistent_start_stop_restart": {
+    "shell_blocks": 6,
+    "health": "200",
+    "authorized_account_and_index": "200",
+    "unauthorized_account": "401",
+    "account": "paper-demo",
+    "epoch": 1,
+    "nav_before_and_after": "35000",
+    "database_port": 5432,
+    "snapshot_digests": {
+      "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d",
+      "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7"
+    },
+    "snapshot_files_verified": 2,
+    "original_env_reloaded": true,
+    "temporary_project_cleaned": true,
+    "env_file_mode": "0600"
+  },
+  "verification": {
+    "make check": {
+      "status": "PASS",
+      "top_level_pass": 51,
+      "subtest_pass": 254,
+      "skipped": 0,
+      "config_tests_passed": 2
+    },
+    "make probe-restore": {
+      "status": "PASS",
+      "top_level_pass": 9,
+      "subtest_pass": 6,
+      "skipped": 0
+    },
+    "sh scripts/test-offline.sh -run '^TestReplayConsoleBrowser$'": {
+      "status": "PASS",
+      "top_level_pass": 1,
+      "subtest_pass": 0,
+      "skipped": 0,
+      "external_page_requests": 0,
+      "page_errors": 0
+    },
+    "make demo-replay": {
+      "status": "FAIL",
+      "make_exit_code": 2,
+      "top_level_pass": 2,
+      "subtest_pass": 2,
+      "skipped": 0,
+      "failing_paths": [
+        "TestReplayConsoleControlledDemo/approve",
+        "TestReplayConsoleControlledDemo/reject"
+      ],
+      "research_result": "INSUFFICIENT_EVIDENCE",
+      "report_completeness": "PARTIAL"
+    }
+  },
+  "log_excerpts": {
+    "local-page": [
+      "external_page_requests=0 page_errors=0",
+      "console_browser_test.go:166: postgres approvals=2 intents=2 reservations=1 held=0.3 BTC independent_receipts=2 external_orders=2 cancel_receipts=1",
+      "top_level_pass=1 subtest_pass=0 skipped=0"
+    ],
+    "local-demo": [
+      "controlled_demo_test.go:129: controlled demo requires a verified fixed calculation INSUFFICIENT_EVIDENCE PARTIAL",
+      "--- FAIL: TestReplayConsoleControlledDemo/approve (6.34s)",
+      "controlled_demo_test.go:129: controlled demo requires a verified fixed calculation INSUFFICIENT_EVIDENCE PARTIAL",
+      "--- FAIL: TestReplayConsoleControlledDemo/reject (4.98s)",
+      "top_level_pass=2 subtest_pass=2 skipped=0"
+    ],
+    "local-restore": [
+      "top_level_pass=9 subtest_pass=6 skipped=0"
+    ],
+    "local-check": [
+      "top_level_pass=51 subtest_pass=254 skipped=0"
+    ]
+  },
+  "documentation": {
+    "documents": 12,
+    "local_links": 224,
+    "anchors": 7,
+    "sh_blocks_checked": 15,
+    "make_targets": [
+      "build",
+      "check",
+      "demo-console",
+      "demo-replay",
+      "demo-research-console",
+      "prepare",
+      "probe-cancels",
+      "probe-capacity",
+      "probe-drawdown",
+      "probe-epochs",
+      "probe-fills",
+      "probe-image",
+      "probe-indicators",
+      "probe-proposal",
+      "probe-reconciliation",
+      "probe-restore",
+      "probe-resume",
+      "probe-sender",
+      "probe-stream",
+      "test-agent-comparison",
+      "test-bounded-run",
+      "test-corpus",
+      "test-dual-agent",
+      "test-evidence-replay",
+      "test-indicators",
+      "test-install-recovery",
+      "test-matrix",
+      "test-offline",
+      "test-performance",
+      "test-research-approval",
+      "test-research-reports",
+      "test-research-tools",
+      "test-sandbox",
+      "test-single-agent",
+      "web-check"
+    ],
+    "archives": 6
+  }
+}

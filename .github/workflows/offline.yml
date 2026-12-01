@@ -1,0 +1,144 @@
+name: Offline checks
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.11.1'
+      - name: Prepare dependencies
+        run: make prepare
+      - name: Compile and run fixture tests
+        run: make check test-offline probe-image
+      - name: Index corpus, research and performance observations
+        if: always()
+        run: |
+          status=0
+          for events in bin/matrix-runs/*/go-test.jsonl; do
+            python3 -I -B scripts/research-corpus.py --report "$events" > "${events%/*}/research-corpus.json" || status=1
+            python3 -I -B scripts/agent-comparison.py "$events" --output "${events%/*}" || status=1
+            python3 -I -B scripts/performance.py "$events" --output "${events%/*}" || status=1
+          done
+          exit "$status"
+      - name: Save offline matrix results and original events
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-regression-matrix
+          path: bin/matrix-runs/
+          if-no-files-found: warn
+      - name: Verify the sandbox and research tools with the race detector
+        env:
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+          GOTOOLCHAIN: local
+          GOFLAGS: '-race -p=4'
+        run: |
+          make test-sandbox test-research-tools test-evidence-replay test-single-agent test-research-reports test-dual-agent test-research-approval test-research-console demo-replay
+          sh scripts/test-offline.sh -run '^TestMatrixRecoveryCrossFaults$'
+          make test-corpus test-performance
+          make test-bounded-run
+      - name: Save race performance samples
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-performance-race
+          path: bin/performance-runs/
+          if-no-files-found: ignore
+      - name: Save bounded operating observations under the race detector
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-bounded-operations-race
+          path: bin/bounded-runs/
+          if-no-files-found: warn
+  install-recovery:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.11.1'
+      - name: Prepare locked dependencies
+        run: make prepare
+      - name: Rebuild both revisions and exercise installation, upgrade and recovery
+        run: make test-install-recovery
+      - name: Save original install and recovery results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-install-recovery
+          path: bin/install-recovery-runs/
+          if-no-files-found: error
+      - name: Exercise the preregistered operating window and fault limits
+        run: make test-bounded-run
+      - name: Save the bounded operating plan, observations and original events
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-bounded-operations
+          path: bin/bounded-runs/
+          if-no-files-found: warn
+      - name: Build the pinned offline kit and exercise the extracted programs
+        run: make test-offline-candidate
+      - name: Save the qualified Linux amd64 kit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fin-agent-go-offline-v1-linux-amd64
+          path: bin/offline-candidate-runs/*/fin-agent-go-offline-v1-linux-amd64.zip
+          if-no-files-found: error
+          compression-level: 0
+      - name: Retrieve the uploaded candidate and verify its transport digest
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fin-agent-go-offline-v1-linux-amd64
+          path: ${{ runner.temp }}/offline-candidate-download
+          digest-mismatch: error
+      - name: Match the retrieved application ZIP to the successful browser run
+        run: |
+          python3 -I -B - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          directory = Path(os.environ["RUNNER_TEMP"]) / "offline-candidate-download"
+          archive, = directory.rglob("fin-agent-go-offline-v1-linux-amd64.zip")
+          result_path, = Path("bin/offline-candidate-runs").glob("*/result.json")
+          run = json.loads(result_path.read_text())
+          with archive.open("rb") as content:
+              digest = hashlib.file_digest(content, "sha256").hexdigest()
+          size = archive.stat().st_size
+          if run["status"] != "PASS" or (digest, size) != (run["archive_sha256"], run["archive_bytes"]):
+              raise SystemExit("downloaded ZIP differs from the tested package")
+          receipt = {"status": "PASS", "archive_sha256": digest, "archive_bytes": size}
+          result_path.with_name("download.json").write_text(json.dumps(receipt, indent=2) + "\n")
+          print(digest, archive.name)
+          PY
+      - name: Save packaging receipts and original demo events
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-candidate-verification
+          path: |
+            bin/offline-candidate-runs/*/*.json
+            bin/offline-candidate-runs/*/*.jsonl
+            bin/offline-candidate-runs/*/*.log
+          if-no-files-found: warn

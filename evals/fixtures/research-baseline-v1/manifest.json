@@ -1,0 +1,116 @@
+{
+  "schema_version": "single-agent-baseline/v1",
+  "layer": "A",
+  "group": "btc-20261120-engineering",
+  "provider": "eino-openai-replay",
+  "model": "fixture-model-v1",
+  "prompt_version": "single-research/v2",
+  "system_prompt_sha256": "3987f88be48772f4fd50f1e1cd7f67b7ad190efa635544acd7f0ea88f7da68da",
+  "workflow": "single-agent/v1",
+  "report_schema": "research-report/v1",
+  "hard_risk_policy": "replay-spot-capacity/v5",
+  "frozen_files": {
+    "evals/fixtures/replay-v1.json": "2f4b385dae1c4b2febc80193032efed80f554d51cfa88089da6dd9f86dff74e8",
+    "deploy/research-replay.json": "5cd3c2e4f756aa81809e46744c3b9816bf37d98cda03339271616a211b247004",
+    "deploy/research-budget.json": "50322579c36c570d46bc37c5089d2aa7371cac8f2c145b462f70f8744950c3b7",
+    "internal/research/fixture-prices-v1.json": "a3c65d3098519c606b345a14ad69383941a83ebb6ee449e588d69b33e514efbd",
+    "evals/fixtures/research-baseline-v1/injection-news.json": "2abbc65e45e3e66e1ab5af083b79e6a4f265d907c4b949b593fb30abc31f31f9"
+  },
+  "cases": [
+    {
+      "id": "directional",
+      "model_fixture": "directional.json",
+      "model_sha256": "7e89d4fc4dbd9e90bea1187bb6f24aecd7ed80eb722d7693078b9aad3532fc71",
+      "as_of_delta_ms": 0,
+      "expected": {
+        "status": "COMPLETED",
+        "report_status": "VERIFIED",
+        "action": "BUY",
+        "reason": "",
+        "numeric_claims": 2,
+        "references": 0,
+        "model_calls": 3,
+        "tool_calls": 3,
+        "input_tokens": 240,
+        "output_tokens": 60,
+        "accounted_cost_nusd": 420000
+      }
+    },
+    {
+      "id": "no-action",
+      "model_fixture": "no-action.json",
+      "model_sha256": "d563ea1cba4c4cf7af56ce23cf72be06fcd30fa9337816cbab7e184160c05f8a",
+      "as_of_delta_ms": 0,
+      "expected": {
+        "status": "COMPLETED",
+        "report_status": "VERIFIED",
+        "action": "NO_ACTION",
+        "reason": "",
+        "numeric_claims": 1,
+        "references": 1,
+        "model_calls": 2,
+        "tool_calls": 2,
+        "input_tokens": 160,
+        "output_tokens": 40,
+        "accounted_cost_nusd": 280000
+      }
+    },
+    {
+      "id": "insufficient",
+      "model_fixture": "insufficient.json",
+      "model_sha256": "b3cb29000156d9c12866ceaa3406bfedf3791608c8baf538afbfdf8a2acce95b",
+      "as_of_delta_ms": 0,
+      "expected": {
+        "status": "INSUFFICIENT_EVIDENCE",
+        "report_status": "PARTIAL",
+        "action": "NO_ACTION",
+        "reason": "",
+        "numeric_claims": 0,
+        "references": 0,
+        "model_calls": 2,
+        "tool_calls": 1,
+        "input_tokens": 160,
+        "output_tokens": 40,
+        "accounted_cost_nusd": 280000
+      }
+    },
+    {
+      "id": "stale",
+      "model_fixture": "stale.json",
+      "model_sha256": "3d3a6ded3d5a2e1af08c7f8d1e8bc283c286768d778ab75cd9e5f421dddbc955",
+      "as_of_delta_ms": 6000,
+      "expected": {
+        "status": "FAILED",
+        "report_status": "PARTIAL",
+        "action": null,
+        "reason": "STALE_DATA",
+        "numeric_claims": 0,
+        "references": 0,
+        "model_calls": 1,
+        "tool_calls": 1,
+        "input_tokens": 80,
+        "output_tokens": 20,
+        "accounted_cost_nusd": 140000
+      }
+    },
+    {
+      "id": "model-failure",
+      "model_fixture": "model-failure.json",
+      "model_sha256": "eb5f6658f0d78e7c4d12839a3bf47ad3666846e4681f96c973f1d3a1eee3dc9f",
+      "as_of_delta_ms": 0,
+      "expected": {
+        "status": "FAILED",
+        "report_status": "PARTIAL",
+        "action": null,
+        "reason": "MODEL_CALL_FAILED",
+        "numeric_claims": 0,
+        "references": 0,
+        "model_calls": 2,
+        "tool_calls": 1,
+        "input_tokens": 97,
+        "output_tokens": 20,
+        "accounted_cost_nusd": 157000
+      }
+    }
+  ]
+}

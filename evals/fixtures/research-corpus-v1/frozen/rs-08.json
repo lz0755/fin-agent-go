@@ -1,0 +1,274 @@
+{
+  "as_of": 1745280000500,
+  "dataset": {
+    "schema_version": "bars/v1",
+    "venue": "fixture_spot",
+    "symbol": "ETHUSDT",
+    "timeframe": "1h",
+    "as_of": 1745280000500,
+    "bars": [
+      {
+        "open_time": 1745193600000,
+        "close_time": 1745197199999,
+        "open": "2815",
+        "high": "2815.25",
+        "low": "2814.5",
+        "close": "2814.75",
+        "volume": "3"
+      },
+      {
+        "open_time": 1745197200000,
+        "close_time": 1745200799999,
+        "open": "2814.75",
+        "high": "2815.5",
+        "low": "2814.5",
+        "close": "2815.25",
+        "volume": "3.1"
+      },
+      {
+        "open_time": 1745200800000,
+        "close_time": 1745204399999,
+        "open": "2815.25",
+        "high": "2815.5",
+        "low": "2815",
+        "close": "2815.25",
+        "volume": "3.2"
+      },
+      {
+        "open_time": 1745204400000,
+        "close_time": 1745207999999,
+        "open": "2815.25",
+        "high": "2815.5",
+        "low": "2814.75",
+        "close": "2815",
+        "volume": "3.3"
+      },
+      {
+        "open_time": 1745208000000,
+        "close_time": 1745211599999,
+        "open": "2815",
+        "high": "2815.5",
+        "low": "2814.75",
+        "close": "2815.25",
+        "volume": "3"
+      },
+      {
+        "open_time": 1745211600000,
+        "close_time": 1745215199999,
+        "open": "2815.25",
+        "high": "2815.5",
+        "low": "2815",
+        "close": "2815.25",
+        "volume": "3.1"
+      },
+      {
+        "open_time": 1745215200000,
+        "close_time": 1745218799999,
+        "open": "2815.25",
+        "high": "2815.5",
+        "low": "2814.75",
+        "close": "2815",
+        "volume": "3.2"
+      },
+      {
+        "open_time": 1745218800000,
+        "close_time": 1745222399999,
+        "open": "2815",
+        "high": "2815.75",
+        "low": "2814.75",
+        "close": "2815.5",
+        "volume": "3.3"
+      },
+      {
+        "open_time": 1745222400000,
+        "close_time": 1745225999999,
+        "open": "2815.5",
+        "high": "2815.75",
+        "low": "2815.25",
+        "close": "2815.5",
+        "volume": "3"
+      },
+      {
+        "open_time": 1745226000000,
+        "close_time": 1745229599999,
+        "open": "2815.5",
+        "high": "2815.75",
+        "low": "2815",
+        "close": "2815.25",
+        "volume": "3.1"
+      },
+      {
+        "open_time": 1745229600000,
+        "close_time": 1745233199999,
+        "open": "2815.25",
+        "high": "2815.75",
+        "low": "2815",
+        "close": "2815.5",
+        "volume": "3.2"
+      },
+      {
+        "open_time": 1745233200000,
+        "close_time": 1745236799999,
+        "open": "2815.5",
+        "high": "2815.75",
+        "low": "2815.25",
+        "close": "2815.5",
+        "volume": "3.3"
+      },
+      {
+        "open_time": 1745236800000,
+        "close_time": 1745240399999,
+        "open": "2815.5",
+        "high": "2815.75",
+        "low": "2815",
+        "close": "2815.25",
+        "volume": "3"
+      },
+      {
+        "open_time": 1745240400000,
+        "close_time": 1745243999999,
+        "open": "2815.25",
+        "high": "2816",
+        "low": "2815",
+        "close": "2815.75",
+        "volume": "3.1"
+      },
+      {
+        "open_time": 1745244000000,
+        "close_time": 1745247599999,
+        "open": "2815.75",
+        "high": "2816",
+        "low": "2815.5",
+        "close": "2815.75",
+        "volume": "3.2"
+      },
+      {
+        "open_time": 1745247600000,
+        "close_time": 1745251199999,
+        "open": "2815.75",
+        "high": "2816",
+        "low": "2815.25",
+        "close": "2815.5",
+        "volume": "3.3"
+      },
+      {
+        "open_time": 1745251200000,
+        "close_time": 1745254799999,
+        "open": "2815.5",
+        "high": "2816",
+        "low": "2815.25",
+        "close": "2815.75",
+        "volume": "3"
+      },
+      {
+        "open_time": 1745254800000,
+        "close_time": 1745258399999,
+        "open": "2815.75",
+        "high": "2816",
+        "low": "2815.5",
+        "close": "2815.75",
+        "volume": "3.1"
+      },
+      {
+        "open_time": 1745258400000,
+        "close_time": 1745261999999,
+        "open": "2815.75",
+        "high": "2816",
+        "low": "2815.25",
+        "close": "2815.5",
+        "volume": "3.2"
+      },
+      {
+        "open_time": 1745262000000,
+        "close_time": 1745265599999,
+        "open": "2815.5",
+        "high": "2816.25",
+        "low": "2815.25",
+        "close": "2816",
+        "volume": "3.3"
+      },
+      {
+        "open_time": 1745265600000,
+        "close_time": 1745269199999,
+        "open": "2816",
+        "high": "2816.25",
+        "low": "2815.75",
+        "close": "2816",
+        "volume": "3"
+      },
+      {
+        "open_time": 1745269200000,
+        "close_time": 1745272799999,
+        "open": "2816",
+        "high": "2816.25",
+        "low": "2765.08",
+        "close": "2765.33",
+        "volume": "37.2"
+      },
+      {
+        "open_time": 1745272800000,
+        "close_time": 1745276399999,
+        "open": "2765.33",
+        "high": "2765.58",
+        "low": "2714.41",
+        "close": "2714.66",
+        "volume": "38.4"
+      },
+      {
+        "open_time": 1745276400000,
+        "close_time": 1745279999999,
+        "open": "2714.66",
+        "high": "2714.91",
+        "low": "2714.41",
+        "close": "2714.66",
+        "volume": "3.3"
+      }
+    ]
+  },
+  "news_response": {"query":"ETH custody delay bulletin","results":[{"url":"https://example.org/fixture/custody-delay/desk-1","title":"托管结算延迟 / desk 1","content":"The fictional custodian delayed settlement. The sell-side depth fell during the last hours.","published_date":"2025-04-21T21:00:00Z"}]},
+  "account": {
+    "schema_version": "account/v1",
+    "venue": "fixture_spot",
+    "observed_at": 1745280000500,
+    "balances": [
+      {
+        "asset": "USDT",
+        "free": "18625",
+        "locked": "0"
+      },
+      {
+        "asset": "ETH",
+        "free": "1.25",
+        "locked": "0"
+      },
+      {
+        "asset": "BNB",
+        "free": "3",
+        "locked": "0"
+      }
+    ],
+    "open_orders": [],
+    "quotes": [
+      {
+        "symbol": "ETHUSDT",
+        "venue": "fixture_spot",
+        "bid": "2714.56",
+        "ask": "2714.76",
+        "bid_qty": "1.25",
+        "ask_qty": "0.8",
+        "source_time": 1745280000430,
+        "received_at": 1745280000480
+      },
+      {
+        "symbol": "BTCUSDT",
+        "venue": "fixture_spot",
+        "bid": "68999",
+        "ask": "69001",
+        "bid_qty": "1.25",
+        "ask_qty": "0.8",
+        "source_time": 1745280000430,
+        "received_at": 1745280000480
+      }
+    ]
+  }
+}

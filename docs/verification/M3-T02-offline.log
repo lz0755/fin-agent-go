@@ -1,0 +1,117 @@
+M3-T02 / local checks during implementation and CI evidence for c7c16a7. See M3-T02.md for commands and CI URL.
+
+Local Docker capabilities (Go and Engine versions follow)
+MemoryLimit=false SwapLimit=false CPUCfsQuota=false PidsLimit=false SecurityOptions=["name=seccomp,profile=builtin","name=rootless","name=cgroupns"] Warnings=["WARNING: Running in rootless-mode without cgroups. Systemd is required to enable cgroups in rootless-mode."]
+unix:///var/run/docker.sock
+go version go1.27.4 linux/amd64
+29.9.2
+
+Local unrestricted test selection: make check test-offline probe-image (integration exits 1 on this non-delegated daemon)
+top_level_pass=44 subtest_pass=203 skipped=0
+Ran 5 tests in 0.078s
+    compute_contract_test.go:155: worker_socket_mode=0600 unavailable_cgroups_or_seccomp=503 numerical_success=false
+    compute_contract_test.go:193: A19 requires an enforcing Docker daemon: JOB_ISOLATION_UNAVAILABLE
+--- FAIL: TestComputeContractA19Isolation (0.26s)
+    compute_contract_test.go:326: JOB_ISOLATION_UNAVAILABLE
+--- FAIL: TestComputeContractMaximumParquetWindow (0.39s)
+    compute_contract_test.go:341: A21 requires an enforcing Docker daemon: JOB_ISOLATION_UNAVAILABLE
+--- FAIL: TestComputeContractA21ZeroExit (0.32s)
+top_level_pass=142 subtest_pass=131 skipped=0
+make: *** [Makefile:35: test-offline] Error 1
+
+Local unit race / python3 scripts/go-tests.py -race ./...
+top_level_pass=44 subtest_pass=203 skipped=0
+
+Local focused race / TestComputeContractWorker and TestFixedIndicators, including the unavailable-isolation response
+    compute_contract_test.go:156: worker_socket_mode=0600 unavailable_cgroups_or_seccomp=503 numerical_success=false
+    indicators_test.go:175: reference_series=7 archive_windows=30 repeat_runs=1 atol=1e-8 rtol=1e-8
+    indicators_test.go:196: max_rows=10000 historical_up_move_RSI=100 flat_tail_bands=100.01 volatility=0
+    indicators_test.go:213: existing M1 archive rows=24 id=922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d RSI=100 middle=59990.5 volatility=1.6439034508387834e-09
+top_level_pass=4 subtest_pass=35 skipped=0
+
+Local module verification
+all modules verified
+
+Local separate post-regression restart and M0 probe
+{"http_reads": 4, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500", "halt_nav": "33250", "rebound_nav": "36000"}
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+
+GitHub Actions run 46377465545 / Compile and run fixture tests
+top_level_pass=44 subtest_pass=203 skipped=0
+Ran 5 tests in 0.062s
+=== RUN   TestComputeContractWorker
+=== RUN   TestComputeContractWorker/untrusted_image
+--- PASS: TestComputeContractWorker/untrusted_image (0.00s)
+=== RUN   TestComputeContractWorker/host_path
+--- PASS: TestComputeContractWorker/host_path (0.00s)
+=== RUN   TestComputeContractWorker/uninstalled_tool
+--- PASS: TestComputeContractWorker/uninstalled_tool (0.00s)
+=== RUN   TestComputeContractWorker/scope_override
+--- PASS: TestComputeContractWorker/scope_override (0.00s)
+=== RUN   TestComputeContractWorker/unlisted_parameter
+--- PASS: TestComputeContractWorker/unlisted_parameter (0.00s)
+    compute_contract_test.go:177: production_socket=0600 archive=922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d parquet_sha256=0b04bfe8bd6fc0787d3d0aada98386ff8f6be93e7170a450d1aa6b09df16b8ac repeat_same=true rows=24 RSI=100 middle=59990.5
+--- PASS: TestComputeContractWorker (2.88s)
+=== RUN   TestComputeContractA19Isolation
+    compute_contract_test.go:308: concurrent_containers=2 private_inputs=2 visible_files_per_job=1 cpu=1 ram=1GiB extra_swap=0 pids=64 tmpfs=128MiB net=lo seccomp=2 privileges=0 foreign_mounts=0 queue_timeout=true
+--- PASS: TestComputeContractA19Isolation (6.94s)
+=== RUN   TestComputeContractMaximumParquetWindow
+    compute_contract_test.go:335: parquet_rows=10000 last_price_increment=1e-18 RSI=100 volatility=2.2360679774997898e-21
+--- PASS: TestComputeContractMaximumParquetWindow (0.96s)
+=== RUN   TestComputeContractA21ZeroExit
+=== RUN   TestComputeContractA21ZeroExit/truncated-json
+    compute_contract_test.go:359: process_exit=0 output=truncated-json error=INVALID_INDICATOR_RESULT usable_result=false
+--- PASS: TestComputeContractA21ZeroExit/truncated-json (0.51s)
+=== RUN   TestComputeContractA21ZeroExit/NaN
+    compute_contract_test.go:359: process_exit=0 output=NaN error=INVALID_INDICATOR_RESULT usable_result=false
+--- PASS: TestComputeContractA21ZeroExit/NaN (0.45s)
+=== RUN   TestComputeContractA21ZeroExit/overflowing-number
+    compute_contract_test.go:359: process_exit=0 output=overflowing-number error=INVALID_INDICATOR_RESULT usable_result=false
+--- PASS: TestComputeContractA21ZeroExit/overflowing-number (0.46s)
+=== RUN   TestComputeContractA21ZeroExit/wrong-physical-hash
+    compute_contract_test.go:359: process_exit=0 output=wrong-physical-hash error=INVALID_INDICATOR_RESULT usable_result=false
+--- PASS: TestComputeContractA21ZeroExit/wrong-physical-hash (0.47s)
+--- PASS: TestComputeContractA21ZeroExit (2.21s)
+    indicators_test.go:175: reference_series=7 archive_windows=30 repeat_runs=1 atol=1e-8 rtol=1e-8
+    indicators_test.go:213: existing M1 archive rows=24 id=922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d RSI=100 middle=59990.5 volatility=1.6439034508387834e-09
+ok  	github.com/lz0755/fin-agent-go/integration	140.298s
+top_level_pass=145 subtest_pass=135 skipped=0
+{"http_reads": 4, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500", "halt_nav": "33250", "rebound_nav": "36000"}
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+
+GitHub Actions run 46377465545 / Check concurrent compute jobs with the race detector
+=== RUN   TestComputeContractWorker
+=== RUN   TestComputeContractWorker/untrusted_image
+--- PASS: TestComputeContractWorker/untrusted_image (0.00s)
+=== RUN   TestComputeContractWorker/host_path
+--- PASS: TestComputeContractWorker/host_path (0.00s)
+=== RUN   TestComputeContractWorker/uninstalled_tool
+--- PASS: TestComputeContractWorker/uninstalled_tool (0.00s)
+=== RUN   TestComputeContractWorker/scope_override
+--- PASS: TestComputeContractWorker/scope_override (0.00s)
+=== RUN   TestComputeContractWorker/unlisted_parameter
+--- PASS: TestComputeContractWorker/unlisted_parameter (0.00s)
+    compute_contract_test.go:177: production_socket=0600 archive=922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d parquet_sha256=0b04bfe8bd6fc0787d3d0aada98386ff8f6be93e7170a450d1aa6b09df16b8ac repeat_same=true rows=24 RSI=100 middle=59990.5
+--- PASS: TestComputeContractWorker (2.55s)
+=== RUN   TestComputeContractA19Isolation
+    compute_contract_test.go:308: concurrent_containers=2 private_inputs=2 visible_files_per_job=1 cpu=1 ram=1GiB extra_swap=0 pids=64 tmpfs=128MiB net=lo seccomp=2 privileges=0 foreign_mounts=0 queue_timeout=true
+--- PASS: TestComputeContractA19Isolation (6.98s)
+=== RUN   TestComputeContractMaximumParquetWindow
+    compute_contract_test.go:335: parquet_rows=10000 last_price_increment=1e-18 RSI=100 volatility=2.2360679774997898e-21
+--- PASS: TestComputeContractMaximumParquetWindow (2.01s)
+=== RUN   TestComputeContractA21ZeroExit
+=== RUN   TestComputeContractA21ZeroExit/truncated-json
+    compute_contract_test.go:359: process_exit=0 output=truncated-json error=INVALID_INDICATOR_RESULT usable_result=false
+--- PASS: TestComputeContractA21ZeroExit/truncated-json (0.92s)
+=== RUN   TestComputeContractA21ZeroExit/NaN
+    compute_contract_test.go:359: process_exit=0 output=NaN error=INVALID_INDICATOR_RESULT usable_result=false
+--- PASS: TestComputeContractA21ZeroExit/NaN (0.53s)
+=== RUN   TestComputeContractA21ZeroExit/overflowing-number
+    compute_contract_test.go:359: process_exit=0 output=overflowing-number error=INVALID_INDICATOR_RESULT usable_result=false
+--- PASS: TestComputeContractA21ZeroExit/overflowing-number (0.59s)
+=== RUN   TestComputeContractA21ZeroExit/wrong-physical-hash
+    compute_contract_test.go:359: process_exit=0 output=wrong-physical-hash error=INVALID_INDICATOR_RESULT usable_result=false
+--- PASS: TestComputeContractA21ZeroExit/wrong-physical-hash (0.53s)
+--- PASS: TestComputeContractA21ZeroExit (2.86s)
+ok  	github.com/lz0755/fin-agent-go/integration	15.424s
+top_level_pass=4 subtest_pass=9 skipped=0

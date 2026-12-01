@@ -1,0 +1,36 @@
+{
+  "proposal_id": "manual-0001",
+  "binding": {
+    "owner_id": "operator-1",
+    "account_id": "demo",
+    "account_epoch": 7,
+    "environment": "replay"
+  },
+  "issued_at": 1795168801000,
+  "rules": {
+    "venue": "fixture_spot",
+    "market": {
+      "symbol": "BTCUSDT",
+      "status": "TRADING",
+      "baseAsset": "BTC",
+      "quoteAsset": "USDT",
+      "isSpotTradingAllowed": true,
+      "orderTypes": ["LIMIT"],
+      "filters": [
+        {"filterType":"PRICE_FILTER","minPrice":"0.05","maxPrice":"1000000","tickSize":"0.05"},
+        {"filterType":"LOT_SIZE","minQty":"0.00025","maxQty":"10","stepSize":"0.00025"},
+        {"filterType":"NOTIONAL","minNotional":"5","maxNotional":"1000000"}
+      ]
+    }
+  },
+  "draft": {
+    "symbol": "BTCUSDT",
+    "side": "BUY",
+    "limit_price": "60123.0710",
+    "quantity": "0.004399"
+  },
+  "revision": {
+    "issued_at": 1795168846000,
+    "quote_amount": "345.707537499999999999"
+  }
+}

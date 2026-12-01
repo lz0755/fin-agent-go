@@ -1,0 +1,89 @@
+M3-T03 / selected raw evidence from the offline regression. Full CI and reproducible commands are in M3-T03.md.
+
+Local development host / actual Docker capabilities
+MemoryLimit=false SwapLimit=false CPUCfsQuota=false PidsLimit=false
+go version go1.27.4 linux/amd64
+29.9.2
+
+Local regular and unit race checks
+top_level_pass=44 subtest_pass=203 skipped=0
+Ran 5 tests in 0.055s
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+top_level_pass=44 subtest_pass=203 skipped=0
+all modules verified
+
+Local focused strict command (exits nonzero on undelegated Docker)
+    compute_contract_test.go:157: A19 requires an enforcing Docker daemon: JOB_ISOLATION_UNAVAILABLE
+--- FAIL: TestComputeContractA19Isolation (0.12s)
+    compute_contract_test.go:291: JOB_ISOLATION_UNAVAILABLE
+--- FAIL: TestComputeContractMaximumParquetWindow (0.30s)
+    compute_contract_test.go:306: A21 requires an enforcing Docker daemon: JOB_ISOLATION_UNAVAILABLE
+--- FAIL: TestComputeContractA21ZeroExit (0.19s)
+    compute_lifecycle_test.go:21: real lifecycle requires an enforcing Docker daemon: JOB_ISOLATION_UNAVAILABLE
+--- FAIL: TestComputeLifecycleA17TimeoutAndCancel (0.02s)
+    compute_lifecycle_test.go:109: real lifecycle requires an enforcing Docker daemon: JOB_ISOLATION_UNAVAILABLE
+--- FAIL: TestComputeLifecycleA17Quarantine (0.02s)
+    compute_lifecycle_test.go:162: real lifecycle requires an enforcing Docker daemon: JOB_ISOLATION_UNAVAILABLE
+--- FAIL: TestComputeLifecycleA20WorkerRestart (0.02s)
+    compute_lifecycle_test.go:223: real lifecycle requires an enforcing Docker daemon: JOB_ISOLATION_UNAVAILABLE
+--- FAIL: TestComputeLifecycleA20TrustedTimeout (0.03s)
+    compute_recovery_inventory_test.go:120: real_created_orphan_removed=true stale_container_id_resolved_by_name=true orphan_directory_quarantined=true durable_reason_after_retry=UNEXPECTED_INPUT_ENTRY queued_job=FAILED pending_cancel=CANCELLED jobs_reexecuted=0
+    compute_recovery_inventory_test.go:169: daemon_unavailable=QUARANTINED retained_possible_mount=true daemon_restored=CLEAN previous_failure_visible=true
+top_level_pass=3 subtest_pass=6 skipped=0
+
+Final local race run after verifying stale Docker IDs / TestComputeContractWorker, TestComputeLifecycleRecoveredInventory and TestComputeLifecycleUnavailableDaemonRetainsInputs
+    compute_contract_test.go:119: worker_socket_mode=0600 unavailable_cgroups_or_seccomp=503 numerical_success=false
+    compute_recovery_inventory_test.go:120: real_created_orphan_removed=true stale_container_id_resolved_by_name=true orphan_directory_quarantined=true durable_reason_after_retry=UNEXPECTED_INPUT_ENTRY queued_job=FAILED pending_cancel=CANCELLED jobs_reexecuted=0
+    compute_recovery_inventory_test.go:169: daemon_unavailable=QUARANTINED retained_possible_mount=true daemon_restored=CLEAN previous_failure_visible=true
+top_level_pass=3 subtest_pass=6 skipped=0
+
+Local independent application restart
+{"http_reads": 4, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500", "halt_nav": "33250", "rebound_nav": "36000"}
+
+GitHub Actions run 46383861550 / Compile and run fixture tests
+top_level_pass=44 subtest_pass=203 skipped=0
+Ran 5 tests in 0.076s
+=== RUN   TestComputeLifecycleA17TimeoutAndCancel
+    compute_lifecycle_test.go:105: timeout_running=true explicit_cancel_running=true disconnect_running=true queue_cancel_before_start=true graceful_shutdown=true kill_wait_remove_confirmed=4 stale_cancel_changed_new_attempt=false remaining_containers=0 remaining_input_dirs=0 next_job=SUCCEEDED
+--- PASS: TestComputeLifecycleA17TimeoutAndCancel (6.46s)
+=== RUN   TestComputeLifecycleA17Quarantine
+    compute_lifecycle_test.go:158: valid_calculation_cleanup_failure=503 saved_state=SUCCEEDED hidden_result=true quarantine_rows=1 cleanup_attempts=2 recorded_failures=1 retained_reason=UNEXPECTED_INPUT_ENTRY remaining_containers=0 next_job=SUCCEEDED
+--- PASS: TestComputeLifecycleA17Quarantine (6.72s)
+=== RUN   TestComputeLifecycleA20WorkerRestart
+    compute_lifecycle_test.go:219: worker_signal=SIGKILL live_orphan_after_death=true recovery_ms=229 old_job_attempts=1 kill_wait_remove=true foreign_worker_still_running=true missing_archive=404 fallback_reads=0 next_job=SUCCEEDED
+--- PASS: TestComputeLifecycleA20WorkerRestart (1.62s)
+=== RUN   TestComputeLifecycleA20TrustedTimeout
+    compute_lifecycle_test.go:261: worker_down_ms=30011 trusted_wrapper_exit=124 startup_observed_exit=true unnecessary_kill=false remaining_resources=0
+--- PASS: TestComputeLifecycleA20TrustedTimeout (30.76s)
+=== RUN   TestComputeLifecycleRecoveredInventory
+    compute_recovery_inventory_test.go:103: real_created_orphan_removed=true orphan_directory_quarantined=true durable_reason_after_retry=UNEXPECTED_INPUT_ENTRY queued_job=FAILED pending_cancel=CANCELLED jobs_reexecuted=0
+--- PASS: TestComputeLifecycleRecoveredInventory (3.48s)
+=== RUN   TestComputeLifecycleUnavailableDaemonRetainsInputs
+=== RUN   TestComputeLifecycleUnavailableDaemonRetainsInputs/daemon_unavailable
+--- PASS: TestComputeLifecycleUnavailableDaemonRetainsInputs/daemon_unavailable (0.02s)
+    compute_recovery_inventory_test.go:152: daemon_unavailable=QUARANTINED retained_possible_mount=true daemon_restored=CLEAN previous_failure_visible=true
+--- PASS: TestComputeLifecycleUnavailableDaemonRetainsInputs (0.17s)
+top_level_pass=151 subtest_pass=136 skipped=0
+
+GitHub Actions run 46383861550 / Check concurrent compute jobs with the race detector
+=== RUN   TestComputeLifecycleA17TimeoutAndCancel
+    compute_lifecycle_test.go:105: timeout_running=true explicit_cancel_running=true disconnect_running=true queue_cancel_before_start=true graceful_shutdown=true kill_wait_remove_confirmed=4 stale_cancel_changed_new_attempt=false remaining_containers=0 remaining_input_dirs=0 next_job=SUCCEEDED
+--- PASS: TestComputeLifecycleA17TimeoutAndCancel (6.59s)
+=== RUN   TestComputeLifecycleA17Quarantine
+    compute_lifecycle_test.go:158: valid_calculation_cleanup_failure=503 saved_state=SUCCEEDED hidden_result=true quarantine_rows=1 cleanup_attempts=2 recorded_failures=1 retained_reason=UNEXPECTED_INPUT_ENTRY remaining_containers=0 next_job=SUCCEEDED
+--- PASS: TestComputeLifecycleA17Quarantine (6.76s)
+=== RUN   TestComputeLifecycleA20WorkerRestart
+    compute_lifecycle_test.go:219: worker_signal=SIGKILL live_orphan_after_death=true recovery_ms=310 old_job_attempts=1 kill_wait_remove=true foreign_worker_still_running=true missing_archive=404 fallback_reads=0 next_job=SUCCEEDED
+--- PASS: TestComputeLifecycleA20WorkerRestart (1.82s)
+=== RUN   TestComputeLifecycleA20TrustedTimeout
+    compute_lifecycle_test.go:261: worker_down_ms=30016 trusted_wrapper_exit=124 startup_observed_exit=true unnecessary_kill=false remaining_resources=0
+--- PASS: TestComputeLifecycleA20TrustedTimeout (30.81s)
+=== RUN   TestComputeLifecycleRecoveredInventory
+    compute_recovery_inventory_test.go:103: real_created_orphan_removed=true orphan_directory_quarantined=true durable_reason_after_retry=UNEXPECTED_INPUT_ENTRY queued_job=FAILED pending_cancel=CANCELLED jobs_reexecuted=0
+--- PASS: TestComputeLifecycleRecoveredInventory (3.32s)
+=== RUN   TestComputeLifecycleUnavailableDaemonRetainsInputs
+=== RUN   TestComputeLifecycleUnavailableDaemonRetainsInputs/daemon_unavailable
+--- PASS: TestComputeLifecycleUnavailableDaemonRetainsInputs/daemon_unavailable (0.02s)
+    compute_recovery_inventory_test.go:152: daemon_unavailable=QUARANTINED retained_possible_mount=true daemon_restored=CLEAN previous_failure_visible=true
+--- PASS: TestComputeLifecycleUnavailableDaemonRetainsInputs (0.29s)
+top_level_pass=10 subtest_pass=10 skipped=0

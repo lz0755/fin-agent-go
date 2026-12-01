@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fixed indicator result v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset_id",
+    "input_sha256",
+    "tool_version",
+    "parameters",
+    "data_window",
+    "metrics",
+    "quality_status",
+    "warnings"
+  ],
+  "properties": {
+    "dataset_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "input_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "tool_version": {
+      "const": "fixed-indicators/v1"
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rsi_period",
+        "bollinger_period",
+        "bollinger_multiplier",
+        "bollinger_ddof",
+        "volatility_period",
+        "volatility_ddof",
+        "annualized"
+      ],
+      "properties": {
+        "rsi_period": {
+          "const": 14
+        },
+        "bollinger_period": {
+          "const": 20
+        },
+        "bollinger_multiplier": {
+          "const": 2
+        },
+        "bollinger_ddof": {
+          "const": 0
+        },
+        "volatility_period": {
+          "const": 20
+        },
+        "volatility_ddof": {
+          "const": 1
+        },
+        "annualized": {
+          "const": false
+        }
+      }
+    },
+    "data_window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "venue",
+        "symbol",
+        "timeframe",
+        "as_of",
+        "first_open_time",
+        "last_close_time",
+        "row_count"
+      ],
+      "properties": {
+        "venue": {
+          "enum": [
+            "fixture_spot",
+            "binance_spot_testnet"
+          ]
+        },
+        "symbol": {
+          "enum": [
+            "BTCUSDT",
+            "ETHUSDT"
+          ]
+        },
+        "timeframe": {
+          "const": "1h"
+        },
+        "as_of": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 253402300799999
+        },
+        "first_open_time": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 253402300799999
+        },
+        "last_close_time": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 253402300799999
+        },
+        "row_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rsi_14",
+        "bollinger_20",
+        "log_return_volatility_20"
+      ],
+      "properties": {
+        "rsi_14": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "bollinger_20": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "middle",
+                "upper",
+                "lower"
+              ],
+              "properties": {
+                "middle": {
+                  "type": "number"
+                },
+                "upper": {
+                  "type": "number"
+                },
+                "lower": {
+                  "type": "number"
+                }
+              }
+            }
+          ]
+        },
+        "log_return_volatility_20": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "quality_status": {
+      "enum": [
+        "OK",
+        "INSUFFICIENT_HISTORY"
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "RSI_NEEDS_15_CLOSES",
+          "BOLLINGER_NEEDS_20_CLOSES",
+          "VOLATILITY_NEEDS_21_CLOSES"
+        ]
+      }
+    }
+  }
+}

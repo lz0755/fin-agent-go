@@ -1,0 +1,421 @@
+{
+  "mixed/1": {
+    "dataset_id": "f7da9bb952532d7102ede7f516961f80d901c1cef41c273e175b2ee52c097ee4",
+    "metrics": {
+      "rsi_14": null,
+      "bollinger_20": null,
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "RSI_NEEDS_15_CLOSES",
+      "BOLLINGER_NEEDS_20_CLOSES",
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "mixed/14": {
+    "dataset_id": "dba3cfbe937401892df830771baa35037a8805806cd7fb81d27d587df01827f7",
+    "metrics": {
+      "rsi_14": null,
+      "bollinger_20": null,
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "RSI_NEEDS_15_CLOSES",
+      "BOLLINGER_NEEDS_20_CLOSES",
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "mixed/15": {
+    "dataset_id": "898131d1b16275a3b1c2fcb07199902b33986b3edc2b9d7bb740a09dc614fb5e",
+    "metrics": {
+      "rsi_14": 70.46413502109705,
+      "bollinger_20": null,
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "BOLLINGER_NEEDS_20_CLOSES",
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "mixed/16": {
+    "dataset_id": "bebe8ba7348999034bb7775b7eda1ab9421ff6d05e2aab40fdcff8533e9b7f63",
+    "metrics": {
+      "rsi_14": 66.24961855355508,
+      "bollinger_20": null,
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "BOLLINGER_NEEDS_20_CLOSES",
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "mixed/19": {
+    "dataset_id": "147994763a22c04e6ecf70a5c21e28b9bc37ab802c80ba3c8a21adb4a868ac59",
+    "metrics": {
+      "rsi_14": 66.29471265892626,
+      "bollinger_20": null,
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "BOLLINGER_NEEDS_20_CLOSES",
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "mixed/20": {
+    "dataset_id": "d60e9f0e89c8a4e6643d25b1f0d47460f54cc5bf3be2dedc86c253754d850532",
+    "metrics": {
+      "rsi_14": 57.91502067008556,
+      "bollinger_20": {
+        "middle": 45.409,
+        "upper": 47.115328221650216,
+        "lower": 43.70267177834978
+      },
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "mixed/21": {
+    "dataset_id": "d66a4fb5f14e364b51f574d4231c4170568468c4fcd196a4a6ac1a64897acbfc",
+    "metrics": {
+      "rsi_14": 62.8807183099624,
+      "bollinger_20": {
+        "middle": 45.5025,
+        "upper": 47.16873977866332,
+        "lower": 43.83626022133668
+      },
+      "log_return_volatility_20": 0.008736357860547661
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "mixed/22": {
+    "dataset_id": "ac76c1cefa67d61395da103a921be2678cddf9762c2dcc87b37c766a57f5ffe4",
+    "metrics": {
+      "rsi_14": 63.20878871828777,
+      "bollinger_20": {
+        "middle": 45.6105,
+        "upper": 47.17332404639806,
+        "lower": 44.04767595360194
+      },
+      "log_return_volatility_20": 0.008552861292557697
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "mixed/32": {
+    "dataset_id": "2da4837328c4aede2810eb36439da2e1aef950f3d81de5eafd77d9144d079cad",
+    "metrics": {
+      "rsi_14": 34.37263998633132,
+      "bollinger_20": {
+        "middle": 45.3775,
+        "upper": 47.49320201115374,
+        "lower": 43.261797988846254
+      },
+      "log_return_volatility_20": 0.012465380182697888
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "mixed/48": {
+    "dataset_id": "edc4e547212c452db1a21fe787467a33a70a091aaf0a2e56f05ac5668d8e47ee",
+    "metrics": {
+      "rsi_14": 61.457447382791806,
+      "bollinger_20": {
+        "middle": 44.9835,
+        "upper": 46.96317951951825,
+        "lower": 43.00382048048175
+      },
+      "log_return_volatility_20": 0.012581964117546996
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "rising/15": {
+    "dataset_id": "25c9c07172e087b0f9cef08c9f61660730b3c9cfee98d6289dccfd16d5646958",
+    "metrics": {
+      "rsi_14": 100.0,
+      "bollinger_20": null,
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "BOLLINGER_NEEDS_20_CLOSES",
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "rising/20": {
+    "dataset_id": "11aaa98f16b32b897856d0c03afe4323e6706b4b103159791bec8a8942f530b0",
+    "metrics": {
+      "rsi_14": 100.0,
+      "bollinger_20": {
+        "middle": 10.5,
+        "upper": 22.032562594670797,
+        "lower": -1.032562594670796
+      },
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "rising/21": {
+    "dataset_id": "3f492e839f934ee98afe656c3ba6ca417b58052e334a88bb9a832e8c9f688fc8",
+    "metrics": {
+      "rsi_14": 100.0,
+      "bollinger_20": {
+        "middle": 11.5,
+        "upper": 23.032562594670797,
+        "lower": -0.03256259467079589
+      },
+      "log_return_volatility_20": 0.1566285060925236
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "rising/24": {
+    "dataset_id": "fb72ee3caf18e109e330a448887864da29b163cc5c08ab66214ab1071275d13a",
+    "metrics": {
+      "rsi_14": 100.0,
+      "bollinger_20": {
+        "middle": 14.5,
+        "upper": 26.032562594670797,
+        "lower": 2.9674374053292043
+      },
+      "log_return_volatility_20": 0.049941272149695654
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "falling/15": {
+    "dataset_id": "edb514901503a7e1c30a2dce102253c9ec3bffd2b505d6930187c4d9b50e434d",
+    "metrics": {
+      "rsi_14": 0.0,
+      "bollinger_20": null,
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "BOLLINGER_NEEDS_20_CLOSES",
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "falling/21": {
+    "dataset_id": "840bafda29985b6dbb887cd78d90361c2a4025b31f6254492be9a6f2b605ed76",
+    "metrics": {
+      "rsi_14": 0.0,
+      "bollinger_20": {
+        "middle": 21.5,
+        "upper": 33.03256259467079,
+        "lower": 9.967437405329203
+      },
+      "log_return_volatility_20": 0.014449249894386928
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "falling/24": {
+    "dataset_id": "a1f2c917ab5fc6a0b992a3f3f73222ba15d3bc7d2eb566fb211fc8cb930407da",
+    "metrics": {
+      "rsi_14": 0.0,
+      "bollinger_20": {
+        "middle": 18.5,
+        "upper": 30.032562594670797,
+        "lower": 6.967437405329204
+      },
+      "log_return_volatility_20": 0.02069602150954015
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "flat/14": {
+    "dataset_id": "884113886d9ab9e4a3e3077b3f017aa80941bfa4fb3833a39821bb04fbc3b287",
+    "metrics": {
+      "rsi_14": null,
+      "bollinger_20": null,
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "RSI_NEEDS_15_CLOSES",
+      "BOLLINGER_NEEDS_20_CLOSES",
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "flat/15": {
+    "dataset_id": "fba93b5de5ecbc20ce95943993697c768c5bb6048346ef4a2ea76cc22ceead13",
+    "metrics": {
+      "rsi_14": 50.0,
+      "bollinger_20": null,
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "BOLLINGER_NEEDS_20_CLOSES",
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "flat/20": {
+    "dataset_id": "1d7e7630ce64f67142d764e45cf4e661712ee5575ff074bddf3c93822af14964",
+    "metrics": {
+      "rsi_14": 50.0,
+      "bollinger_20": {
+        "middle": 126.125,
+        "upper": 126.125,
+        "lower": 126.125
+      },
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "flat/21": {
+    "dataset_id": "9a6e320beaa38970ad5a5cb223faff7906833489173a8ce86760b3f7efc9aabb",
+    "metrics": {
+      "rsi_14": 50.0,
+      "bollinger_20": {
+        "middle": 126.125,
+        "upper": 126.125,
+        "lower": 126.125
+      },
+      "log_return_volatility_20": 0.0
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "flat/23": {
+    "dataset_id": "54a9b68de64a9861684f7a9c4524ea1e0deb177c066173f966dbb4af830865fe",
+    "metrics": {
+      "rsi_14": 50.0,
+      "bollinger_20": {
+        "middle": 126.125,
+        "upper": 126.125,
+        "lower": 126.125
+      },
+      "log_return_volatility_20": 0.0
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "flat_tail/23": {
+    "dataset_id": "abf785087c225cde15d9487f3670bac4ac668b74a94baa2c85b87b13a7b37478",
+    "metrics": {
+      "rsi_14": 56.01158478954757,
+      "bollinger_20": {
+        "middle": 45.6885,
+        "upper": 47.100396242646745,
+        "lower": 44.27660375735326
+      },
+      "log_return_volatility_20": 0.009119233201010272
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "flat_tail/44": {
+    "dataset_id": "86e34c5e88eef04c341bcf2ac46c8bf1266d667a6db9a367943bbb3fca664bad",
+    "metrics": {
+      "rsi_14": 56.01158478954757,
+      "bollinger_20": {
+        "middle": 45.71,
+        "upper": 45.71,
+        "lower": 45.71
+      },
+      "log_return_volatility_20": 0.0
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "flat_tail/47": {
+    "dataset_id": "ee74ba47265ff37bc83666cbbdb877ceff83c7068c7ff8f65a488c1aca38269e",
+    "metrics": {
+      "rsi_14": 56.01158478954757,
+      "bollinger_20": {
+        "middle": 45.71,
+        "upper": 45.71,
+        "lower": 45.71
+      },
+      "log_return_volatility_20": 0.0
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "small_ticks/15": {
+    "dataset_id": "e766e53d349431d22bc7b8d43df1ac67cfdf77dc649f9eaeeab300f2f7f206ec",
+    "metrics": {
+      "rsi_14": 45.96774193548387,
+      "bollinger_20": null,
+      "log_return_volatility_20": null
+    },
+    "quality_status": "INSUFFICIENT_HISTORY",
+    "warnings": [
+      "BOLLINGER_NEEDS_20_CLOSES",
+      "VOLATILITY_NEEDS_21_CLOSES"
+    ]
+  },
+  "small_ticks/21": {
+    "dataset_id": "6f44e69c2b5deb0993ac6a58b4c304ced9cf1c8374b7c87f29d7480089ab4a1c",
+    "metrics": {
+      "rsi_14": 51.97704821574502,
+      "bollinger_20": {
+        "middle": 9.876543210987654e+19,
+        "upper": 9.876543210987654e+19,
+        "lower": 9.876543210987654e+19
+      },
+      "log_return_volatility_20": 1.0058704006631498e-37
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "small_ticks/26": {
+    "dataset_id": "d585992114a85cd67a07ba2797721e3fb3966d4bb91d3f2fa7503d9eb63acff1",
+    "metrics": {
+      "rsi_14": 48.63436305719566,
+      "bollinger_20": {
+        "middle": 9.876543210987654e+19,
+        "upper": 9.876543210987654e+19,
+        "lower": 9.876543210987654e+19
+      },
+      "log_return_volatility_20": 1.254760605564796e-37
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "wide_range/21": {
+    "dataset_id": "17f10c7be878b38604e1b8304423d1805b3b59c7410e9b036cb4017915fb8e54",
+    "metrics": {
+      "rsi_14": 50.000000000007695,
+      "bollinger_20": {
+        "middle": 5.000000000011926e+18,
+        "upper": 4.858898943541319e+19,
+        "lower": -3.858898943538934e+19
+      },
+      "log_return_volatility_20": 60.60714510815614
+    },
+    "quality_status": "OK",
+    "warnings": []
+  },
+  "wide_range/22": {
+    "dataset_id": "74b4f4c692e65cfe2e3ffdb576dfb02fc278e73d8eb570e2b05456d26851e242",
+    "metrics": {
+      "rsi_14": 49.99999999999768,
+      "bollinger_20": {
+        "middle": 11925715.5,
+        "upper": 35777146.5,
+        "lower": -11925715.5
+      },
+      "log_return_volatility_20": 58.64155247171602
+    },
+    "quality_status": "OK",
+    "warnings": []
+  }
+}

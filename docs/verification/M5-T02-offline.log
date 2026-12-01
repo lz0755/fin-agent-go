@@ -1,0 +1,45 @@
+M5-T02 offline verification. Go 1.27.4, PostgreSQL 17.6, Eino v0.9.23.
+Source dfbbb4a12573ddef67a02b517cdf4936cb841eb3
+https://github.com/lz0755/fin-agent-go/actions/runs/46432193606
+
+Ubuntu 24.04 GitHub Actions. Ordinary full regression, then the research approval race suite.
+top_level_pass=51 subtest_pass=254 skipped=0
+top_level_pass=199 subtest_pass=259 skipped=0
+{"http_reads": 4, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500", "halt_nav": "33250", "rebound_nav": "36000"}
+research_approval_fault_test.go:224: side=SELL current_bid=60049 quantity=0.00075 stale_at_publish_rollback=true changed_quote_at_publish_rollback=true kill_after_checkpoint_rollback=true kill_after_ADK_resume_rollback=true retry_resolution=REJECTED quarantined_evidence_blocks_approval=true corrupted_checkpoint_rejected=true prepares=1 approvals=0 intents=0 holds=0 external_orders=0
+research_approval_fault_test.go:264: worker_timezones_independent=true expiry_minus_one_ms=WAITING at_expiry=RESUMED resolution=EXPIRED business_approval_denied=true foreign_owner_denied=true approvals=0 intents=0 holds=0
+research_approval_fault_test.go:313: migrated_from=024 applied_twice=true original_manual_approval=true original_pending_version=true fabricated_mappings=0
+research_approval_test.go:275: concurrent_prepares=6 side=BUY current_ask=60051 v2_quantity=0.00075 v2_gross_usdt=45.03825 proposal_versions=2 workflow_checkpoints=1 concurrent_resumes=6 state=APPROVED intent=SUBMISSION_UNKNOWN active_submits=1 receipts=1 external_orders=1 intents=1 reservations=1
+top_level_pass=5 subtest_pass=2 skipped=0
+
+Local CLI, separate processes. paper-demo.
+{"run": "hitl-demo", "account": "paper-demo", "status": "INSUFFICIENT_EVIDENCE", "synthesis": "INCOMPLETE_RESEARCH_BRANCHES", "precheck": false, "decision": "NO_ACTION", "totals": {"model_calls": 2, "tool_calls": 4, "accounted_tokens": 200, "accounted_cost_nusd": 280000, "model_calls_without_usage": 0}, "prepare_error": "RESEARCH_PROPOSAL_INELIGIBLE", "handoff_read": "SNAPSHOT_MISSING", "read_after_executor_stopped": true, "repeat_identical": true}
+{"http_reads": 4, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500", "halt_nav": "33250", "rebound_nav": "36000"}
+
+Local make check probe-image; unit race; integration race (auth, legacy, ineligible).
+top_level_pass=51 subtest_pass=254 skipped=0
+A16 frozen reference matches 30 windows
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+top_level_pass=51 subtest_pass=254 skipped=0
+--- PASS: TestResearchApprovalSessionAndLegacy (2.81s)
+--- PASS: TestResearchApprovalIneligible (1.70s)
+top_level_pass=2 subtest_pass=0 skipped=0
+
+Local make test-offline, rootless Docker 29.9.2, cgroup v2, driver none.
+memory_limit=false swap_limit=false cpu_quota=false pids_limit=false
+--- FAIL: TestComputeContractA19Isolation (0.15s)
+--- FAIL: TestComputeContractMaximumParquetWindow (0.30s)
+--- FAIL: TestComputeContractA21ZeroExit (0.22s)
+--- FAIL: TestComputeLifecycleA17TimeoutAndCancel (0.03s)
+--- FAIL: TestComputeLifecycleA17Quarantine (0.02s)
+--- FAIL: TestComputeLifecycleA20WorkerRestart (0.03s)
+--- FAIL: TestComputeLifecycleA20TrustedTimeout (0.02s)
+--- FAIL: TestComputeResourceA18 (0.03s)
+--- FAIL: TestDualAgentFixedResearch (1.53s)
+--- FAIL: TestResearchApprovalFixedRecovery (0.62s)
+--- FAIL: TestResearchApprovalFixedExpiry (0.42s)
+--- FAIL: TestResearchApprovalFixedLifecycle (0.41s)
+--- FAIL: TestSingleAgentFixedFacts (0.50s)
+--- FAIL: TestResearchMCPFixedCalculation (0.37s)
+--- FAIL: TestResearchReportFixedBaseline (0.38s)
+top_level_pass=184 subtest_pass=237 skipped=0

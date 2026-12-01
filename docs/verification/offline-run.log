@@ -1,0 +1,140 @@
+mkdir -p bin
+go build -mod=readonly -o bin/ ./cmd/...
+GOPROXY=off GOTOOLCHAIN=local python3 scripts/go-tests.py ./...
+?   	github.com/lz0755/fin-agent-go/cmd/capability	[no test files]
+?   	github.com/lz0755/fin-agent-go/cmd/fin-agent	[no test files]
+?   	github.com/lz0755/fin-agent-go/internal/api	[no test files]
+=== RUN   TestReadOnlyTestnetContract
+--- PASS: TestReadOnlyTestnetContract (0.00s)
+=== RUN   TestQueryFailures
+=== RUN   TestQueryFailures/AUTH_DENIED
+--- PASS: TestQueryFailures/AUTH_DENIED (0.00s)
+=== RUN   TestQueryFailures/ORDER_NOT_FOUND
+--- PASS: TestQueryFailures/ORDER_NOT_FOUND (0.00s)
+=== RUN   TestQueryFailures/CLOCK_SKEW
+--- PASS: TestQueryFailures/CLOCK_SKEW (0.00s)
+=== RUN   TestQueryFailures/RATE_LIMITED
+--- PASS: TestQueryFailures/RATE_LIMITED (0.00s)
+=== RUN   TestQueryFailures/UNAVAILABLE
+--- PASS: TestQueryFailures/UNAVAILABLE (0.00s)
+=== RUN   TestQueryFailures/INVALID_RESPONSE
+--- PASS: TestQueryFailures/INVALID_RESPONSE (0.00s)
+=== RUN   TestQueryFailures/REDIRECT_BLOCKED
+--- PASS: TestQueryFailures/REDIRECT_BLOCKED (0.00s)
+--- PASS: TestQueryFailures (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/broker	0.005s
+=== RUN   TestConfigurationBoundaries
+=== RUN   TestConfigurationBoundaries/live
+--- PASS: TestConfigurationBoundaries/live (0.00s)
+=== RUN   TestConfigurationBoundaries/trailing
+--- PASS: TestConfigurationBoundaries/trailing (0.00s)
+=== RUN   TestConfigurationBoundaries/valid
+--- PASS: TestConfigurationBoundaries/valid (0.00s)
+=== RUN   TestConfigurationBoundaries/external_listen
+--- PASS: TestConfigurationBoundaries/external_listen (0.00s)
+=== RUN   TestConfigurationBoundaries/broker_override
+--- PASS: TestConfigurationBoundaries/broker_override (0.00s)
+--- PASS: TestConfigurationBoundaries (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/config	0.008s
+=== RUN   TestA15ClosedBars
+=== RUN   TestA15ClosedBars/closed
+--- PASS: TestA15ClosedBars/closed (0.00s)
+=== RUN   TestA15ClosedBars/still_open
+--- PASS: TestA15ClosedBars/still_open (0.00s)
+=== RUN   TestA15ClosedBars/at_cutoff
+--- PASS: TestA15ClosedBars/at_cutoff (0.00s)
+=== RUN   TestA15ClosedBars/bad_close_time
+--- PASS: TestA15ClosedBars/bad_close_time (0.00s)
+=== RUN   TestA15ClosedBars/future_bar
+--- PASS: TestA15ClosedBars/future_bar (0.00s)
+=== RUN   TestA15ClosedBars/duplicate
+--- PASS: TestA15ClosedBars/duplicate (0.00s)
+=== RUN   TestA15ClosedBars/missing_hour
+--- PASS: TestA15ClosedBars/missing_hour (0.00s)
+=== RUN   TestA15ClosedBars/bad_ohlc
+--- PASS: TestA15ClosedBars/bad_ohlc (0.00s)
+=== RUN   TestA15ClosedBars/nan
+--- PASS: TestA15ClosedBars/nan (0.00s)
+=== RUN   TestA15ClosedBars/negative_volume
+--- PASS: TestA15ClosedBars/negative_volume (0.00s)
+=== RUN   TestA15ClosedBars/old_window
+--- PASS: TestA15ClosedBars/old_window (0.00s)
+=== RUN   TestA15ClosedBars/source
+--- PASS: TestA15ClosedBars/source (0.00s)
+=== RUN   TestA15ClosedBars/schema
+--- PASS: TestA15ClosedBars/schema (0.00s)
+--- PASS: TestA15ClosedBars (0.00s)
+=== RUN   TestQuoteTimeAndPrice
+=== RUN   TestQuoteTimeAndPrice/stale
+--- PASS: TestQuoteTimeAndPrice/stale (0.00s)
+=== RUN   TestQuoteTimeAndPrice/future_receive
+--- PASS: TestQuoteTimeAndPrice/future_receive (0.00s)
+=== RUN   TestQuoteTimeAndPrice/source_after_receive
+--- PASS: TestQuoteTimeAndPrice/source_after_receive (0.00s)
+=== RUN   TestQuoteTimeAndPrice/crossed
+--- PASS: TestQuoteTimeAndPrice/crossed (0.00s)
+=== RUN   TestQuoteTimeAndPrice/missing_size
+--- PASS: TestQuoteTimeAndPrice/missing_size (0.00s)
+=== RUN   TestQuoteTimeAndPrice/mixed_venue
+--- PASS: TestQuoteTimeAndPrice/mixed_venue (0.00s)
+--- PASS: TestQuoteTimeAndPrice (0.00s)
+=== RUN   TestNewsObservationBoundary
+--- PASS: TestNewsObservationBoundary (0.00s)
+=== RUN   TestExactDecimal
+--- PASS: TestExactDecimal (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/evidence	0.005s
+=== RUN   TestAccountValidation
+=== RUN   TestAccountValidation/missing_orders
+--- PASS: TestAccountValidation/missing_orders (0.00s)
+=== RUN   TestAccountValidation/duplicate_balance
+--- PASS: TestAccountValidation/duplicate_balance (0.00s)
+=== RUN   TestAccountValidation/unpriced_holding
+--- PASS: TestAccountValidation/unpriced_holding (0.00s)
+=== RUN   TestAccountValidation/missing_cash
+--- PASS: TestAccountValidation/missing_cash (0.00s)
+=== RUN   TestAccountValidation/nondecimal
+--- PASS: TestAccountValidation/nondecimal (0.00s)
+=== RUN   TestAccountValidation/overfill
+--- PASS: TestAccountValidation/overfill (0.00s)
+=== RUN   TestAccountValidation/stale
+--- PASS: TestAccountValidation/stale (0.00s)
+=== RUN   TestAccountValidation/wrong_venue
+--- PASS: TestAccountValidation/wrong_venue (0.00s)
+--- PASS: TestAccountValidation (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/ledger	0.004s
+?   	github.com/lz0755/fin-agent-go/migrations	[no test files]
+WARNING: sonic/ast only supports (go1.17~1.26 and amd64 CPU) or (go1.20~1.26 and arm64 CPU), but your environment is not suitable and will fallback to encoding/json
+=== RUN   TestOfflineDatabaseDestinations
+--- PASS: TestOfflineDatabaseDestinations (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/store	0.004s
+=== RUN   TestModelAdapterToolRoundTrip
+--- PASS: TestModelAdapterToolRoundTrip (0.00s)
+=== RUN   TestProbeToolScopeAndBranchFailure
+--- PASS: TestProbeToolScopeAndBranchFailure (0.00s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/internal/research	0.013s
+top_level_pass=11 subtest_pass=39 skipped=0
+go vet -mod=readonly ./...
+sh scripts/test-offline.sh
+=== RUN   TestA15ArchiveAndA20Missing
+--- PASS: TestA15ArchiveAndA20Missing (0.04s)
+=== RUN   TestA26PortfolioAndBaseline
+    data_test.go:207: epoch=2 nav=35000 outside=BNB initial_btc=30000 pnl=-600 next_day_start=1795255202001
+--- PASS: TestA26PortfolioAndBaseline (0.04s)
+=== RUN   TestReadAPIAndNewsReplay
+--- PASS: TestReadAPIAndNewsReplay (0.03s)
+=== RUN   TestMigrationLockAndDrift
+--- PASS: TestMigrationLockAndDrift (0.03s)
+=== RUN   TestNewsFirstSeenIsPerVersion
+--- PASS: TestNewsFirstSeenIsPerVersion (0.02s)
+PASS
+ok  	github.com/lz0755/fin-agent-go/integration	0.161s
+top_level_pass=5 subtest_pass=0 skipped=0
+{"http_reads": 3, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500"}
+sh scripts/probe-image.sh
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}

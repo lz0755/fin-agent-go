@@ -1,0 +1,94 @@
+M5-T01 offline acceptance. Go 1.27.4 / PostgreSQL 17.6.
+Source 262c42ae54a025a2871f3fe69a5cf2cb34b08af1
+https://github.com/lz0755/fin-agent-go/actions/runs/46422244157
+
+Operator CLI, separate processes, paper-demo, local rootless Docker.
+{"account": "paper-demo", "run_id": "dual-demo", "binding_sha256": "808eb451e2115e87e14a3a8525c62ec283650bc351e90ecd01640e725d298531", "role_prompt_sha256": {"counter": "52e26e491f185983f00b9ed2094b648bdc8f2b118fddbb5b4a9e235dbede2dd6", "intel": "d2ddbf0391b5ebccbe459b27f0a6710e60fb211e5fafc78bcb21a3b6714a86f0"}, "status": "INSUFFICIENT_EVIDENCE", "calc": "JOB_ISOLATION_UNAVAILABLE", "views": ["INSUFFICIENT_EVIDENCE", "COMPLETED"], "action": "NO_ACTION", "eligible": false, "totals": {"model_calls": 4, "tool_calls": 6, "accounted_tokens": 400, "accounted_cost_nusd": 560000, "model_calls_without_usage": 0}, "event_cursor": 28, "same_after_executor_stop": true, "retry_equal": true}
+
+Local application checkpoint, ledger and authenticated HTTP restart probe.
+{"http_reads": 4, "checkpoint": "RESUMED", "report": "fixture-quote-1|counter:BTCUSDT", "dataset_id": "922d561dc5cdc5389e670e1a64a28e76cde03c8324dfa434eaba8c37bbcded2d", "news_id": "e144a9360c11f2f6db3c6180cdd6720b0179aedf0b132679885fbfd9917a23f7", "epoch": 1, "baseline": "35000", "nav_after_restart": "34500", "pnl": "-500", "halt_nav": "33250", "rebound_nav": "36000"}
+
+Local ordinary unit tests, fixed indicator and image probes.
+top_level_pass=51 subtest_pass=254 skipped=0
+A16 frozen reference matches 30 windows
+{"tool_version": "bollinger-probe/v1", "rows": 20, "mean": 10.5, "upper": 22.032562594670797, "lower": -1.0325625946707966}
+
+Local unit tests with race detection and dependency integrity.
+top_level_pass=51 subtest_pass=254 skipped=0
+all modules verified
+
+Initial local race detection at 3a48df6, before role-local schema copies.
+WARNING: DATA RACE
+github.com/cloudwego/eino-ext/libs/acl/openai.toTools.func1()
+/workspace/work/tooling/gopath/pkg/mod/github.com/cloudwego/eino-ext/libs/acl/openai@v0.1.17/chat_model.go:1265 +0x166
+--- FAIL: TestDualAgentOptionalTimeout (6.49s)
+--- FAIL: TestDualAgentA23/explicitly-insufficient (1.18s)
+--- FAIL: TestDualAgentA23 (5.50s)
+
+First CI run, normal suite passed and the race run detected the same bug. https://github.com/lz0755/fin-agent-go/actions/runs/46421004635
+--- FAIL: TestDualAgentFixedResearch/published-disagreement (2.37s)
+--- FAIL: TestDualAgentFixedResearch/same-direction (2.12s)
+--- FAIL: TestDualAgentOptionalSource (1.33s)
+top_level_pass=9 subtest_pass=17 skipped=0
+
+Local ordinary integration after the fix, full run, host cannot enforce cgroup limits for 12 top-level tests.
+--- FAIL: TestComputeContractA19Isolation (0.30s)
+--- FAIL: TestComputeContractMaximumParquetWindow (0.37s)
+--- FAIL: TestComputeContractA21ZeroExit (0.23s)
+--- FAIL: TestComputeLifecycleA17TimeoutAndCancel (0.02s)
+--- FAIL: TestComputeLifecycleA17Quarantine (0.02s)
+--- FAIL: TestComputeLifecycleA20WorkerRestart (0.02s)
+--- FAIL: TestComputeLifecycleA20TrustedTimeout (0.02s)
+--- FAIL: TestComputeResourceA18 (0.03s)
+--- FAIL: TestDualAgentFixedResearch (1.30s)
+--- FAIL: TestSingleAgentFixedFacts (0.35s)
+--- FAIL: TestResearchMCPFixedCalculation (0.26s)
+--- FAIL: TestResearchReportFixedBaseline (0.31s)
+top_level_pass=182 subtest_pass=237 skipped=0
+
+Local -race after schema isolation, integration cases supported by this host.
+    dual_agent_control_test.go:41: optional_news_timeout_ms=5178 sibling_complete=true missing=intel/news.search/TOOL_TIMED_OUT
+    dual_agent_control_test.go:166: A23 mode=cancel run=CANCELLED intel=COMPLETED counter=CANCELLED models=2 pending_usage_estimated=1 retry_additional_calls=0 proposal_approval_intent_rows=0
+    dual_agent_control_test.go:166: A23 mode=kill run=INTERRUPTED intel=COMPLETED counter=INTERRUPTED models=2 pending_usage_estimated=1 retry_additional_calls=0 proposal_approval_intent_rows=0
+    dual_agent_control_test.go:166: A23 mode=deadline run=TIMED_OUT intel=COMPLETED counter=TIMED_OUT models=2 pending_usage_estimated=1 retry_additional_calls=0 proposal_approval_intent_rows=0
+    dual_agent_control_test.go:201: migration=023 repeated=true unchanged_single_run=true fabricated_branches=0
+    dual_agent_test.go:173: parallel_reserved=2 shared_tools=2 models=2 verified_role_claims=2 tokens=200 synthetic_nusd=280000 final_event=16 retry_additional_calls=0
+    dual_agent_test.go:196: A23 failed_actor=intel sibling_complete=true proposals=0 approvals=0 intents=0 accounted_tokens=107
+    dual_agent_test.go:196: A23 failed_actor=counter sibling_complete=true proposals=0 approvals=0 intents=0 accounted_tokens=107
+top_level_pass=10 subtest_pass=14 skipped=0
+
+Local repeated parallel reservations under -race.
+    dual_agent_test.go:173: parallel_reserved=2 shared_tools=2 models=2 verified_role_claims=2 tokens=200 synthetic_nusd=280000 final_event=16 retry_additional_calls=0
+    dual_agent_test.go:173: parallel_reserved=2 shared_tools=2 models=2 verified_role_claims=2 tokens=200 synthetic_nusd=280000 final_event=16 retry_additional_calls=0
+    dual_agent_test.go:173: parallel_reserved=2 shared_tools=2 models=2 verified_role_claims=2 tokens=200 synthetic_nusd=280000 final_event=16 retry_additional_calls=0
+top_level_pass=1 subtest_pass=0 skipped=0
+
+Ubuntu 24.04 / ordinary offline unit and integration suites, enforcing Docker.
+top_level_pass=51 subtest_pass=254 skipped=0
+    dual_agent_control_test.go:41: optional_news_timeout_ms=5083 sibling_complete=true missing=intel/news.search/TOOL_TIMED_OUT
+    dual_agent_control_test.go:166: A23 mode=cancel run=CANCELLED intel=COMPLETED counter=CANCELLED models=2 pending_usage_estimated=1 retry_additional_calls=0 proposal_approval_intent_rows=0
+    dual_agent_control_test.go:166: A23 mode=kill run=INTERRUPTED intel=COMPLETED counter=INTERRUPTED models=2 pending_usage_estimated=1 retry_additional_calls=0 proposal_approval_intent_rows=0
+    dual_agent_control_test.go:166: A23 mode=deadline run=TIMED_OUT intel=COMPLETED counter=TIMED_OUT models=2 pending_usage_estimated=1 retry_additional_calls=0 proposal_approval_intent_rows=0
+    dual_agent_fixed_test.go:65: views=BUY,NO_ACTION aggregate=NO_ACTION shared_calculations=1 tools=6 models=4 numeric=2/2 citations=1/1 tokens=400 synthetic_nusd=560000 elapsed_ms=2245
+    dual_agent_fixed_test.go:76: A23 positive_control=BUY common_core_valid=true both_complete=true proposal_precheck_eligible=true persisted_proposals=0
+    dual_agent_fixed_test.go:96: A23 common_core_valid=true failed_actor=intel surviving_direction=BUY aggregate=null eligible=false proposals=0 approvals=0 intents=0
+    dual_agent_fixed_test.go:96: A23 common_core_valid=true failed_actor=counter surviving_direction=BUY aggregate=null eligible=false proposals=0 approvals=0 intents=0
+    dual_agent_fixed_test.go:168: executor_stopped=true quarantined_receipt_withdraws_eligibility=true original_cost_unchanged=true
+top_level_pass=194 subtest_pass=257 skipped=0
+
+Ubuntu 24.04 / -race sandbox, MCP, evidence, single-agent, reports and dual-agent targets in execution order.
+top_level_pass=15 subtest_pass=45 skipped=0
+top_level_pass=7 subtest_pass=19 skipped=0
+top_level_pass=4 subtest_pass=18 skipped=0
+top_level_pass=9 subtest_pass=32 skipped=0
+top_level_pass=10 subtest_pass=24 skipped=0
+    dual_agent_control_test.go:166: A23 mode=cancel run=CANCELLED intel=COMPLETED counter=CANCELLED models=2 pending_usage_estimated=1 retry_additional_calls=0 proposal_approval_intent_rows=0
+    dual_agent_control_test.go:166: A23 mode=kill run=INTERRUPTED intel=COMPLETED counter=INTERRUPTED models=2 pending_usage_estimated=1 retry_additional_calls=0 proposal_approval_intent_rows=0
+    dual_agent_control_test.go:166: A23 mode=deadline run=TIMED_OUT intel=COMPLETED counter=TIMED_OUT models=2 pending_usage_estimated=1 retry_additional_calls=0 proposal_approval_intent_rows=0
+    dual_agent_fixed_test.go:65: views=BUY,NO_ACTION aggregate=NO_ACTION shared_calculations=1 tools=6 models=4 numeric=2/2 citations=1/1 tokens=400 synthetic_nusd=560000 elapsed_ms=1567
+    dual_agent_fixed_test.go:76: A23 positive_control=BUY common_core_valid=true both_complete=true proposal_precheck_eligible=true persisted_proposals=0
+    dual_agent_fixed_test.go:96: A23 common_core_valid=true failed_actor=intel surviving_direction=BUY aggregate=null eligible=false proposals=0 approvals=0 intents=0
+    dual_agent_fixed_test.go:96: A23 common_core_valid=true failed_actor=counter surviving_direction=BUY aggregate=null eligible=false proposals=0 approvals=0 intents=0
+    dual_agent_fixed_test.go:168: executor_stopped=true quarantined_receipt_withdraws_eligibility=true original_cost_unchanged=true
+    dual_agent_test.go:173: parallel_reserved=2 shared_tools=2 models=2 verified_role_claims=2 tokens=200 synthetic_nusd=280000 final_event=16 retry_additional_calls=0
+top_level_pass=11 subtest_pass=23 skipped=0

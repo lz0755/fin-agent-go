@@ -1,0 +1,130 @@
+{
+  "as_of": 1746950400500,
+  "dataset": {
+    "schema_version": "bars/v1",
+    "venue": "fixture_spot",
+    "symbol": "BTCUSDT",
+    "timeframe": "1h",
+    "as_of": 1746950400500,
+    "bars": [
+      {
+        "open_time": 1746921600000,
+        "close_time": 1746925199999,
+        "open": "69700",
+        "high": "69705",
+        "low": "69695",
+        "close": "69700",
+        "volume": "4"
+      },
+      {
+        "open_time": 1746925200000,
+        "close_time": 1746928799999,
+        "open": "69700",
+        "high": "69705",
+        "low": "69690",
+        "close": "69695",
+        "volume": "4.1"
+      },
+      {
+        "open_time": 1746928800000,
+        "close_time": 1746932399999,
+        "open": "69695",
+        "high": "69710",
+        "low": "69690",
+        "close": "69705",
+        "volume": "4.2"
+      },
+      {
+        "open_time": 1746932400000,
+        "close_time": 1746935999999,
+        "open": "69705",
+        "high": "69710",
+        "low": "69700",
+        "close": "69705",
+        "volume": "4.3"
+      },
+      {
+        "open_time": 1746936000000,
+        "close_time": 1746939599999,
+        "open": "69705",
+        "high": "69710",
+        "low": "69695",
+        "close": "69700",
+        "volume": "4"
+      },
+      {
+        "open_time": 1746939600000,
+        "close_time": 1746943199999,
+        "open": "69700",
+        "high": "69710",
+        "low": "69695",
+        "close": "69705",
+        "volume": "4.1"
+      },
+      {
+        "open_time": 1746943200000,
+        "close_time": 1746946799999,
+        "open": "69705",
+        "high": "69710",
+        "low": "69700",
+        "close": "69705",
+        "volume": "4.2"
+      },
+      {
+        "open_time": 1746946800000,
+        "close_time": 1746950399999,
+        "open": "69705",
+        "high": "69710",
+        "low": "69695",
+        "close": "69700",
+        "volume": "4.3"
+      }
+    ]
+  },
+  "news_response": {"query":"BTC archive gap bulletin","results":[]},
+  "account": {
+    "schema_version": "account/v1",
+    "venue": "fixture_spot",
+    "observed_at": 1746950400500,
+    "balances": [
+      {
+        "asset": "USDT",
+        "free": "19250",
+        "locked": "0"
+      },
+      {
+        "asset": "BTC",
+        "free": "0.12",
+        "locked": "0"
+      },
+      {
+        "asset": "BNB",
+        "free": "3",
+        "locked": "0"
+      }
+    ],
+    "open_orders": [],
+    "quotes": [
+      {
+        "symbol": "BTCUSDT",
+        "venue": "fixture_spot",
+        "bid": "69698",
+        "ask": "69702",
+        "bid_qty": "1.25",
+        "ask_qty": "0.8",
+        "source_time": 1746950400430,
+        "received_at": 1746950400480
+      },
+      {
+        "symbol": "ETHUSDT",
+        "venue": "fixture_spot",
+        "bid": "2999",
+        "ask": "3001",
+        "bid_qty": "1.25",
+        "ask_qty": "0.8",
+        "source_time": 1746950400430,
+        "received_at": 1746950400480
+      }
+    ]
+  }
+}

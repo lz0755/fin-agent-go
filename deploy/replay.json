@@ -1,0 +1,7 @@
+{
+  "mode": "replay",
+  "account_id": "paper-demo",
+  "owner_id": "local-operator",
+  "listen": "127.0.0.1:8080",
+  "snapshot_dir": "./var/replay/snapshots"
+}
