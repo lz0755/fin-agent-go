@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core'
 
 import { checkStudy } from './research-browser-check.mjs'
 import { checkControlledDemo } from './controlled-demo-check.mjs'
+import { checkPending, checkCancel, checkDenial } from './pending-browser-check.mjs'
 
 const chunks = []
 for await (const chunk of process.stdin) chunks.push(chunk)
@@ -73,6 +74,20 @@ try {
     await checkControlledDemo({ page, scenario, btn, nav, clickReply, screenshot })
   } else if (scenario.startsWith('study-')) {
     await checkStudy({ page, context, origin, scenario, btn, nav, clickReply, screenshot })
+  } else if (scenario === 'history') {
+    await nav('订单记录')
+    await page.getByText(/共 101 笔意图 · 活跃 1 笔/).waitFor()
+    assert.equal(await page.getByRole('row').count(), 102)
+    await btn('申请撤单').click()
+    const result = await clickReply('确认操作', '/api/orders/1/cancel')
+    assert.equal(result.cancel.cancel_state, 'REQUESTED')
+    await page.getByRole('status').filter({ hasText: '撤单请求' }).waitFor()
+  } else if (scenario === 'overdue') {
+    await nav('订单记录')
+    await page.getByText(/最长已等待 \d+ 秒/).waitFor()
+    await page.getByText(/1 笔需人工核对/).waitFor()
+    await page.getByRole('row').filter({ hasText: '需人工核对' }).waitFor()
+    assert.equal(await btn('申请撤单').count(), 0)
   } else if (scenario === 'drawdown') {
     await page.getByText('日内亏损已触发熔断，新增买入暂停。', { exact: false }).waitFor()
     await nav('提案审批')
@@ -126,6 +141,9 @@ try {
     assert.match(await page.getByRole('dialog').innerText(), /ETHUSDT.*0\.2.*v2/)
     await btn('返回').click()
     assert.equal(await page.getByRole('dialog').count(), 0)
+    const session = await page.evaluate(async () => (await (await fetch('/api/operator/session')).json()).binding)
+    assert.ok(session.account_epoch > 0)
+    await checkDenial({ page, origin, btn, path, id, session })
     await btn('批准此版本').click()
     // Commit through the real HTTP server, then drop just its reply to the page.
     let committed
@@ -141,8 +159,7 @@ try {
     )
     await btn('确认操作').click()
     await btn('查询回执').waitFor()
-    await page.reload()
-    await btn('查询回执').waitFor()
+    await checkPending({ page, origin, btn, token, committed })
     const [persisted] = await Promise.all([
       page.waitForResponse(
         (r) => new URL(r.url()).pathname === '/api/operator/receipts/' + committed.request_key,
@@ -156,10 +173,7 @@ try {
     await nav('订单记录')
     const row = page.getByRole('row').filter({ hasText: 'ETHUSDT' })
     await row.getByRole('button', { name: '申请撤单' }).click()
-    const canceled = await clickReply(
-      '确认操作',
-      '/api/orders/' + approved.intent.intent_id + '/cancel',
-    )
+    const canceled = await checkCancel({ page, origin, btn, approved })
     assert.equal(canceled.cancel.cancel_state, 'REQUESTED')
     await row.getByText('撤单已确认', { exact: true }).waitFor()
     assert.match(await row.innerText(), /已撤销/)

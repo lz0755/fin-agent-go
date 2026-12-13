@@ -2,6 +2,7 @@ export class ApiError extends Error {
   constructor(
     readonly code: string,
     readonly status: number,
+    readonly body?: Receipt,
   ) {
     super(code)
   }
@@ -74,11 +75,20 @@ export interface Order {
   release_check_id?: number
   cancel_request_id?: number
   cancel_state: string
+  unknown_since?: number
+  manual_review_required?: boolean
 }
 export interface Board {
   binding: Binding
   proposals: Summary[]
-  orders: { recent_orders: Order[]; intent_count: number }
+  orders: {
+    recent_orders: Order[]
+    active_orders: Order[]
+    intent_count: number
+    unknown_count: number
+    oldest_unknown_since?: number
+    manual_review_count: number
+  }
   pending_count: number
   open_order_count: number
   server_time: number
@@ -112,8 +122,15 @@ export interface Receipt {
   proposal_id?: string
   version?: number
   state?: string
-  intent?: { intent_id: number; state: string }
-  cancel?: { request_id: number; cancel_state: string }
+  intent?: { intent_id: number; client_order_id: string; state: string }
+  cancel?: { request_id: number; intent_id: number; cancel_state: string }
+  account_id?: string
+  account_epoch?: number
+  actor?: string
+  review_hash?: string
+  halt_at?: number
+  observed_at?: number
+  checked_at?: number
   portfolio_version?: number
   error?: string
 }

@@ -77,7 +77,7 @@ func reviewReplayOrder(ctx context.Context, db RiskReader, v proposal.Version, a
 		return ReviewedRisk{}, evidence.ErrCorrupt
 	}
 	return ReviewedRisk{Binding: b, Reference: v.Reference(), PortfolioVersion: portfolio, PolicyVersion: risk.PolicyVersion,
-		AccountAsOf: observed, QuoteAsOf: d.QuoteAsOf, FeeBufferUSDT: d.Fee.String(), capacity: &d}, nil
+		AccountAsOf: observed, QuoteAsOf: d.QuoteAsOf, FeeBufferUSDT: d.Fee.String(), capacity: &d, quotes: snapshot.Quotes}, nil
 }
 
 func readRiskHolds(ctx context.Context, db RiskReader, b proposal.Binding, ownIntent int64) ([]risk.Hold, error) {

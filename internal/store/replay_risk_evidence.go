@@ -31,19 +31,11 @@ func checkResumePrices(ctx context.Context, tx pgx.Tx, local ledger.Snapshot, at
 	if err != nil || evidence.UTCDay(local.ObservedAt) != evidence.UTCDay(at) {
 		return view, ResumeIssue("ACCOUNT_NOT_FRESH")
 	}
-	for _, q := range local.Quotes {
-		var different bool
-		err = tx.QueryRow(ctx, `SELECT COALESCE((SELECT (payload->>'bid')::numeric<>$4::text::numeric OR (payload->>'ask')::numeric<>$5::text::numeric
-            FROM market_quotes WHERE venue=$1 AND symbol=$2 AND received_at>$3 AND received_at<=$6
-            ORDER BY received_at DESC LIMIT 1),false)`, local.Venue, q.Symbol, q.ReceivedAt, q.Bid, q.Ask, at).Scan(&different)
-		if err != nil {
-			return view, err
-		}
-		if different {
-			return view, ResumeIssue("ACCOUNT_PREDATES_QUOTE")
-		}
+	err = checkLatestPrices(ctx, tx, local.Quotes, at)
+	if errors.Is(err, evidence.ErrStale) {
+		return view, ResumeIssue("ACCOUNT_PREDATES_QUOTE")
 	}
-	return view, nil
+	return view, err
 }
 
 func (r RiskResumer) inspect(ctx context.Context, tx pgx.Tx, b proposal.Binding, version int64, policy string) (ResumeReview, []byte, error) {

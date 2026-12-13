@@ -24,6 +24,7 @@ type ReviewedRisk struct {
 	AccountAsOf, QuoteAsOf int64
 	FeeBufferUSDT          string
 	capacity               *risk.Decision
+	quotes                 []evidence.Quote
 }
 
 // RiskReader exposes transaction-local data for pending orders and unreflected reservations.
@@ -165,6 +166,12 @@ func (p Proposals) Confirm(ctx context.Context, b proposal.Binding, ref proposal
 		// Quote-only snapshots can advance the observation time without changing the portfolio version.
 		latestAccount, protection, err := latestProtection(ctx, tx, b)
 		if err != nil {
+			return err
+		}
+		if err := reviewed.lockPrices(ctx, tx); err != nil {
+			return err
+		}
+		if err := checkLatestPrices(ctx, tx, reviewed.quotes, p.nowMillis()); err != nil {
 			return err
 		}
 		finalAt := p.nowMillis()

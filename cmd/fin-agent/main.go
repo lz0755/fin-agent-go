@@ -27,7 +27,7 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/tools"
 )
 
-const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | begin-epoch-reset DIR KEY | epoch-status KEY | review-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET | confirm-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET HASH | epoch-audit EPOCH KIND [AFTER] | serve-operator SOCKET RUNTIME_DIR | reconcile-risk-baseline SOCKET RUNTIME_DIR | review-risk-resume SOCKET RUNTIME_DIR | resume-risk SOCKET RUNTIME_DIR KEY HASH | risk-resume-status KEY | observe-replay SOCKET | import-replay-quotes FILE | run-research BINDINGS BUDGET MODEL_FIXTURE SOCKET | run-dual-research BINDINGS BUDGET ROLE_FIXTURE SOCKET | research-run RUN_ID | research-report RUN_ID | cancel-research RUN_ID | prepare-research-approval RUN_ID USDT RUNTIME_DIR | research-approval RUN_ID | resume-research-approval PROPOSAL_ID VERSION RUNTIME_DIR | serve-research-mcp BINDINGS SOCKET | import-news-recording SOURCE_CONFIG SNAPSHOT_ID | verify-news-citations BINDINGS RECEIPTS REFERENCES | compute-indicators SOCKET JOB_ID DATASET_ID | capture-market | capture-account [--reconciled] | capture-news QUERY"
+const usage = "fin-agent [-config FILE] migrate | import-fixture FILE | account | serve | reconciliation | fills | orders | request-cancel INTENT_ID KEY | run-replay-sender SOCKET RUNTIME_DIR | reconcile-replay SOCKET RUNTIME_DIR [--process-cancels] | retain-replay POLICY [--apply NEW_BUNDLE] | backup-replay BUNDLE | restore-replay BUNDLE RUNTIME_DIR | review-restored-replay SOCKET RUNTIME_DIR | recovery-status RUNTIME_DIR | begin-epoch-reset DIR KEY | epoch-status KEY | review-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET | confirm-epoch-reset DIR KEY OLD_SOCKET NEW_SOCKET HASH | epoch-audit EPOCH KIND [AFTER] | serve-operator SOCKET RUNTIME_DIR | reconcile-risk-baseline SOCKET RUNTIME_DIR | review-risk-resume SOCKET RUNTIME_DIR | resume-risk SOCKET RUNTIME_DIR KEY HASH | risk-resume-status KEY | observe-replay SOCKET | import-replay-quotes FILE | run-research BINDINGS BUDGET MODEL_FIXTURE SOCKET | run-dual-research BINDINGS BUDGET ROLE_FIXTURE SOCKET | research-run RUN_ID | research-report RUN_ID | cancel-research RUN_ID | prepare-research-approval RUN_ID USDT RUNTIME_DIR | research-approval RUN_ID | resume-research-approval PROPOSAL_ID VERSION RUNTIME_DIR | serve-research-mcp BINDINGS SOCKET | import-news-recording SOURCE_CONFIG SNAPSHOT_ID | verify-news-citations BINDINGS RECEIPTS REFERENCES | compute-indicators SOCKET JOB_ID DATASET_ID | capture-market | capture-account [--reconciled] | capture-news QUERY"
 
 func output(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
 
@@ -140,7 +140,7 @@ func run() error {
 		return err
 	}
 	switch args[0] {
-	case "serve-research-mcp", "import-news-recording", "verify-news-citations", "compute-indicators", "serve-operator", "reconcile-risk-baseline", "review-risk-resume", "resume-risk", "risk-resume-status", "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes", "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
+	case "serve-research-mcp", "import-news-recording", "verify-news-citations", "compute-indicators", "serve-operator", "reconcile-risk-baseline", "review-risk-resume", "resume-risk", "risk-resume-status", "begin-epoch-reset", "review-epoch-reset", "confirm-epoch-reset", "epoch-status", "epoch-audit", "observe-replay", "import-replay-quotes", "run-replay-sender", "reconcile-replay", "reconciliation", "fills", "orders", "request-cancel", "retain-replay", "backup-replay", "restore-replay", "review-restored-replay", "recovery-status":
 		if c.Mode != config.Replay {
 			return evidence.ErrScope
 		}
@@ -183,6 +183,20 @@ func run() error {
 			return err
 		}
 		return output(r)
+	case args[0] == "retain-replay" && (len(args) == 2 || len(args) == 4 && args[2] == "--apply" && args[3] != ""):
+		var policy store.RetentionPolicy
+		if err := loadJSON(args[1], &policy); err != nil {
+			return err
+		}
+		dest := ""
+		if len(args) == 4 {
+			dest = args[3]
+		}
+		report, err := a.RetainReplay(root, c.AccountID, policy, dest)
+		if err != nil {
+			return err
+		}
+		return output(report)
 	case len(args) == 2 && args[0] == "backup-replay":
 		m, err := a.BackupReplay(root, c.AccountID, args[1])
 		if err != nil {
@@ -301,7 +315,8 @@ func run() error {
 			return err
 		}
 		return output(report)
-	case args[0] == "reconcile-replay" && (len(args) == 3 || len(args) == 4 && args[3] == "--process-cancels"):
+	case args[0] == "run-replay-sender" && len(args) == 3,
+		args[0] == "reconcile-replay" && (len(args) == 3 || len(args) == 4 && args[3] == "--process-cancels"):
 		account, err := accounts.Current(ctx)
 		if err != nil {
 			return err
@@ -309,6 +324,28 @@ func run() error {
 		reader, err := replayclient.Dial(args[1], broker.Scope{Venue: c.Mode.Venue(), AccountID: c.AccountID, Epoch: account.Epoch})
 		if err != nil {
 			return err
+		}
+		if args[0] == "run-replay-sender" {
+			sender, err := store.OpenReplaySender(ctx, store.ReplaySenderConfig{Accounts: accounts, RuntimeDir: args[2], Rules: proposal.ReplayRules}, reader)
+			if err != nil {
+				return err
+			}
+			defer sender.Close()
+			ticker := time.NewTicker(time.Second)
+			defer ticker.Stop()
+			for {
+				if err = sender.ProcessReplay(root); err != nil {
+					if errors.Is(err, context.Canceled) && root.Err() != nil {
+						return nil
+					}
+					return err
+				}
+				select {
+				case <-root.Done():
+					return nil
+				case <-ticker.C:
+				}
+			}
 		}
 		if len(args) == 4 {
 			err = store.RunReplayCancels(root, accounts, args[2], reader)

@@ -122,10 +122,15 @@ func (s Archive) save(ctx context.Context, m Meta, value any, news []evidence.It
 	}
 	m.ID = evidence.Hash(b)
 	m.SHA256 = m.ID
-	if err = s.publish(b, m.ID); err != nil {
-		return Meta{}, err
-	}
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		// Hold the same table lock as an insert while publishing the file.
+		// Concurrent publishers remain compatible, retention must wait.
+		if _, err := tx.Exec(ctx, "LOCK TABLE artifacts IN ROW EXCLUSIVE MODE"); err != nil {
+			return err
+		}
+		if err := s.publish(b, m.ID); err != nil {
+			return err
+		}
 		// Concurrent publishers can conflict on either the ID or its unique storage_ref.
 		// Re-read and compare all metadata before an existing row counts as this artifact.
 		added, err := tx.Exec(ctx, `INSERT INTO artifacts(id,kind,schema_version,venue,symbol,timeframe,as_of,row_count,storage_ref,sha256)

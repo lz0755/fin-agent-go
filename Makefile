@@ -12,7 +12,8 @@ fmt:
 	gofmt -w cmd internal integration migrations/migrations.go web/assets.go
 
 fmt-check:
-	@test -z "$$(gofmt -l cmd internal integration migrations/migrations.go web/assets.go)" || (gofmt -l cmd internal integration migrations/migrations.go web/assets.go && exit 1)
+	@files=$$(gofmt -l cmd internal integration migrations/migrations.go web/assets.go) || exit $$?; \
+	if [ -n "$$files" ]; then printf '%s\n' "$$files"; exit 1; fi
 
 web-build:
 	npm --prefix web run check
@@ -147,4 +148,5 @@ check: fmt-check build test-unit test-indicators probe-proposal
 	python3 -I -B evals/tests/performance_test.py
 	python3 -I -B evals/tests/bounded_operations_test.py
 	python3 -I -B evals/tests/replay_env_test.py
+	python3 -I -B evals/tests/review_checks_test.py ReviewChecks.test_fmt ReviewChecks.test_retention_pins
 	python3 -I -B evals/tests/offline_candidate_test.py

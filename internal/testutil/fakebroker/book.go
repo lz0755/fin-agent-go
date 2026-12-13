@@ -108,20 +108,54 @@ func Open(ctx context.Context, pool *pgxpool.Pool, scope broker.Scope, script Sc
 	if err != nil {
 		return nil, err
 	}
-	var saved []byte
-	if err = pool.QueryRow(ctx, "SELECT script FROM fake_broker_books WHERE "+key, scope.Venue, scope.AccountID, scope.Epoch).Scan(&saved); err != nil {
+	b, err := existingBook(ctx, pool, scope)
+	if err != nil {
 		return nil, err
 	}
-	var fixed Script
-	if err = json.Unmarshal(saved, &fixed); err != nil {
-		return nil, err
-	}
-	canonical, err := json.Marshal(fixed)
+	canonical, err := json.Marshal(b.script)
 	if err != nil {
 		return nil, err
 	}
 	if string(canonical) != string(data) {
 		return nil, errors.New("fixture scope already has a different script")
+	}
+	return b, nil
+}
+
+// Reopen never creates or seeds a missing ledger. A restart must see the
+// original balances, effects and remaining scripted outcomes.
+func Reopen(ctx context.Context, pool *pgxpool.Pool, scope broker.Scope) (*Book, error) {
+	if scope.Venue != config.Replay.Venue() || !config.ValidIdentifier(scope.AccountID) || scope.Epoch < 1 {
+		return nil, evidence.ErrScope
+	}
+	b, err := existingBook(ctx, pool, scope)
+	if err != nil {
+		return nil, err
+	}
+	s, err := b.load(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	if s.RetiredBy != nil {
+		return nil, evidence.ErrScope
+	}
+	if _, _, err = openingFunds(s.OpeningBalances); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+func existingBook(ctx context.Context, pool *pgxpool.Pool, scope broker.Scope) (*Book, error) {
+	var saved []byte
+	if err := pool.QueryRow(ctx, "SELECT script FROM fake_broker_books WHERE "+key, scope.Venue, scope.AccountID, scope.Epoch).Scan(&saved); err != nil {
+		return nil, err
+	}
+	var fixed Script
+	if err := json.Unmarshal(saved, &fixed); err != nil {
+		return nil, err
+	}
+	if err := fixed.validate(); err != nil {
+		return nil, err
 	}
 	return &Book{pool: pool, scope: scope, script: fixed, streamCut: make(chan struct{}), deliverySignal: make(chan struct{})}, nil
 }

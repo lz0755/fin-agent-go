@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
@@ -139,20 +138,15 @@ func (s Server) Handler(token string) (http.Handler, error) {
 		mux.HandleFunc("GET /api/research-runs/{id}", s.researchStatus)
 		mux.HandleFunc(researchEventsPattern, s.researchEvents)
 	}
+	tracer := s.tracer()
 	want := sha256.Sum256([]byte("Bearer " + token))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := rand.Text()
-		started := time.Now()
-		w.Header().Set("X-Request-ID", id)
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		// Log only the mux template, never a user URL, query, token or body.
 		_, pattern := mux.Handler(r)
-		defer func() {
-			if s.Logger != nil {
-				s.Logger.Info("request", "request_id", id, "route", pattern, "elapsed_ms", time.Since(started).Milliseconds())
-			}
-		}()
+		r, finish := beginRequest(tracer, w, r, pattern)
+		defer finish()
 		if r.URL.Path != "/healthz" {
 			got := sha256.Sum256([]byte(r.Header.Get("Authorization")))
 			if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {

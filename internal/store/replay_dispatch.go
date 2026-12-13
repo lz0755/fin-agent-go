@@ -23,6 +23,41 @@ func (s *ReplaySender) Wake(ctx context.Context, eventID int64) (Intent, error) 
 	return s.deliver(ctx, eventID)
 }
 
+// ProcessReplay polls a single owner of an existing replay account. Only a
+// committed state transition turns a submission error into a business result.
+// Never retry a write on an ownership, storage or transport error.
+func (s *ReplaySender) ProcessReplay(ctx context.Context) error {
+	if s.submit == nil || s.canceler == nil {
+		return evidence.ErrScope
+	}
+	// stepLookup separates the persisted read outcome (including NOT_FOUND)
+	// from a local failure to claim or save the lookup.
+	if _, err := s.stepLookup(ctx, 0); err != nil {
+		return err
+	}
+	if _, err := s.ReconcileStartup(ctx); err != nil {
+		return err
+	}
+	if _, err := s.SyncDeliveries(ctx); err != nil {
+		return err
+	}
+	if _, err := s.NextCancel(ctx); err != nil && !errors.Is(err, ErrNoCancelDue) {
+		return err
+	}
+	i, err := s.NextReady(ctx)
+	switch {
+	case err == nil, errors.Is(err, ErrOutboxEmpty):
+		return nil
+	case i.State == "READY" && errors.Is(err, ErrStartupReconciliation),
+		i.State == "REJECTED" && errors.Is(err, broker.ErrRejected),
+		i.State == "SUBMISSION_UNKNOWN" && errors.Is(err, broker.ErrOutcomeUnknown),
+		i.State == "ABORTED" && abortReason(err):
+		return nil
+	default:
+		return err
+	}
+}
+
 // NextReady selects the oldest eligible outbox event for this account. An idle
 // worker returns ErrOutboxEmpty after committing any recovered abandoned claims.
 func (s *ReplaySender) NextReady(ctx context.Context) (Intent, error) {
@@ -138,6 +173,9 @@ func (s *ReplaySender) sendWindow(ctx context.Context, c dispatchSelection, pre 
 	r := pre.risk
 	if version != r.PortfolioVersion+1 || observed != r.AccountAsOf {
 		return 0, ErrRiskVersion
+	}
+	if err = checkLatestPrices(ctx, s.conn, r.quotes, s.now().UnixMilli()); err != nil {
+		return 0, err
 	}
 	if err = s.checkRuntime(); err != nil {
 		return 0, err
