@@ -23,6 +23,8 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/risk"
 	"github.com/lz0755/fin-agent-go/internal/store"
 	consoleweb "github.com/lz0755/fin-agent-go/web"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const sessionCookie = "__Host-fin_operator"
@@ -147,6 +149,7 @@ func (s Server) OperatorHandler(readToken, operatorToken string, operator store.
 		v, err := op.Status(r.Context(), r.PathValue("key"))
 		operatorReply(w, v, err)
 	})
+	tracer := s.tracer()
 	guarded := http.NewCrossOriginProtection().Handler(app.authenticated(mux))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
@@ -166,6 +169,8 @@ func (s Server) OperatorHandler(readToken, operatorToken string, operator store.
 			return
 		}
 		_, pattern := mux.Handler(r)
+		r, finish := beginRequest(tracer, w, r, pattern)
+		defer finish()
 		stream := pattern == operatorResearchEvents
 		if (!stream && r.URL.RawQuery != "") || strings.Contains(r.URL.EscapedPath(), "%") {
 			problem(w, evidence.ErrInvalid)
@@ -367,7 +372,10 @@ func (a *operatorWeb) action(w http.ResponseWriter, r *http.Request, action stri
 		}
 		id = ""
 	}
-	v, err := a.operator.ConsoleWrite(r.Context(), sessionFor(r).Binding, action, id, intent, in)
+	ctx, span := trace.SpanFromContext(r.Context()).TracerProvider().Tracer("fin-agent/operator").Start(r.Context(), "operator.write", trace.WithAttributes(attribute.String("action", action)))
+	defer span.End()
+	v, err := a.operator.ConsoleWrite(ctx, sessionFor(r).Binding, action, id, intent, in)
+	recordDecision(span, v, err)
 	if err == nil && v.Issue != "" {
 		respond(w, 409, v)
 		return

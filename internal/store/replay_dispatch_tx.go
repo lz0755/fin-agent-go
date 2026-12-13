@@ -107,11 +107,18 @@ func (s *ReplaySender) review(ctx context.Context, tx pgx.Tx, c dispatchSelectio
 	if err != nil {
 		return pre, err
 	}
+	if err = r.lockPrices(ctx, tx); err != nil {
+		return pre, err
+	}
+	priceErr := checkLatestPrices(ctx, tx, r.quotes, s.now().UnixMilli())
 	final := s.now().UnixMilli()
 	if final < pre.at {
 		return pre, proposal.ErrTime
 	}
 	pre.at = final
+	if priceErr != nil {
+		return pre, priceErr
+	}
 	if err = s.checkTerms(c, final); err != nil {
 		return pre, err
 	}

@@ -1,5 +1,7 @@
 # 单机回放运行手册
 
+使用 2026-12-13 修复版时，请参阅[现有账本和发送器重启、每日备份与快照保留](review-repairs.md)。
+
 ## 选一个运行入口
 
 从[仓库首页](../../README.md)检出交付分支，在仓库根目录操作。使用 Linux/amd64、Go 1.27.4、Node.js 24 和 npm、Python 3.11+（含 pip）、Git、GNU Make、GNU timeout、tar 和带 BuildKit 的 Docker。持久数据库需要 Docker Compose v2。自动页面演示需要 Chrome 或 Chromium，可用 `FIN_CHROMIUM_PATH` 指定程序。固定指标和完整研究演示需要 Docker 能强制执行 CPU、内存、swap 和 PID 限额。首次执行 `make prepare` 会联网准备锁定依赖，之后使用本机镜像、Go/npm 缓存及冻结数据。[版本决定](../decisions/0001-foundation.md) · [干净安装演练](../install-recovery.md)

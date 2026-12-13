@@ -45,7 +45,7 @@ jobs:
           GOFLAGS: '-race -p=4'
         run: |
           make test-sandbox test-research-tools test-evidence-replay test-single-agent test-research-reports test-dual-agent test-research-approval test-research-console demo-replay
-          sh scripts/test-offline.sh -run '^TestMatrixRecoveryCrossFaults$'
+          sh scripts/test-offline.sh -run '^Test(MatrixRecoveryCrossFaults|Replay(CapacityIndependentQuote|Sender(IndependentQuote|PersistentRecovery|PersistentRejection)|Console(Browser|WorkingOrders|OverdueOrder)|RetentionAndDailyBackup))$'
           make test-corpus test-performance
           make test-bounded-run
       - name: Save race performance samples
@@ -96,6 +96,15 @@ jobs:
           name: offline-bounded-operations
           path: bin/bounded-runs/
           if-no-files-found: warn
+      - name: Build the current repair and test the extracted demo supervisor
+        run: sh scripts/package-review.sh
+      - name: Save the current repair separately from offline-v1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fin-agent-go-review-linux-amd64
+          path: bin/fin-agent-go-review-linux-amd64.tar.gz*
+          if-no-files-found: error
+          compression-level: 0
       - name: Build the pinned offline kit and exercise the extracted programs
         run: make test-offline-candidate
       - name: Save the qualified Linux amd64 kit

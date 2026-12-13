@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { clearPending, matchesReceipt, readPending, sameBinding, savePending, type Pending } from './pending'
 import ResearchPanel from './ResearchPanel.vue'
 import { runID } from './research'
 import {
@@ -49,7 +50,8 @@ const reduce = ref(false),
   price = ref(''),
   qty = ref(''),
   now = ref(Date.now())
-const last = ref<{ path: string; data: Params; key: string; binding: string }>()
+const last = ref<Pending>()
+let operationID = 0
 const researchID = ref(''),
   researchRefresh = ref(0)
 const currentPage = computed(() => nav.find((n) => n.id === page.value)!.label)
@@ -58,6 +60,13 @@ const blocked = computed(
   () => !!board.value?.recovery_required || !!board.value?.account.reset_paused,
 )
 const positions = computed(() => board.value?.account.valuation.managed ?? [])
+const visibleOrders = computed(() => {
+  const orders = board.value?.orders
+  if (!orders) return []
+  const active = orders.active_orders ?? []
+  const live = new Set(active.map((order) => order.intent_id))
+  return [...active, ...orders.recent_orders.filter((order) => !live.has(order.intent_id))]
+})
 const staleTerms = computed(() => {
   const p = card.value
   if (!p) return false
@@ -89,7 +98,7 @@ let poll: ReturnType<typeof setInterval>,
   clockOffset = 0,
   sequence = 0
 
-async function api<T>(path: string, body?: object): Promise<T> {
+async function api<T>(path: string, body?: object, current = () => true): Promise<T> {
   const requestSession = session.value
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body) {
@@ -103,23 +112,19 @@ async function api<T>(path: string, body?: object): Promise<T> {
     headers,
     body: body ? JSON.stringify(body) : undefined,
   })
-  const data = await response.json().catch(() => ({}))
   if (!response.ok) {
-    const code = data.error ?? 'HTTP_' + response.status
+    const data = await response.json().catch(() => undefined)
+    const code = typeof data?.error === 'string' ? data.error : 'HTTP_' + response.status
     if (
       response.status === 401 &&
       path != '/api/operator/login' &&
-      session.value === requestSession
+      session.value === requestSession && current()
     ) {
-      session.value = undefined
-      board.value = undefined
-      card.value = undefined
-      dialog.value = undefined
-      review.value = undefined
+      clearSession()
     }
-    throw new ApiError(code, response.status)
+    throw new ApiError(code, response.status, data)
   }
-  return data as T
+  return await response.json() as T
 }
 function report(e: unknown) {
   error.value = e instanceof ApiError ? businessError(e.code) : '连接中断。可查询上次操作的回执。'
@@ -130,8 +135,13 @@ function resetMessages() {
 }
 async function loadBoard() {
   const id = ++sequence
+  const active = session.value
   const data = await api<Board>('/api/operator/overview')
-  if (id === sequence && session.value) {
+  if (id === sequence && session.value && session.value === active) {
+    if (!sameBinding(session.value.binding, data.binding)) {
+      clearSession()
+      throw new ApiError('SESSION_EPOCH_CHANGED', 401)
+    }
     board.value = data
     clockOffset = data.server_time - Date.now()
     now.value = Date.now() + clockOffset
@@ -153,28 +163,35 @@ async function login() {
   try {
     session.value = await api<Session>('/api/operator/login', { token: token.value })
     token.value = ''
-    await loadBoard()
     restorePending()
+    await loadBoard()
   } catch (e) {
     report(e)
   } finally {
     busy.value = false
   }
 }
+function clearSession() {
+  operationID++
+  sequence++
+  navigation++
+  busy.value = false
+  session.value = undefined
+  board.value = undefined
+  card.value = undefined
+  review.value = undefined
+  dialog.value = undefined
+  last.value = undefined
+  reduce.value = false
+  page.value = 'overview'
+  researchID.value = ''
+  resetMessages()
+}
 async function logout() {
   try {
     await api('/api/operator/logout', {})
-    session.value = undefined
-    board.value = undefined
-    card.value = undefined
-    review.value = undefined
-    dialog.value = undefined
-    last.value = undefined
-    reduce.value = false
-    page.value = 'overview'
-    researchID.value = ''
+    clearSession()
     route('overview')
-    resetMessages()
   } catch (e) {
     report(e)
   }
@@ -241,96 +258,105 @@ function restorePending() {
   restoreRoute()
   last.value = undefined
   try {
-    const raw = sessionStorage.getItem('fin-pending-action')
-    if (raw) {
-      const v = JSON.parse(raw)
-      if (v.binding === binding()) last.value = v
-    }
-  } catch {}
+    last.value = readPending(binding())
+  } catch {
+    error.value = '无法读取上次操作，请检查会话存储。'
+  }
 }
 function receiptNotice(r: Receipt) {
   if (r.error) {
     error.value = businessError(r.error)
-    return
+  } else if (r.intent) {
+    notice.value = '意图 ' + r.intent.intent_id + ' · ' + stateLabel(r.intent.state)
+  } else if (r.cancel) {
+    notice.value = '撤单请求 ' + r.cancel.request_id + ' · ' + stateLabel(r.cancel.cancel_state)
+  } else if (r.portfolio_version) {
+    notice.value = '已恢复，组合版本 ' + r.portfolio_version
+  } else if (r.state) {
+    notice.value = stateLabel(r.state)
   }
-  notice.value = r.intent
-    ? '意图 ' + r.intent.intent_id + ' · ' + stateLabel(r.intent.state)
-    : r.cancel
-      ? '撤单请求 ' + r.cancel.request_id + ' · ' + stateLabel(r.cancel.cancel_state)
-      : r.portfolio_version
-        ? '已恢复，组合版本 ' + r.portfolio_version
-        : r.state
-          ? stateLabel(r.state)
-          : '操作已记录'
 }
 async function write(path: string, data: Params = {}) {
-  const startPage = navigation
-  if (busy.value) return
-  busy.value = true
+  if (busy.value || !session.value) return
   dialog.value = undefined
   resetMessages()
-  const old = last.value
-  const pending =
-    old &&
-    old.path === path &&
-    old.binding === binding() &&
-    JSON.stringify(old.data) === JSON.stringify(data)
-      ? old
-      : { path, data, key: crypto.randomUUID(), binding: binding() }
-  if (old && pending !== old) {
+  const retrying = !!last.value
+  const pending = last.value ?? { path, data, key: crypto.randomUUID(), binding: binding() }
+  if (pending.path !== path || pending.binding !== binding() ||
+      JSON.stringify(pending.data) !== JSON.stringify(data)) {
     error.value = '上次提交的结果尚待核对，请使用原请求键查询或重试。'
-    busy.value = false
     return
   }
   try {
-    sessionStorage.setItem('fin-pending-action', JSON.stringify(pending))
+    savePending(pending)
   } catch {
-    error.value = '浏览器无法保存请求键。请启用会话存储后重试。'
-    busy.value = false
+    error.value = '无法安全保存请求键，请检查会话存储后刷新。'
     return
   }
   last.value = pending
-  try {
-    const result = await api<Receipt>(path, { ...data, request_key: pending.key })
-    sessionStorage.removeItem('fin-pending-action')
-    last.value = undefined
-    receiptNotice(result)
-    reduce.value = false
-    if (path === '/api/account/resume') review.value = undefined
-    await loadBoard()
-    if (result.proposal_id && startPage === navigation && page.value !== 'orders')
-      await openCard(result.proposal_id)
-  } catch (e) {
-    report(e)
-    if (e instanceof ApiError && e.status < 500 && e.status !== 401) {
-      last.value = undefined
-      sessionStorage.removeItem('fin-pending-action')
-    }
-    try {
-      if (session.value) await loadBoard()
-    } catch {}
-  } finally {
-    busy.value = false
-  }
+  await resolveAction(pending, false, retrying)
 }
 async function lookup() {
+  if (last.value && !busy.value) await resolveAction(last.value, true)
+}
+async function resolveAction(p: Pending, lookupOnly: boolean, retrying = false) {
+  const active = session.value
+  if (!active || p.binding !== binding() || busy.value) return
+  const id = ++operationID
   const startPage = navigation
-  const p = last.value
-  if (!p) return
+  const ownsOperation = () => id === operationID && active === session.value && p.binding === binding()
+  const current = () => ownsOperation() && last.value?.key === p.key
+  busy.value = true
   resetMessages()
+  const prefix = p.path === '/api/account/resume' ? '/api/account/resume/' : '/api/operator/receipts/'
   try {
-    const prefix =
-      p.path === '/api/account/resume' ? '/api/account/resume/' : '/api/operator/receipts/'
-    const v = await api<Receipt>(prefix + p.key)
-    receiptNotice(v)
+    let receipt: Receipt
+    try {
+      receipt = lookupOnly
+        ? await api<Receipt>(prefix + p.key, undefined, current)
+        : await api<Receipt>(p.path, { ...p.data, request_key: p.key }, current)
+    } catch (e) {
+      if (!current()) return
+      if (!(e instanceof ApiError)) throw e
+      if (lookupOnly && e.status === 404) {
+        error.value = '尚未查到回执。可用同一请求键重试。'
+        return
+      }
+      // The server returns persisted negative approval decisions with HTTP 409.
+      if (!lookupOnly && e.status === 409 && e.body?.request_key && e.body.error) {
+        receipt = e.body
+      } else {
+        // Only a definite rejection of a fresh write can discard its key.
+        // A failed retry cannot disprove an earlier commit.
+        if (!lookupOnly && !retrying && [400, 403, 404, 409, 415].includes(e.status) &&
+            e.body?.error && Object.keys(e.body).length === 1 && /^[A-Z][A-Z_0-9]+$/.test(e.code) &&
+            e.code !== 'OBSERVATION_CONFLICT' && clearPending(p)) {
+          last.value = undefined
+        }
+        report(e)
+        return
+      }
+    }
+    if (!current()) return
+    if (!matchesReceipt(receipt, p, active.binding) || !clearPending(p)) {
+      error.value = '结果待核对，回执与本次操作不匹配。请使用原请求键查询。'
+      return
+    }
     last.value = undefined
-    sessionStorage.removeItem('fin-pending-action')
-    await loadBoard()
-    if (v.proposal_id && startPage === navigation) await openCard(v.proposal_id)
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404)
-      notice.value = '尚未查到回执。可用同一请求键重试。'
-    else report(e)
+    receiptNotice(receipt)
+    reduce.value = false
+    if (p.path === '/api/account/resume') review.value = undefined
+    try {
+      await loadBoard()
+      if (ownsOperation() && receipt.proposal_id && startPage === navigation && page.value !== 'orders')
+        await openCard(receipt.proposal_id)
+    } catch (e) {
+      if (ownsOperation()) report(e)
+    }
+  } catch {
+    if (current()) error.value = '结果待核对，未取得完整回执。请使用原请求键查询。'
+  } finally {
+    if (ownsOperation()) busy.value = false
   }
 }
 function decide(action: 'approve' | 'reject') {
@@ -418,8 +444,8 @@ function confirmRisk() {
 onMounted(async () => {
   try {
     session.value = await api<Session>('/api/operator/session')
-    await loadBoard()
     restorePending()
+    await loadBoard()
   } catch (e) {
     if (!(e instanceof ApiError && e.status === 401)) report(e)
   } finally {
@@ -500,7 +526,7 @@ onUnmounted(() => {
       <div v-if="error" role="alert" class="message error">{{ error }}</div>
       <div v-if="notice" role="status" class="message success">{{ notice }}</div>
       <div v-if="last && !busy" class="message">
-        上次提交有待核对。<button @click="lookup">查询回执</button>
+        上次提交结果待核对。<button @click="lookup">查询回执</button>
         <button
           @click="
             dialog = {
@@ -741,15 +767,21 @@ onUnmounted(() => {
         <section v-if="page === 'orders'" class="panel">
           <div class="panel-head">
             <h2>委托与预留</h2>
-            <span>共 {{ board.orders.intent_count }} 笔意图</span>
+            <span>共 {{ board.orders.intent_count }} 笔意图 · 活跃 {{ board.orders.active_orders?.length ?? 0 }} 笔 · 另列最近 100 笔中的历史订单</span>
           </div>
           <p
-            v-if="board.orders.recent_orders.some((o) => o.intent_state === 'SUBMISSION_UNKNOWN')"
+            v-if="board.orders.unknown_count"
             class="message warn"
           >
-            有订单提交结果待核对，预留仍有效。请查看查单与对账记录。
+            有订单提交结果待核对，共 {{ board.orders.unknown_count }} 笔，预留仍有效。
+            <span v-if="board.orders.oldest_unknown_since">
+              最长已等待 {{ Math.max(0, Math.floor((now - board.orders.oldest_unknown_since) / 1000)) }} 秒。
+            </span>
+            <strong v-if="board.orders.manual_review_count">
+              {{ board.orders.manual_review_count }} 笔需人工核对，请查看查单与对账记录。
+            </strong>
           </p>
-          <p v-if="!board.orders.recent_orders.length" class="empty">暂无已批准的订单意图。</p>
+          <p v-if="!visibleOrders.length" class="empty">暂无已批准的订单意图。</p>
           <div v-else class="table-wrap">
             <table>
               <thead>
@@ -763,14 +795,15 @@ onUnmounted(() => {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="o in board.orders.recent_orders" :key="o.intent_id">
+                <tr v-for="o in visibleOrders" :key="o.intent_id">
                   <td>
                     <b>#{{ o.intent_id }} {{ o.symbol }}</b
                     ><small>{{ stateLabel(o.side) }} · 限价 {{ o.limit_price }} USDT</small>
                   </td>
                   <td>
-                    {{ stateLabel(o.intent_state)
-                    }}<small
+                    {{ stateLabel(o.intent_state) }}
+                    <strong v-if="o.manual_review_required">需人工核对</strong>
+                    <small
                       >{{
                         o.last_known_order_status ? stateLabel(o.last_known_order_status) : '—'
                       }}

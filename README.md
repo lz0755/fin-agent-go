@@ -1,5 +1,7 @@
 # fin-agent-go
 
+**2026-12-13 评审修复** 覆盖回执核对、行情变动、发送器重启、旧挂单可见性和运维。请从当前源码构建，或选用对应 CI 的 `fin-agent-go-review-linux-amd64`。下方归档的 `offline-v1` 保留原有程序。[修复版运行说明](docs/operations/review-repairs.md) · [回归记录](docs/verification/review-2026-12-13.md)
+
 这是一个使用 Go 1.27.4 的单机现货投研与模拟盘系统。单 Agent 或情报、反方两个 Agent 从冻结数据生成带来源的报告。操作员可以审阅分歧、修改并批准指定版本的提案，随后查回模拟委托、成交、撤单和剩余预留。
 
 **离线交付版 `offline-v1`** 已固定应用源码、快照、迁移与原始 CI 工件，可下载 Linux/amd64 程序或克隆独立源码包。外部验收与独立研究签核保留。[下载与复验记录](docs/verification/M7-T04.md) · [交付包与启动方法](releases/offline-v1/README.md) · [最终验收决定](releases/offline-v1/GATES.md)

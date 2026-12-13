@@ -2,11 +2,9 @@
 package config
 
 import (
-	"bytes"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/netip"
 	"os"
@@ -69,13 +67,10 @@ func Load(path string) (Config, error) {
 }
 
 func Decode(data []byte, v any) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(v); err != nil {
+	// v2 rejects duplicate names (including escaped aliases) and matches
+	// struct fields case-sensitively. A request must have one interpretation.
+	if err := jsonv2.Unmarshal(data, v, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return fmt.Errorf("invalid JSON: %w", err)
-	}
-	if err := dec.Decode(new(any)); err != io.EOF {
-		return errors.New("unexpected trailing JSON")
 	}
 	return nil
 }

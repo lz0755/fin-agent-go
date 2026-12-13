@@ -1,4 +1,4 @@
-// replay-demo runs the independent fixture venue and the sole replay sender for a new, temporary demo account.
+// replay-demo runs a temporary demo or reopens only an existing fixture venue.
 package main
 
 import (
@@ -18,7 +18,6 @@ import (
 	"github.com/lz0755/fin-agent-go/internal/ledger"
 	"github.com/lz0755/fin-agent-go/internal/proposal"
 	"github.com/lz0755/fin-agent-go/internal/replayclient"
-	"github.com/lz0755/fin-agent-go/internal/risk"
 	"github.com/lz0755/fin-agent-go/internal/store"
 	"github.com/lz0755/fin-agent-go/internal/testutil/fakebroker"
 )
@@ -45,8 +44,9 @@ func quotes(at int64) []evidence.Quote {
 }
 
 func run(ctx context.Context, args []string) error {
-	if (len(args) != 3 && (len(args) != 4 || args[3] != "--research")) || !filepath.IsAbs(args[1]) || !filepath.IsAbs(args[2]) {
-		return errors.New("usage: replay-demo CONFIG ABSOLUTE_SOCKET RUNTIME_DIR [--research]")
+	venueOnly := len(args) == 3 && args[2] == "--serve-existing-venue"
+	if (len(args) != 3 && (len(args) != 4 || args[3] != "--research")) || !filepath.IsAbs(args[1]) || (!venueOnly && !filepath.IsAbs(args[2])) {
+		return errors.New("usage: replay-demo CONFIG ABSOLUTE_SOCKET (RUNTIME_DIR [--research] | --serve-existing-venue)")
 	}
 	c, err := config.Load(args[0])
 	if err != nil {
@@ -73,7 +73,26 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	if venueName != "fixture_exchange" || appName == venueName || appName == "postgres" || appName == "template1" {
-		return errors.New("demo requires a separate empty application database and fixture_exchange")
+		return errors.New("demo requires a separate application database and fixture_exchange")
+	}
+	accounts := store.Accounts{Pool: db, Mode: c.Mode, AccountID: c.AccountID}
+	if venueOnly {
+		state, err := accounts.Current(ctx)
+		if err != nil {
+			return err
+		}
+		book, err := fakebroker.Reopen(ctx, venueDB, broker.Scope{Venue: c.Mode.Venue(), AccountID: c.AccountID, Epoch: state.Epoch})
+		if err != nil {
+			return err
+		}
+		listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: args[1], Net: "unix"})
+		if err != nil {
+			return err
+		}
+		defer listener.Close()
+		stop := context.AfterFunc(ctx, func() { _ = listener.Close() })
+		defer stop()
+		return book.Serve(listener)
 	}
 	var empty bool
 	if err = db.QueryRow(ctx, "SELECT NOT EXISTS(SELECT 1 FROM pg_class WHERE relnamespace='public'::regnamespace) AND NOT EXISTS(SELECT 1 FROM pg_type WHERE typnamespace='public'::regnamespace)").Scan(&empty); err != nil {
@@ -85,7 +104,6 @@ func run(ctx context.Context, args []string) error {
 	if err = store.Migrate(ctx, db); err != nil {
 		return err
 	}
-	accounts := store.Accounts{Pool: db, Mode: c.Mode, AccountID: c.AccountID}
 	at := time.Now().UnixMilli()
 	balances := []ledger.Balance{{Asset: "USDT", Free: "900", Locked: "0"}, {Asset: "BTC", Free: "1", Locked: "0"}}
 	archive := store.Archive{Pool: db, Mode: c.Mode, Dir: c.SnapshotDir}
@@ -180,21 +198,7 @@ func run(ctx context.Context, args []string) error {
 		if _, err = accounts.ObserveReplay(ctx, client); err != nil {
 			return err
 		}
-		if _, err = worker.SyncDeliveries(ctx); err != nil {
-			return err
-		}
-		if _, err = worker.ReconcileStartup(ctx); err != nil {
-			return err
-		}
-		if _, err = worker.NextLookup(ctx); err != nil && !errors.Is(err, store.ErrLookupNotDue) {
-			return err
-		}
-		if _, err = worker.NextCancel(ctx); err != nil && !errors.Is(err, store.ErrNoCancelDue) {
-			return err
-		}
-		_, err = worker.NextReady(ctx)
-		var reason risk.Reason
-		if err != nil && !errors.Is(err, store.ErrOutboxEmpty) && !errors.Is(err, proposal.ErrExpired) && !errors.Is(err, evidence.ErrStale) && !errors.As(err, &reason) {
+		if err = worker.ProcessReplay(ctx); err != nil {
 			return err
 		}
 	}

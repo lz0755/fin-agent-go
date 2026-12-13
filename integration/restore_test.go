@@ -231,6 +231,7 @@ func TestReplayRestoreA25AcrossProcesses(t *testing.T) {
 			t.Fatal(sender, err)
 		}
 		cliJSON(t, r.cmd(ctx, "reconcile-replay", r.f.socket, dir, "--process-cancels"), nil, "RECOVERY_REQUIRED")
+		cliJSON(t, r.cmd(ctx, "run-replay-sender", r.f.socket, dir), nil, "RECOVERY_REQUIRED")
 	}
 
 	review := r.review(t, "RESTORE_INCOMPLETE")

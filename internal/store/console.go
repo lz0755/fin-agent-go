@@ -85,7 +85,7 @@ func (r RiskResumer) ConsoleBoard(ctx context.Context, b proposal.Binding) (Cons
 	if err != nil {
 		return out, err
 	}
-	out.Orders, err = r.Accounts.orders(ctx, b.OwnerID)
+	out.Orders, err = r.Accounts.orders(ctx, b.OwnerID, r.nowMillis())
 	if err != nil {
 		return out, err
 	}
@@ -142,6 +142,9 @@ func previewProposal(ctx context.Context, tx pgx.Tx, v proposal.Version, at int6
 		return out, evidence.ErrStale
 	}
 	if err = review.checkInputs(v, review.PortfolioVersion, at); err != nil {
+		return out, err
+	}
+	if err = checkLatestPrices(ctx, tx, review.quotes, at); err != nil {
 		return out, err
 	}
 	if err = review.applyReplayDrawdown(protection, v.Payload.Side, at); err != nil {
@@ -280,6 +283,7 @@ func (r RiskResumer) ConsoleWrite(ctx context.Context, session proposal.Binding,
 				return err
 			}
 			result.Issue = denied.Error()
+			result.Version = in.Number
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO replay_console_actions(mode,account_id,epoch,actor,request_key,action,request_hash,reply,recorded_at)
             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, b.Environment, b.AccountID, b.Epoch, b.OwnerID, in.Key, action, digest, result, r.nowMillis())

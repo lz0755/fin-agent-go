@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up the local fin-agent replay deployment
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/fin-agent-go
+UMask=0077
+ExecStart=/bin/sh -ec 'set -a; . ./.env; set +a; exec sh scripts/daily-backup.sh'
+StandardOutput=null

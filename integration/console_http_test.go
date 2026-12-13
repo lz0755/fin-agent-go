@@ -381,7 +381,8 @@ func TestReplayConsoleLegacyProposalAndFinalRisk(t *testing.T) {
 	op.Now = replayClock(at + 1)
 	in := store.ConsoleAction{Key: "halted-confirm", Number: archived.Payload.Version, Hash: archived.PayloadHash}
 	denied, err := op.ConsoleWrite(ctx, a.b, "approve", draft.ProposalID, 0, in)
-	if err != nil || denied.Issue != "DAILY_DRAWDOWN_HALT" || denied.Intent != nil {
+	if err != nil || denied.Issue != "DAILY_DRAWDOWN_HALT" || denied.Intent != nil ||
+		denied.ProposalID != draft.ProposalID || denied.Key != in.Key || denied.Version != in.Number || denied.Action != "approve" {
 		t.Fatal(denied, err)
 	}
 	again, err := op.ConsoleWrite(ctx, a.b, "approve", draft.ProposalID, 0, in)

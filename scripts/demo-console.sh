@@ -63,4 +63,16 @@ export FIN_API_TOKEN FIN_OPERATOR_TOKEN
 printf '操作页面 http://%s/console/\n本次演示令牌位于 %s/operator-token（仅本机用户可读）\n' "${FIN_DEMO_LISTEN:-127.0.0.1:8080}" "$tmpdir"
 bin/fin-agent -config "$config_file" serve-operator "$tmpdir/venue.sock" "$runtime" &
 server=$!
+while kill -0 "$server" 2>/dev/null; do
+    for child in "$worker" "$compute"; do
+        if [ -n "$child" ] && ! kill -0 "$child" 2>/dev/null; then
+            code=0
+            wait "$child" || code=$?
+            echo '演示发送器或计算进程已停止，正在关闭操作台。' >&2
+            [ "$code" -ne 0 ] || code=1
+            exit "$code"
+        fi
+    done
+    sleep 0.2
+done
 wait "$server"

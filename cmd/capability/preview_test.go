@@ -47,6 +47,10 @@ func TestRejectInvalidPreviewFixture(t *testing.T) {
 	}
 	for _, tc := range []struct{ name, from, to string }{
 		{"wrong mode", `"replay"`, `"integration_testnet"`},
+		{"duplicate side", `"side": "BUY"`, `"side":"BUY","side":"SELL"`},
+		{"escaped duplicate", `"side": "BUY"`, `"side":"BUY","s\u0069de":"SELL"`},
+		{"case alias", `"side": "BUY"`, `"side":"BUY","SIDE":"SELL"`},
+		{"wrong casing alone", `"side": "BUY"`, `"Side":"BUY"`},
 		{"wrong rule source", `"fixture_spot"`, `"binance_spot_testnet"`},
 		{"draft bound account", `"limit_price"`, `"account_id":"other","limit_price"`},
 		{"injected hash", `"limit_price"`, `"payload_hash":"from-client","limit_price"`},

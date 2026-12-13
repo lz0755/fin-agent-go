@@ -27,6 +27,8 @@ make demo-console
 
 ## 在已有回放部署上运行
 
+已有交易所账本和应用数据库时，按[持久进程重启顺序](operations/review-repairs.md)单独运行 `run-replay-sender` 与 `serve-operator`。订单页优先显示全部活跃委托，再列最近 100 笔中的历史订单。未决超过 60 秒会提示人工核对，仍然保留预留。回执不完整时按原键核对，在当前标签页处理完毕后再关闭。
+
 为已迁移的本机 PostgreSQL 设置 `FIN_DATABASE_URL`，并设置各至少 32 字节、互不相同的 `FIN_API_TOKEN` 与 `FIN_OPERATOR_TOKEN`。配置中的 owner_id、account_id、mode 和当前活动周期由服务端绑定。使用此部署原有的独立模拟交易所 socket 和稳定的 runtime 目录。
 
 ```sh

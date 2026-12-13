@@ -14,6 +14,40 @@ func (a Archive) SaveQuotes(ctx context.Context, quotes []evidence.Quote, asOf i
 	return pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error { return saveQuotes(ctx, tx, a.Mode, quotes, asOf) })
 }
 
+// Serialize the short approval and READY transition with independent quote imports.
+// A sender releases this lock before any venue I/O and checks the prices again.
+func (r ReviewedRisk) lockPrices(ctx context.Context, tx pgx.Tx) error {
+	if len(r.quotes) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, "LOCK TABLE market_quotes IN SHARE MODE")
+	return err
+}
+
+// All prices in the snapshot contribute to NAV. Compare the latest observable
+// bid/ask for each symbol numerically, without extending the snapshot lifetime.
+func checkLatestPrices(ctx context.Context, db rowReader, quotes []evidence.Quote, at int64) error {
+	if len(quotes) == 0 {
+		return nil
+	}
+	var changed bool
+	err := db.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM jsonb_to_recordset($1::jsonb) AS q(venue text, symbol text, received_at bigint, bid numeric, ask numeric)
+		CROSS JOIN LATERAL (
+			SELECT payload FROM market_quotes m WHERE m.venue=q.venue AND m.symbol=q.symbol
+			AND m.received_at BETWEEN q.received_at AND $2 ORDER BY m.received_at DESC LIMIT 1
+		) latest
+		WHERE ((payload->>'bid')::numeric, (payload->>'ask')::numeric) IS DISTINCT FROM (q.bid, q.ask)
+	)`, quotes, at).Scan(&changed)
+	if err != nil {
+		return err
+	}
+	if changed {
+		return evidence.ErrStale
+	}
+	return nil
+}
+
 func saveQuotes(ctx context.Context, tx pgx.Tx, mode config.Mode, quotes []evidence.Quote, asOf int64) error {
 	if len(quotes) == 0 {
 		return evidence.ErrInvalid
