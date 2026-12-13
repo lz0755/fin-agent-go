@@ -1,8 +1,15 @@
 #!/bin/sh
 # Package the repaired checkout separately from the immutable offline-v1 kit.
 set -eu
-test "$(go env GOOS)/$(go env GOARCH)" = linux/amd64
-git diff --quiet HEAD --
+if [ "$(go env GOOS)/$(go env GOARCH)" != linux/amd64 ]; then
+    echo 'review package requires Linux/amd64' >&2
+    exit 1
+fi
+if ! git diff --exit-code --name-only HEAD --; then
+    echo 'tracked files differ from the revision being packaged' >&2
+    exit 1
+fi
+export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local
 make build
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
